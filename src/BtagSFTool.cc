@@ -51,7 +51,7 @@ void BtagSFTool::BuildMap(const std::string& btagSFfolder){
   SetSFs(btagSFfolder+"/DeepFlav_13TEV_18SL_7_5_2019.csv", 2018, true);
 }
 
-double BtagSFTool::EFF(double pT, int flavor, bool FastSim){
+double BtagSFTool::EFF(double pT, double eta, int flavor, bool FastSim){
   if(flavor < 0 || flavor > 2)
     return 0.;
   TEfficiency* eff = FastSim ?
@@ -59,8 +59,12 @@ double BtagSFTool::EFF(double pT, int flavor, bool FastSim){
                      m_BtagEff[flavor];
   if(!eff)
     return 0.;
-  int bin = eff->FindFixBin(pT);
+  int bin = eff->GetTotalHistogram()->FindFixBin(pT, eta);
   return eff->GetEfficiency(bin);
+}
+
+double BtagSFTool::EFF(double pT, int flavor, bool FastSim){
+  return EFF(pT, 0., flavor, FastSim);
 }
 
 void BtagSFTool::SetEfficiencies(const std::string& rootfile,
@@ -80,8 +84,8 @@ void BtagSFTool::SetEfficiencies(const std::string& rootfile,
                            "_flavor" + std::to_string(i) + "_num";
     std::string den_name = "hist_btag__" + dataset_filetag +
                            "_flavor" + std::to_string(i) + "_den";
-    TH1D* h_num = (TH1D*)input->Get(("Histograms/" + num_name).c_str());
-    TH1D* h_den = (TH1D*)input->Get(("Histograms/" + den_name).c_str());
+    TH2D* h_num = dynamic_cast<TH2D*>(input->Get(("Histograms/" + num_name).c_str()));
+    TH2D* h_den = dynamic_cast<TH2D*>(input->Get(("Histograms/" + den_name).c_str()));
     TEfficiency* eff = nullptr;
     if(h_num && h_den){
       if(!TEfficiency::CheckConsistency(*h_num, *h_den)){

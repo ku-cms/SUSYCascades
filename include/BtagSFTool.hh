@@ -3,6 +3,7 @@
 
 #include <TEfficiency.h>
 #include <TH1D.h>
+#include <TH2D.h>
 #include "../include/FormulaBin.hh"
 
 using std::vector;
@@ -38,6 +39,7 @@ public:
     }
   }
 
+  double EFF(double pT, double eta, int flavor, bool FastSim = false);
   double EFF(double pT, int flavor, bool FastSim = false);
   double SF(double pT, int year, int flavor, int updown = 0, bool FastSim = false);
   void BuildMap(const std::string& btagSFfolder);

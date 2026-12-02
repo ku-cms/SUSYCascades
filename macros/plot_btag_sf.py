@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plot b-tag numerator/denominator ratios from ROOT histogram files."""
+"""Plot 2D b-tag numerator/denominator ratios from ROOT histogram files."""
 
 import argparse
 from pathlib import Path
@@ -37,7 +37,7 @@ def find_histogram_pairs(histogram_directory, name_filter, flavor):
     pairs = {}
     for key in histogram_directory.GetListOfKeys():
         name = key.GetName()
-        if key.GetClassName() != "TH1D" or name_filter not in name:
+        if key.GetClassName() != "TH2D" or name_filter not in name:
             continue
         if name.endswith(numerator_suffix):
             pairs.setdefault(name[: -len(numerator_suffix)], {})["num"] = name
@@ -54,7 +54,7 @@ def find_histogram_pairs(histogram_directory, name_filter, flavor):
         )
     if not pairs:
         raise RuntimeError(
-            "No TH1D histogram pairs ending in "
+            "No TH2D histogram pairs ending in "
             f"{numerator_suffix!r} and {denominator_suffix!r} "
             f"matched filter {name_filter!r}"
         )
@@ -69,13 +69,21 @@ def histogram_tag(stem, flavor):
 
 
 def make_ratio_plot(numerator, denominator, title, output_path):
-    if numerator.GetNbinsX() != denominator.GetNbinsX():
-        raise RuntimeError(f"Histogram bin counts differ for {title}")
-    for bin_index in range(1, numerator.GetNbinsX() + 2):
-        numerator_edge = numerator.GetXaxis().GetBinLowEdge(bin_index)
-        denominator_edge = denominator.GetXaxis().GetBinLowEdge(bin_index)
-        if numerator_edge != denominator_edge:
-            raise RuntimeError(f"Histogram bin edges differ for {title}")
+    for axis_name, get_axis in (
+        ("pT", lambda hist: hist.GetXaxis()),
+        ("eta", lambda hist: hist.GetYaxis()),
+    ):
+        numerator_axis = get_axis(numerator)
+        denominator_axis = get_axis(denominator)
+        if numerator_axis.GetNbins() != denominator_axis.GetNbins():
+            raise RuntimeError(f"Histogram {axis_name} bin counts differ for {title}")
+        for bin_index in range(1, numerator_axis.GetNbins() + 2):
+            numerator_edge = numerator_axis.GetBinLowEdge(bin_index)
+            denominator_edge = denominator_axis.GetBinLowEdge(bin_index)
+            if numerator_edge != denominator_edge:
+                raise RuntimeError(
+                    f"Histogram {axis_name} bin edges differ for {title}"
+                )
 
     ratio = numerator.Clone("btag_efficiency")
     ratio.SetDirectory(0)
@@ -83,17 +91,15 @@ def make_ratio_plot(numerator, denominator, title, output_path):
         raise RuntimeError(f"Could not divide numerator by denominator for {title}")
     ratio.SetTitle(title)
     ratio.GetXaxis().SetTitle("Jet p_{T} [GeV]")
-    ratio.GetYaxis().SetTitle("Numerator / denominator")
+    ratio.GetYaxis().SetTitle("Jet #eta")
+    ratio.GetZaxis().SetTitle("Numerator / denominator")
     ratio.SetMinimum(0.0)
     ratio.SetMaximum(1.05)
-    ratio.SetLineColor(ROOT.kBlue + 1)
-    ratio.SetMarkerColor(ROOT.kBlue + 1)
-    ratio.SetMarkerStyle(20)
-    ratio.SetMarkerSize(0.8)
+    ratio.SetStats(False)
 
     canvas = ROOT.TCanvas("btag_ratio_canvas", title, 800, 600)
-    canvas.SetGrid()
-    ratio.Draw("E1")
+    canvas.SetRightMargin(0.16)
+    ratio.Draw("COLZ TEXT")
     canvas.SaveAs(str(output_path))
     canvas.Close()
     if not output_path.is_file() or output_path.stat().st_size == 0:
@@ -147,7 +153,7 @@ def main():
                         raise RuntimeError(f"Could not read histogram pair {stem!r}")
 
                     tag = histogram_tag(stem, flavor)
-                    output_path = sample_output_dir / f"{tag}_ratio.pdf"
+                    output_path = sample_output_dir / f"{tag}_ratio_pt_eta.pdf"
                     make_ratio_plot(
                         numerator,
                         denominator,

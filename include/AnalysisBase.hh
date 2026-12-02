@@ -19,6 +19,7 @@
 #include <TLorentzVector.h>
 #include <TVector3.h>
 #include <TH1D.h>
+#include <TH2D.h>
 #include <TRandom3.h>
 #include <ROOT/RDataFrame.hxx>
 
@@ -53,8 +54,8 @@ class ParticleList;
 
 struct HistSet {
   TH1D* nPU = nullptr;   // only for SUSYNANOBase
-  TH1D* btag_den[3];  // 0=b, 1=c, 2=light
-  TH1D* btag_num[3];
+  TH2D* btag_den[3];  // 0=b, 1=c, 2=light
+  TH2D* btag_num[3];
 };
 
 template <class Base>
@@ -334,7 +335,7 @@ private:
   JecConfigReader::JesUncSetRefs m_uncRefs;
 
   virtual HistSet MakeHistSet(const std::string& sample);
-  const std::vector<double>& GetBtagPtBins();
+  const std::pair<std::vector<double>, std::vector<double>>& GetBtagPtEtaBins();
 
   std::string m_Btag_eff_file = "";
   ROOT::RDF::RNode DefineFlavorCol(ROOT::RDF::RNode& df);

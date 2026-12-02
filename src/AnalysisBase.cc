@@ -665,11 +665,10 @@ void AnalysisBase<Base>::AddXSecJSON(const string& XSjsonfile){
 }
 
 template <class Base>
-const std::vector<double>& AnalysisBase<Base>::GetBtagPtBins() {
-  static const std::vector<double> bins = {
-    20., 30., 40., 50., 60., 70., 85., 100.,
-    120., 140., 170., 200., 250., 300.,
-    400., 600., 800., 1000.
+const std::pair<std::vector<double>, std::vector<double>>& AnalysisBase<Base>::GetBtagPtEtaBins() {
+  static const std::pair<std::vector<double>, std::vector<double>> bins = {
+    {20., 30., 50., 70., 100., 140., 200., 300., 600., 1000.},
+    {-2.4, -1.305, 0., 1.305, 2.4}
   };
   return bins;
 }
@@ -677,8 +676,9 @@ const std::vector<double>& AnalysisBase<Base>::GetBtagPtBins() {
 template <class Base>
 HistSet AnalysisBase<Base>::MakeHistSet(const std::string& sample) {
   HistSet hs;
-  const auto& bins = GetBtagPtBins();
-  const int nbins = static_cast<int>(bins.size()) - 1;
+  const auto& [ptBins, etaBins] = GetBtagPtEtaBins();
+  const int nPtBins = static_cast<int>(ptBins.size()) - 1;
+  const int nEtaBins = static_cast<int>(etaBins.size()) - 1;
 
   if (m_year < 2019 && !m_IsUL) {
     hs.nPU = new TH1D(
@@ -692,8 +692,10 @@ HistSet AnalysisBase<Base>::MakeHistSet(const std::string& sample) {
     auto makeName = [&](const char* tag) {
       return std::string(Form("hist_btag_%s_flavor%d_%s", sample.c_str(), f, tag));
     };
-    hs.btag_den[f] = new TH1D(makeName("den").c_str(), makeName("den").c_str(), nbins, bins.data());
-    hs.btag_num[f] = new TH1D(makeName("num").c_str(), makeName("num").c_str(), nbins, bins.data());
+    hs.btag_den[f] = new TH2D(makeName("den").c_str(), makeName("den").c_str(),
+                              nPtBins, ptBins.data(), nEtaBins, etaBins.data());
+    hs.btag_num[f] = new TH2D(makeName("num").c_str(), makeName("num").c_str(),
+                              nPtBins, ptBins.data(), nEtaBins, etaBins.data());
   }
   return hs;
 }
@@ -753,8 +755,9 @@ ROOT::RDF::RNode AnalysisBase<NANORun3>::DefineFlavorCol(ROOT::RDF::RNode& df) {
 
 template <class Base>
 std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(ROOT::RDF::RNode df_range, std::string sample_name) {
-  const auto& bins = GetBtagPtBins();
-  const int nbins  = static_cast<int>(bins.size()) - 1;
+  const auto& [ptBins, etaBins] = GetBtagPtEtaBins();
+  const int nPtBins = static_cast<int>(ptBins.size()) - 1;
+  const int nEtaBins = static_cast<int>(etaBins.size()) - 1;
   // for LLPs
   ROOT::RDF::RNode df_prompt = df_range;
   if (m_IsLLP) {
@@ -857,8 +860,19 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(ROOT::RDF::RN
             return pt[good && (flav == f)];
           },
           {"Jet_pt", "goodJet", "flavor"}
+        )
+        .Define("eta_den",
+          [f](const ROOT::VecOps::RVec<float>& eta,
+              const ROOT::VecOps::RVec<bool>&  good,
+              const ROOT::VecOps::RVec<int>&   flav) {
+            return eta[good && (flav == f)];
+          },
+          {"Jet_eta", "goodJet", "flavor"}
         );
-      auto h_den = df_den.Histo1D({Form("tmp_den_%d", f), "", nbins, bins.data()}, "pt_den");
+      auto h_den = df_den.Histo2D(
+        {Form("tmp_den_%d", f), "", nPtBins, ptBins.data(), nEtaBins, etaBins.data()},
+        "pt_den", "eta_den"
+      );
       hs.btag_den[f]->Add(h_den.GetPtr());
       auto df_num = df_s
         .Define("pt_num",
@@ -869,8 +883,20 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(ROOT::RDF::RN
             return pt[good && (flav == f) && tag];
           },
           {"Jet_pt", "goodJet", "flavor", "isBtag"}
+        )
+        .Define("eta_num",
+          [f](const ROOT::VecOps::RVec<float>& eta,
+              const ROOT::VecOps::RVec<bool>&  good,
+              const ROOT::VecOps::RVec<int>&   flav,
+              const ROOT::VecOps::RVec<bool>&  tag) {
+            return eta[good && (flav == f) && tag];
+          },
+          {"Jet_eta", "goodJet", "flavor", "isBtag"}
         );
-      auto h_num = df_num.Histo1D({Form("tmp_num_%d", f), "", nbins, bins.data()}, "pt_num");
+      auto h_num = df_num.Histo2D(
+        {Form("tmp_num_%d", f), "", nPtBins, ptBins.data(), nEtaBins, etaBins.data()},
+        "pt_num", "eta_num"
+      );
       hs.btag_num[f]->Add(h_num.GetPtr());
     }
   }
@@ -3017,7 +3043,7 @@ double AnalysisBase<SUSYNANOBase>::GetBtagSFWeight(const ParticleList& jets, boo
     if(!HForLF && iflavor != 2)
       continue;
     
-    EFF = m_BtagSFTool.EFF(jets[i].Pt(), iflavor, FastSim);
+    EFF = m_BtagSFTool.EFF(jets[i].Pt(), jets[i].Eta(), iflavor, FastSim);
     SF  = m_BtagSFTool.SF(jets[i].Pt(), m_year, iflavor, updown);
     if(FastSim)
       SF *= m_BtagSFTool.SF(jets[i].Pt(), m_year, iflavor, updown, FastSim);
@@ -4145,7 +4171,7 @@ double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool 
     evalArgs.push_back(abs(jets[i].Eta()));
     evalArgs.push_back(jets[i].Pt());
 
-    double EFF = m_BtagSFTool.EFF(jets[i].Pt(), flavor, FastSim);
+    double EFF = m_BtagSFTool.EFF(jets[i].Pt(), jets[i].Eta(), flavor, FastSim);
     double SF = 1.;
     if(iflavor == 0)
       SF = m_cset_Btag->at("deepJet_incl")->evaluate(evalArgs);
@@ -4881,7 +4907,7 @@ double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HF
       evalArgs.push_back(jets[i].Pt());
 
       double SF = 1.;
-      double EFF = m_BtagSFTool.EFF(jets[i].Pt(), flavor, FastSim);
+      double EFF = m_BtagSFTool.EFF(jets[i].Pt(), jets[i].Eta(), flavor, FastSim);
       if(m_year < 2024) {
         if(iflavor == 0)
           SF = m_cset_Btag->at("deepJet_light")->evaluate(evalArgs);
