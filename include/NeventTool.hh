@@ -9,6 +9,7 @@
 #include <chrono>
 #include <thread>
 #include <vector>
+#include <cmath>
 #include <unistd.h>     // fork, pipe, read, write, close
 #include <sys/wait.h>   // waitpid
 #include <signal.h>     // kill
@@ -276,21 +277,35 @@ inline bool PassPromptLLPSelection(
     return false;
 }
 
-// Pack: physics float (GeV) -> bookkeeping int
+// Pack a mass in GeV as centi-GeV.
+inline int QuantizeMass(const float& massGeV)
+{
+    return static_cast<int>(std::lround(massGeV * 100.f));
+}
+
+// Snap the parent mass and mass splitting to the generated SMS grid, then
+// encode both masses in centi-GeV.
 inline void QuantizeMass(const float& MP, const float& MC, int& Q_MP, int& Q_MC)
 {
-    const std::vector<float> allowed_DMs = {0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 1, 1.5, 2, 2.5, 3, 3.75, 5, 7.5, 
+    static const std::vector<float> allowed_DMs = {0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 1, 1.5, 2, 2.5, 3, 3.75, 5, 7.5,
         10, 12.5, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 140
     };
-    Q_MP = int((MP + 12.5) / 25) * 25; // round to nearest 25 GeV
+    const float snapped_MP = int((MP + 12.5f) / 25.f) * 25.f;
+    const float dm = MP - MC;
+
     // Find closest allowed DM
     float closest_DM = allowed_DMs[0];
-    for (int i = 0; i < int(allowed_DMs.size()); i++) {
-        float dm = MP - MC;
-        float diff = std::fabs(dm - allowed_DMs[i]);
-        float closest_diff = std::fabs(dm - closest_DM);
+    float closest_diff = std::fabs(dm - closest_DM);
+    for (size_t i = 1; i < allowed_DMs.size(); i++) {
+        const float diff = std::fabs(dm - allowed_DMs[i]);
+        if (diff < closest_diff) {
+            closest_DM = allowed_DMs[i];
+            closest_diff = diff;
+        }
     }
-    Q_MC = 100*(float(Q_MP) - closest_DM);
+
+    Q_MP = QuantizeMass(snapped_MP);
+    Q_MC = QuantizeMass(snapped_MP - closest_DM);
 }
 
 #endif
