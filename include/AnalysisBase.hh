@@ -96,9 +96,15 @@ public:
   void AddEESSystematics();
   void AddMMSSystematics();
   
-  std::map<std::string, HistSet> BuildHistograms(ROOT::RDF::RNode df_range, std::string sample_name);
+  std::map<std::string, HistSet> BuildHistograms(
+    Long64_t entryStart,
+    Long64_t entryEnd,
+    const std::vector<LLPBranchInfo>& llpBranches,
+    std::string sample_name
+  );
 
   string GetEntry(int entry);
+  string LoadEntry(Long64_t entry);
 
   // event functions
   virtual int GetRunNum();
@@ -138,10 +144,16 @@ public:
   virtual TVector3 GetMET();
   virtual ParticleList GetJets(int id = -1);
   virtual ParticleList GetJetsMET(TVector3& MET, int id = -1);
+  virtual ParticleList GetJetsMET(TVector3& MET, int id, bool forJVM);
   virtual ParticleList GetGenJets();
   virtual ParticleList GetElectrons();
   virtual ParticleList GetLowPtElectrons();
   virtual ParticleList GetMuons();
+  void GetSelectedLeptons(
+    ParticleList& electrons,
+    ParticleList& lowPtElectrons,
+    ParticleList& muons
+  );
   virtual ParticleList GetTaus();
 
   virtual TVector3 GetAltMET();

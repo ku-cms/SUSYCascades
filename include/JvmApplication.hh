@@ -53,7 +53,7 @@ private:
         if (std::abs(j.phi) > kMaxPhiInMap) return false;
         if (j.jetId < kMinJetId)            return false;
         if (j.pt < kMinPt)                  return false;
-        if ((j.chEmEF + j.neEmEF) > kMaxEmFrac) return false;
+        if ((j.chEmEF + j.neEmEF) >= kMaxEmFrac) return false;
         return true;
     }
 

@@ -1,5 +1,6 @@
 #include <TH1D.h>
 #include <iostream>
+#include <stdexcept>
 
 #include "AnalysisBase.hh"
 #include "ParticleList.hh"
@@ -118,7 +119,12 @@ void AnalysisBase<Base>::DoCascades(){
 
 template <class Base>
 string AnalysisBase<Base>::GetEntry(int entry){
-  if (!Base::fChain) return 0;
+  return LoadEntry(entry);
+}
+
+template <class Base>
+string AnalysisBase<Base>::LoadEntry(Long64_t entry){
+  if (!Base::fChain) return {};
 
   Base::ClearEvent();
   Base::fChain->GetEntry(entry);
@@ -451,6 +457,11 @@ AnalysisBase<Base>::findJESKeyForLabel(const std::string& label) {
 
 template <class Base>
 bool AnalysisBase<Base>::PassesJVM(const ParticleList& jets) const {
+  if (m_year < 2022)
+    return true;
+  if (!m_JMETool.IsJVMEnabled())
+    throw std::runtime_error("Run 3 jet veto map is not configured");
+
   for (const auto& jet : jets) {
     if (m_JMETool.JetInJVM(jet.Pt(), jet.Eta(), jet.Phi(), jet.jetID(), jet.ChEmEF(), jet.NeEmEF()))
       return false; // veto event if any jet inside veto region
@@ -637,16 +648,12 @@ void AnalysisBase<Base>::AddJMEFolder(const std::string& jmefold) {
     m_cset_METPhi = correction::CorrectionSet::from_file(METPhi_file);
     m_jmeYearKey = getJMEYearKey();
     m_JMEera = getJMEDataEra();
-    // --- Set up Jet Veto Map ---
-    try {
+    if (m_year >= 2022) {
+      // Run 3 analyses require a configured jet veto map.
       auto jvm = JvmConfigReader::getJvmForYear(m_jmeYearKey);
-      if (jvm.use) {
-        m_JMETool.SetupJVM(jvm);
-      } else {
-        std::cout << "[JVM] No veto map configured for year " << m_year << std::endl;
-      }
-    } catch (const std::exception& e) {
-      std::cerr << "[JVM] Error loading veto map for year " << m_year << ": " << e.what() << std::endl;
+      if (!jvm.use)
+        throw std::runtime_error("No jet veto map configured for Run 3 year key " + m_jmeYearKey);
+      m_JMETool.SetupJVM(jvm);
     }
   }
 }
@@ -754,150 +761,106 @@ ROOT::RDF::RNode AnalysisBase<NANORun3>::DefineFlavorCol(ROOT::RDF::RNode& df) {
 }
 
 template <class Base>
-std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(ROOT::RDF::RNode df_range, std::string sample_name) {
+std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
+  Long64_t entryStart,
+  Long64_t entryEnd,
+  const std::vector<LLPBranchInfo>& llpBranches,
+  std::string sample_name
+) {
   const auto& [ptBins, etaBins] = GetBtagPtEtaBins();
   const int nPtBins = static_cast<int>(ptBins.size()) - 1;
   const int nEtaBins = static_cast<int>(etaBins.size()) - 1;
-  // for LLPs
-  ROOT::RDF::RNode df_prompt = df_range;
-  if (m_IsLLP) {
-      std::vector<LLPBranchInfo> llpBranches;
-      InitializeLLPBranches(Base::fChain, llpBranches); // discovers branch names + parses ctau
-      if (!llpBranches.empty()) {
-          std::string expr;
-          for (const auto& info : llpBranches) {
-              if (!expr.empty()) expr += " || ";
-              expr += info.name;
-          }
-          df_prompt = df_range.Filter(expr, "PromptLLPSelection");
-      }
-  }
+  std::map<std::string, HistSet> histMap;
 
-  // --- Assign per-event sample label ---
-  auto df_labeled = df_prompt.Define("sample",
-    [this, sample_name](const ROOT::VecOps::RVec<int>&   pdgId,
-           const ROOT::VecOps::RVec<float>& mass) -> std::string {
-      float MP = 0;
-      float MC = 0;
-      int Q_MP = 0;
-      int Q_MC = 0;
-      bool has_Slep = false;
-      bool has_Snu  = false;
-      bool is_left  = true;
-      bool is_plus  = true;
-      for (size_t i = 0; i < pdgId.size(); i++) {
-        const int id = std::abs(pdgId[i]);
-        if (id > 1000000 && id < 3000000) {
-          const float m = static_cast<float>(mass[i]);
-          if (id == 1000022) MC = m;
-          else if (m > MP) MP = m;
-        }
-        if (m_IsCascades && m_IsSMS) {
-          const int mod = id % 10000;
-          if (mod == 11 || mod == 13) { has_Slep = true; if (pdgId[i] > 0) is_plus = false; }
-          else if (mod == 12 || mod == 14) { has_Snu = true; }
-          if (id > 2000000) is_left = false;
-        }
+  for (Long64_t entry = entryStart; entry < entryEnd; ++entry) {
+    LoadEntry(entry);
+    if (!llpBranches.empty() && !PassPromptLLPSelection(llpBranches))
+      continue;
+
+    TVector3 met;
+    GetJetsMET(met);
+    if (!(met.Mag() > 150.))
+      continue;
+
+    ParticleList electrons;
+    ParticleList lowPtElectrons;
+    ParticleList muons;
+    GetSelectedLeptons(electrons, lowPtElectrons, muons);
+
+    ParticleList leptons = electrons + lowPtElectrons + muons;
+    leptons.SortByPt();
+    if (leptons.size() > 0 && leptons[0].Pt() > 1.e7)
+      continue;
+    if (leptons.size() < 2)
+      continue;
+
+    float MP = 0.f;
+    float MC = 0.f;
+    int Q_MP = 0;
+    int Q_MC = 0;
+    bool has_Slep = false;
+    bool has_Snu = false;
+    bool is_left = true;
+    bool is_plus = true;
+    for (size_t i = 0; i < static_cast<size_t>(this->nGenPart); ++i) {
+      const int pdgId = this->GenPart_pdgId[i];
+      const int id = std::abs(pdgId);
+      if (id > 1000000 && id < 3000000) {
+        const float mass = this->GenPart_mass[i];
+        if (id == 1000022)
+          MC = mass;
+        else if (mass > MP)
+          MP = mass;
       }
-      QuantizeMass(MP, MC, Q_MP, Q_MC);
       if (m_IsCascades && m_IsSMS) {
+        const int mod = id % 10000;
+        if (mod == 11 || mod == 13) {
+          has_Slep = true;
+          if (pdgId > 0)
+            is_plus = false;
+        } else if (mod == 12 || mod == 14) {
+          has_Snu = true;
+        }
+        if (id > 2000000)
+          is_left = false;
+      }
+    }
+
+    std::string sample = sample_name;
+    if (m_IsSMS) {
+      QuantizeMass(MP, MC, Q_MP, Q_MC);
+      if (m_IsCascades) {
         int code = 0;
-        if ( has_Slep && !has_Snu) code += 1;
-        if ( has_Slep &&  has_Snu) code += 2;
-        if (!has_Slep &&  has_Snu) code += 3;
+        if (has_Slep && !has_Snu) code += 1;
+        if (has_Slep && has_Snu) code += 2;
+        if (!has_Slep && has_Snu) code += 3;
         code += (is_left ? 10 : 20);
         code += (is_plus ? 100 : 200);
-        return sample_name + "_" + std::string(Form("SMS_%d_%d_%d", Q_MP, Q_MC, code));
+        sample += "_" + std::string(Form("SMS_%d_%d_%d", Q_MP, Q_MC, code));
+      } else {
+        sample += "_" + std::string(Form("SMS_%d_%d", Q_MP, Q_MC));
       }
-      if (m_IsSMS)
-        return sample_name + "_" + std::string(Form("SMS_%d_%d", Q_MP, Q_MC));
-      return sample_name;
-    },
-    {"GenPart_pdgId", "GenPart_mass"}
-  );
-  // --- Common jet columns ---
-  auto df_common = df_labeled
-    .Define("goodJet",
-      [](const ROOT::VecOps::RVec<float>& pt,
-         const ROOT::VecOps::RVec<float>& eta) {
-        return ROOT::VecOps::Map(pt, eta,
-          [](float p, float e){ return p > 20.f && std::abs(e) < 2.4f; }
-        );
-      },
-      {"Jet_pt", "Jet_eta"}
-    )
-    .Define("isBtag",
-      [this](const ROOT::VecOps::RVec<float>& btag) {
-        return ROOT::VecOps::Map(btag, [this](float b) {
-          return (b > m_BtagMediumWP);
-        });
-      },
-      {"Jet_btagDeepFlavB"}
-    );
-  df_common = DefineFlavorCol(df_common);
-  // --- Collect unique sample labels (one extra pass, by design) ---
-  auto sample_vec   = df_common.template Take<std::string>("sample");
-  const std::set<std::string> unique_samples(sample_vec->begin(), sample_vec->end());
-  // --- Build one HistSet per sample, then fill ---
-  std::map<std::string, HistSet> histMap;
-  for (const auto& s : unique_samples)
-    histMap[s] = MakeHistSet(s);
-  for (auto& [sample, hs] : histMap) {
-    auto df_s = df_common.Filter(
-      [&sample](const std::string& s) { return s == sample; },
-      {"sample"}
-    );
-    if (hs.nPU) {
-      auto h = df_s.Histo1D({"tmp_nPU", "", 75, 0., 75.}, "Pileup_nTrueInt");
-      hs.nPU->Add(h.GetPtr());
     }
-    for (int f = 0; f < 3; f++) {
-      auto df_den = df_s
-        .Define("pt_den",
-          [f](const ROOT::VecOps::RVec<float>& pt,
-              const ROOT::VecOps::RVec<bool>&  good,
-              const ROOT::VecOps::RVec<int>&   flav) {
-            return pt[good && (flav == f)];
-          },
-          {"Jet_pt", "goodJet", "flavor"}
-        )
-        .Define("eta_den",
-          [f](const ROOT::VecOps::RVec<float>& eta,
-              const ROOT::VecOps::RVec<bool>&  good,
-              const ROOT::VecOps::RVec<int>&   flav) {
-            return eta[good && (flav == f)];
-          },
-          {"Jet_eta", "goodJet", "flavor"}
-        );
-      auto h_den = df_den.Histo2D(
-        {Form("tmp_den_%d", f), "", nPtBins, ptBins.data(), nEtaBins, etaBins.data()},
-        "pt_den", "eta_den"
-      );
-      hs.btag_den[f]->Add(h_den.GetPtr());
-      auto df_num = df_s
-        .Define("pt_num",
-          [f](const ROOT::VecOps::RVec<float>& pt,
-              const ROOT::VecOps::RVec<bool>&  good,
-              const ROOT::VecOps::RVec<int>&   flav,
-              const ROOT::VecOps::RVec<bool>&  tag) {
-            return pt[good && (flav == f) && tag];
-          },
-          {"Jet_pt", "goodJet", "flavor", "isBtag"}
-        )
-        .Define("eta_num",
-          [f](const ROOT::VecOps::RVec<float>& eta,
-              const ROOT::VecOps::RVec<bool>&  good,
-              const ROOT::VecOps::RVec<int>&   flav,
-              const ROOT::VecOps::RVec<bool>&  tag) {
-            return eta[good && (flav == f) && tag];
-          },
-          {"Jet_eta", "goodJet", "flavor", "isBtag"}
-        );
-      auto h_num = df_num.Histo2D(
-        {Form("tmp_num_%d", f), "", nPtBins, ptBins.data(), nEtaBins, etaBins.data()},
-        "pt_num", "eta_num"
-      );
-      hs.btag_num[f]->Add(h_num.GetPtr());
+
+    auto hsIt = histMap.find(sample);
+    if (hsIt == histMap.end())
+      hsIt = histMap.emplace(sample, MakeHistSet(sample)).first;
+    HistSet& hs = hsIt->second;
+    if (hs.nPU) {
+      hs.nPU->Fill(this->Pileup_nTrueInt);
+    }
+
+    for (int jet = 0; jet < static_cast<int>(this->nJet); ++jet) {
+      const double pt = this->Jet_pt[jet];
+      const double eta = this->Jet_eta[jet];
+      if (pt <= 20. || std::abs(eta) >= 2.4)
+        continue;
+
+      const int absFlavor = std::abs(static_cast<int>(this->Jet_partonFlavour[jet]));
+      const int flavor = absFlavor == 5 ? 0 : absFlavor == 4 ? 1 : 2;
+      hs.btag_den[flavor]->Fill(pt, eta);
+      if (this->Jet_btagDeepFlavB[jet] > m_BtagMediumWP)
+        hs.btag_num[flavor]->Fill(pt, eta);
     }
   }
   return histMap;
@@ -1125,6 +1088,11 @@ ParticleList AnalysisBase<Base>::GetJetsMET(TVector3& MET, int id){
 }
 
 template <class Base>
+ParticleList AnalysisBase<Base>::GetJetsMET(TVector3& MET, int id, bool forJVM){
+  return GetJetsMET(MET, id);
+}
+
+template <class Base>
 ParticleList AnalysisBase<Base>::GetJets(int id){
   return ParticleList();
 }
@@ -1142,6 +1110,17 @@ ParticleList AnalysisBase<Base>::GetLowPtElectrons(){
 template <class Base>
 ParticleList AnalysisBase<Base>::GetMuons(){
   return ParticleList();
+}
+
+template <class Base>
+void AnalysisBase<Base>::GetSelectedLeptons(
+  ParticleList& electrons,
+  ParticleList& lowPtElectrons,
+  ParticleList& muons
+){
+  muons = GetMuons().ParticleIDCut(kVeryLoose).PtEtaCut(3.0);
+  electrons = GetElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(5.0);
+  lowPtElectrons = GetLowPtElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(2.0);
 }
 
 template <class Base>
@@ -5036,7 +5015,15 @@ void AnalysisBase<NANORun3>::ApplyMETPhiCorrections(TLorentzVector &metOut, int 
 }
 
 template <>
+ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJVM);
+
+template <>
 ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id) {
+  return GetJetsMET(MET, id, false);
+}
+
+template <>
+ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJVM) {
   ParticleList list;
   int Njet = nJet;
 
@@ -5061,8 +5048,8 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id) {
     }
   }
 
-  const bool DO_JES = IS_JES_LABEL;
-  const bool DO_JER = IS_JER_LABEL;
+  const bool DO_JES = !forJVM && IS_JES_LABEL;
+  const bool DO_JER = !forJVM && IS_JER_LABEL;
 
   // Prepare vectors for MET propagation (RAW AK4)
   const int nAk4Jets = std::max(int(nJet), 0);
@@ -5160,7 +5147,9 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id) {
       jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), mass);
     }
 
-    if (Jet_pt[i] < 15. || fabs(Jet_eta[i]) > 5.) continue;
+    if ((!forJVM && Jet_pt[i] < 15.) ||
+        fabs(Jet_eta[i]) > (forJVM ? 5.191 : 5.))
+      continue;
     jet.SetChEmEF(Jet_chEmEF[i]);
     jet.SetNeEmEF(Jet_neEmEF[i]);
 
@@ -5198,6 +5187,9 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id) {
     if (id >= 3 && !Jet_passJetIdTightLepVeto) continue;
     else if (id < 3 && id > 0 && !Jet_passJetIdTight) continue;
 
+    if (forJVM)
+      jet.SetjetID(6);
+
     // --- B-tagging ---
     jet.SetBtag(Jet_btagDeepFlavB[i]);
     if (jet.Btag() > m_BtagVeryVeryTightWP)  jet.SetBtagID(kVeryVeryTight);
@@ -5211,12 +5203,14 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id) {
     // --- JER: apply per-jet (nominal or up/down) ---
     if (!m_IsData) {
       JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, 0.0};
-      std::string jerVar = (DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
+      std::string jerVar = (!forJVM && DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
       const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], jerVar, m_IsData, m_JMEera);
 
       jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
       // jet meta already set above
     }
+
+    if (forJVM && jet.Pt() < 15.) continue;
 
     list.push_back(jet);
   } // end jet loop

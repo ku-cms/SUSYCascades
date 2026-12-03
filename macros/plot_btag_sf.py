@@ -11,33 +11,38 @@ import ROOT
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = [
+    # Path(
+    #     # "root/BtagSF/Summer23BPix_130X_Cascades_HISTS/"
+    #     # "SlepSnuCascade_MN1-270_MN2-280_MC1-275_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer23BPix_130X.root"
+    # ),
     Path(
-        "root/BtagSF/Summer23BPix_130X_Cascades_HISTS/"
-        "SlepSnuCascade_MN1-270_MN2-280_MC1-275_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer23BPix_130X.root"
-    ),
-    Path(
-        "root/BtagSF/Summer24_130X_SMS_HISTS/"
+        # "root/BtagSF/Summer24_130X_SMS_HISTS/"
+        "root/BtagSF/Summer24_130X_SMS_FastSim_HISTS/"
         "SMS-TChiWZ_Bin-genHT-50-genMET-80_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
     ),
     Path(
-        "root/BtagSF/Summer24_130X_HISTS/"
-        "TTto2L2Nu-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
+        # "root/BtagSF/Summer24_130X_HISTS/"
+        "root/BtagSF/Summer24_130X_Quick_HISTS/"
+        # "TTto2L2Nu-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
+        "TTtoLminusNu2Q-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
     ),
 ]
 
-# Change this to another SMS mass-point fragment, or to "" to plot all pairs.
-SMS_HISTOGRAM_FILTER = "SMS_30000_25000"
+# List SMS mass-point fragments to include; use [] to plot all pairs.
+SMS_HISTOGRAM_FILTER = ["SMS_30000_29000", "SMS_30000_25000", "SMS_30000_20000"]
 FLAVORS = (0, 1, 2)
 HISTOGRAM_DIRECTORY = "Histograms"
 
 
-def find_histogram_pairs(histogram_directory, name_filter, flavor):
+def find_histogram_pairs(histogram_directory, name_filters, flavor):
     numerator_suffix = f"_flavor{flavor}_num"
     denominator_suffix = f"_flavor{flavor}_den"
     pairs = {}
     for key in histogram_directory.GetListOfKeys():
         name = key.GetName()
-        if key.GetClassName() != "TH2D" or name_filter not in name:
+        if key.GetClassName() != "TH2D" or (
+            name_filters and not any(fragment in name for fragment in name_filters)
+        ):
             continue
         if name.endswith(numerator_suffix):
             pairs.setdefault(name[: -len(numerator_suffix)], {})["num"] = name
@@ -56,7 +61,7 @@ def find_histogram_pairs(histogram_directory, name_filter, flavor):
         raise RuntimeError(
             "No TH2D histogram pairs ending in "
             f"{numerator_suffix!r} and {denominator_suffix!r} "
-            f"matched filter {name_filter!r}"
+            f"matched filters {name_filters!r}"
         )
     return pairs
 
@@ -66,6 +71,10 @@ def histogram_tag(stem, flavor):
     if mass_point:
         return f"{mass_point.group(1)}_flavor{flavor}"
     return f"flavor{flavor}"
+
+
+def is_sms_histogram_path(path):
+    return any("_SMS" in part and part.endswith("_HISTS") for part in path.parts)
 
 
 def make_ratio_plot(numerator, denominator, title, output_path):
@@ -99,6 +108,7 @@ def make_ratio_plot(numerator, denominator, title, output_path):
 
     canvas = ROOT.TCanvas("btag_ratio_canvas", title, 800, 600)
     canvas.SetRightMargin(0.16)
+    canvas.SetLogx()
     ratio.Draw("COLZ TEXT")
     canvas.SaveAs(str(output_path))
     canvas.Close()
@@ -117,6 +127,7 @@ def main():
     args = parser.parse_args()
 
     ROOT.gROOT.SetBatch(True)
+    ROOT.gStyle.SetPaintTextFormat(".3f")
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     for relative_path in ROOT_FILES:
@@ -134,17 +145,17 @@ def main():
                     f"Missing {HISTOGRAM_DIRECTORY!r} directory in {input_path}"
                 )
 
-            name_filter = (
+            name_filters = (
                 SMS_HISTOGRAM_FILTER
-                if "_SMS_HISTS/" in relative_path.as_posix()
-                else ""
+                if is_sms_histogram_path(relative_path)
+                else []
             )
             sample_output_dir = args.output_dir / input_path.stem
             sample_output_dir.mkdir(parents=True, exist_ok=True)
 
             for flavor in FLAVORS:
                 pairs = find_histogram_pairs(
-                    histogram_directory, name_filter, flavor
+                    histogram_directory, name_filters, flavor
                 )
                 for stem, pair in pairs.items():
                     numerator = histogram_directory.Get(pair["num"])

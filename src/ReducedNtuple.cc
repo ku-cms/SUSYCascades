@@ -501,11 +501,12 @@ TTree* ReducedNtuple<Base>::InitOutputTree(const string& sample, bool do_slim, b
   tree->Branch("Njet", &m_Njet);
   tree->Branch("Nbjet", &m_Nbjet);
 
-  // if(!do_slim || !tree_is_sys) {
-  if(!do_slim) {
+  if(!do_slim || !tree_is_sys) {
     tree->Branch("PT_jet",  &m_PT_jet);
     tree->Branch("Eta_jet", &m_Eta_jet);
     tree->Branch("Phi_jet", &m_Phi_jet);
+  }
+  if(!do_slim) {
     tree->Branch("M_jet",   &m_M_jet);
     tree->Branch("Btag_jet",   &m_Btag_jet);
     tree->Branch("BtagID_jet",   &m_BtagID_jet);
@@ -1005,7 +1006,13 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
   ParticleList Jets      = AnalysisBase<Base>::GetJetsMET(ETMiss, 3); // jet ID
   ParticleList GenJets   = AnalysisBase<Base>::GetGenJets();
 
-  m_PassesJVM = AnalysisBase<Base>::PassesJVM(Jets);
+  if (AnalysisBase<Base>::m_year >= 2022) {
+    TVector3 JVMET;
+    ParticleList JVMJets = AnalysisBase<Base>::GetJetsMET(JVMET, 3, true);
+    m_PassesJVM = AnalysisBase<Base>::PassesJVM(JVMJets);
+  } else {
+    m_PassesJVM = true;
+  }
   m_FastSimEventVeto = AnalysisBase<Base>::FastSimEventVeto(GenJets);
   m_PrefireWeight = AnalysisBase<Base>::GetPrefireWeight(0);
   m_PrefireWeight_up = AnalysisBase<Base>::GetPrefireWeight(1);
@@ -1089,17 +1096,10 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
   ParticleList Taus = AnalysisBase<Base>::GetTaus();
   Taus = Taus.PtEtaCut(19.0, 3.0);
   
-  ParticleList Muons = AnalysisBase<Base>::GetMuons();
-  Muons = Muons.ParticleIDCut(kVeryLoose);
-  Muons = Muons.PtEtaCut(3.0);
-
-  ParticleList Electrons = AnalysisBase<Base>::GetElectrons();
-  Electrons = Electrons.ParticleIDCut(kVeryLoose);
-  Electrons = Electrons.PtEtaCut(5.0);
-
-  ParticleList LowPtElectrons = AnalysisBase<Base>::GetLowPtElectrons();
-  LowPtElectrons = LowPtElectrons.ParticleIDCut(kVeryLoose);
-  LowPtElectrons = LowPtElectrons.PtEtaCut(2.0); // upper cut in AnalysisBase functions
+  ParticleList Muons;
+  ParticleList Electrons;
+  ParticleList LowPtElectrons;
+  AnalysisBase<Base>::GetSelectedLeptons(Electrons, LowPtElectrons, Muons);
 
   ParticleList Leptons = Electrons+LowPtElectrons+Muons;
   Leptons.SortByPt();

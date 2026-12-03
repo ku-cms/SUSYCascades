@@ -73,11 +73,10 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
 
   // Histogram Booking
   if(histograms) {
-    ROOT::RDataFrame df(*Base::fChain);
-    auto df_range = df.Range(N0, N1);
-    vector<TH1D*> histos;
     if(!AnalysisBase<Base>::IsData()){
-      auto histMap = AnalysisBase<Base>::BuildHistograms(df_range, "_"+dataset+"_"+filetag);
+      auto histMap = AnalysisBase<Base>::BuildHistograms(
+        N0, N1, llpBranches, "_"+dataset+"_"+filetag
+      );
       outfile->mkdir("Histograms");
       outfile->cd("Histograms");
       for(const auto& [sample, hs] : histMap){
