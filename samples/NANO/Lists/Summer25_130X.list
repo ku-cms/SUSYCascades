@@ -49,10 +49,6 @@ samples/NANO/Summer25_130X/DYto2Tau_Bin-MLL-400to800_TuneCP5_13p6TeV_powheg-pyth
 samples/NANO/Summer25_130X/DYto2Tau_Bin-MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8.txt
 samples/NANO/Summer25_130X/DYto2Tau_Bin-MLL-6000_TuneCP5_13p6TeV_powheg-pythia8.txt
 samples/NANO/Summer25_130X/DYto2Tau_Bin-MLL-800to1500_TuneCP5_13p6TeV_powheg-pythia8.txt
-samples/NANO/Summer25_130X/GJ_Bin-PTG-100to200_TuneCP5_13p6TeV_amcatnlo-pythia8.txt
-samples/NANO/Summer25_130X/GJ_Bin-PTG-200to400_TuneCP5_13p6TeV_amcatnlo-pythia8.txt
-samples/NANO/Summer25_130X/GJ_Bin-PTG-400to600_TuneCP5_13p6TeV_amcatnlo-pythia8.txt
-samples/NANO/Summer25_130X/GJ_Bin-PTG-600_TuneCP5_13p6TeV_amcatnlo-pythia8.txt
 samples/NANO/Summer25_130X/GluGluH-HTo2Tau_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8.txt
 samples/NANO/Summer25_130X/GluGluH-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8.txt
 samples/NANO/Summer25_130X/GluGluH-Hto2G_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8.txt
