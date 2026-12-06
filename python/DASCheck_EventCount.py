@@ -10,7 +10,7 @@ def process_DASCheck_event_count(input_dir, working_dir, output_dir, dryrun, fil
             tag = file.replace("EventCount_NANO_", "").replace(".root", "")
             command = f"python3 python/new_countEvents.py --eventCount --filetag {tag}"
             os.makedirs("DASCheck_logs/",exist_ok=True)
-            output_file = f"DASCheck_logs/DASCheck_{tag}.txt"
+            output_file = f"DASCheck_logs/DASCheck_{tag}_EC.txt"
             if not dryrun:
                 print(f"Executing: {command}")
                 with open(output_file, "w") as out:
@@ -33,7 +33,7 @@ def process_DASCheck_event_count(input_dir, working_dir, output_dir, dryrun, fil
                             command += " -w -c"
                             break
                 os.makedirs("DASCheck_logs/",exist_ok=True)
-                output_file = f"DASCheck_logs/DASCheck_{EC_dir}.txt"
+                output_file = f"DASCheck_logs/DASCheck_{EC_dir}_EC.txt"
                 if not dryrun:
                     print(f"Executing: {command}")
                     with open(output_file, "w") as out:

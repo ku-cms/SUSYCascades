@@ -170,7 +170,11 @@ nohup ./scripts/hist_submitter.sh > submit_hists.debug 2>&1 &
 ```
 Helper to check jobs:
 ```
-./scripts/hist_checkfiles.sh
+nohup python3 python/DASCheck_Hists.py -d > /dev/null 2>&1 &
+```
+Final check for hist jobs:
+```
+nohup python3 python/DASCheck_Hists.py -d -a > /dev/null 2>&1 &
 ```
 Helper to HADD Hist outputs:
 ```
