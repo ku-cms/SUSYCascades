@@ -1,5 +1,5 @@
 #! /usr/bin/env python
-import os, sys, time, subprocess, re, glob, math
+import os, sys, time, subprocess, re, glob, math, shutil
 from colorama import Fore, Back, Style
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'python')))
 from CondorJobCountMonitor import CondorJobCountMonitor
@@ -103,6 +103,9 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
         fsrc.write('--privateMC ')
     fsrc.write('-dataset='+dataset+" ")
     fsrc.write('-filetag='+filetag+" ")
+    fsrc.write('-jme='+JMEFOLD+" ")
+    fsrc.write('-jec='+JECFILE+" ")
+    fsrc.write('-jvm='+JVMFILE+" ")
     fsrc.write('-split=1,'+str(n)+'\n')
 
     outlog = outfile+".out"
@@ -156,6 +159,9 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME):
         fsrc.write('--privateMC ')
     fsrc.write('-dataset='+dataset+" ")
     fsrc.write('-filetag='+filetag+" ")
+    fsrc.write('-jme='+JMEFOLD+" ")
+    fsrc.write('-jec='+JECFILE+" ")
+    fsrc.write('-jvm='+JVMFILE+" ")
     splitstring = '-split=$$([$(SplitStep)+1]),$(SplitTotal)\n'
     fsrc.write(splitstring)
 
@@ -338,6 +344,16 @@ if __name__ == "__main__":
         os.system("cp "+EXE+" "+config+".")
         os.system("cp "+RESTFRAMES+" "+config+".")
         os.system("cp "+CMSSW_SETUP+" "+config+".")
+        if "102X" in listname:
+            shutil.copytree("data/JME", os.path.join(config, "JME"))
+            JMEFOLD = "./config/JME/"
+        else:
+            JMEFOLD = "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/"
+        for filename in ("JecConfigAK4.json", "JvmConfig.json"):
+            shutil.copy2(os.path.join("data/JME", filename), config)
+        JECFILE = "./config/JecConfigAK4.json"
+        os.system("cp data/JME/jer_smear.json.gz "+config+".")
+        JVMFILE = "./config/JvmConfig.json"
 
     # output root files
     OUT_DIR = OUT_BASE+"/"+NAME+"/"
@@ -505,7 +521,7 @@ if __name__ == "__main__":
     if not COUNT:
         os.system("cp -r "+listdir+" "+config)
         os.system("sleep 10") # sleep so copy command(s) can catch up...
-        os.system("tar -C "+config+"/../ -czf "+TARGET+"/config.tgz config")
+        subprocess.run(["tar", "-C", TARGET, "-czf", TARGET+"config.tgz", "config"], check=True)
         if VERBOSE:
             print("Created tar ball", flush=True)
 

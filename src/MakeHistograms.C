@@ -40,6 +40,9 @@ int main(int argc, char* argv[]) {
   char TreeName[400];
   char DataSet[400];
   char FileTag[400];
+  string JMEFOLD;
+  string JECFILE;
+  string JVMFILE;
 
   bool DO_FILE = false;
   bool DO_LIST = false;
@@ -48,6 +51,9 @@ int main(int argc, char* argv[]) {
   bool DO_SMS = false;
   bool DO_CASCADES = false;
   bool DO_PRIVATEMC = false;
+  bool DO_JME = false;
+  bool DO_JEC = false;
+  bool DO_JVM = false;
 
   int ICHUNK = 1;
   int NCHUNK = 1;
@@ -80,6 +86,18 @@ int main(int argc, char* argv[]) {
     
     if (strncmp(argv[i],"-dataset",8)==0)   sscanf(argv[i],"-dataset=%s", DataSet);
     if (strncmp(argv[i],"-filetag",8)==0)   sscanf(argv[i],"-filetag=%s", FileTag);
+    if (strncmp(argv[i],"-jme=",5)==0){
+      JMEFOLD = argv[i]+5;
+      DO_JME = true;
+    }
+    if (strncmp(argv[i],"-jec=",5)==0){
+      JECFILE = argv[i]+5;
+      DO_JEC = true;
+    }
+    if (strncmp(argv[i],"-jvm=",5)==0){
+      JVMFILE = argv[i]+5;
+      DO_JVM = true;
+    }
     
     if (strncmp(argv[i],"--sms",5)==0)  DO_SMS = true;
     if (strncmp(argv[i],"--cascades",10)==0)  DO_CASCADES = true;
@@ -87,6 +105,11 @@ int main(int argc, char* argv[]) {
     if (strncmp(argv[i],"--private",9)==0)  DO_PRIVATEMC = true;
 
     if (strncmp(argv[i],"-split",6)==0)  sscanf(argv[i],"-split=%d,%d", &ICHUNK, &NCHUNK);
+  }
+
+  if ((DO_JME && JMEFOLD.empty()) || (DO_JEC && JECFILE.empty()) || (DO_JVM && JVMFILE.empty())) {
+    cerr << "Error: JME helper paths must not be empty" << endl;
+    return 1;
   }
 
   gROOT->ProcessLine("#include <vector>");
@@ -228,6 +251,9 @@ int main(int argc, char* argv[]) {
 
   std::visit([&](auto& nt) { nt->AddLabels(string(DataSet),string(FileTag),string(DAS_filename)); }, ntuple);
   std::visit([&](auto& nt) { nt->SetupBtagWP(); }, ntuple);
+  if(DO_JEC) std::visit([&](auto& nt) { nt->AddJECFile(JECFILE); }, ntuple);
+  if(DO_JVM) std::visit([&](auto& nt) { nt->AddJVMFile(JVMFILE); }, ntuple);
+  if(DO_JME) std::visit([&](auto& nt) { nt->AddJMEFolder(JMEFOLD); }, ntuple);
 
   cout << "writing output with ichunk=" << ICHUNK << " nchunk=" << NCHUNK << endl;
   bool passedDASCheck = std::visit([&](auto& nt) -> bool { return nt->WriteNtuple(string(outputFileName), ICHUNK, NCHUNK, false, NDAS, string(DAS_datasetname), string(DAS_filename), true, false); }, ntuple);
