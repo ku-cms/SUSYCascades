@@ -1,6 +1,8 @@
 #ifndef NtupleBase_h
 #define NtupleBase_h
 
+#include <tuple>
+
 #include "AnalysisBase.hh"
 
 template <class Base>
@@ -21,9 +23,9 @@ private:
   virtual TTree* InitOutputTree(const std::string& sample, bool do_slim = false, bool tree_is_sys = false) = 0;
   virtual void FillOutputTree(TTree* tree, const Systematic& sys = Systematic::Default(), bool do_slim = false) = 0;
 
-  // for event count bookkeeping
-  std::vector<std::pair<int,int> > m_masses;
-  std::map<std::pair<int,int>,double > m_mapNevent;
+  // for event count bookkeeping: (Q_MP, Q_MC, SMSFlag)
+  std::vector<std::tuple<int,int,int> > m_masses;
+  std::map<std::tuple<int,int,int>,double > m_mapNevent;
 
 };
 

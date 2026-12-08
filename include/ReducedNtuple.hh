@@ -179,6 +179,7 @@ private:
   int m_NSparticleW;
   int m_NSparticleZ;
   int m_NSparticlePhoton;
+  int m_SMSFlag;
   vector<int> m_LSPParents;
 
   // Additional vars for gen weighting

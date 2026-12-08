@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <dirent.h>
 #include <vector>
+#include <tuple>
 
 // ROOT includes
 #include <TROOT.h>
@@ -18,6 +19,7 @@
 #include <TLorentzVector.h>
 
 #include "NeventTool.hh"
+#include "SMSFlagTool.hh"
 
 using namespace std;
 using std::vector;
@@ -36,6 +38,7 @@ int main(int argc, char* argv[]) {
   char DataSet[400];
   char FileTag[400];
   char gitHash[400];
+  char SMSFlagFile[400];
 
   bool DO_FILE = false;
   bool DO_LIST = false;
@@ -45,6 +48,7 @@ int main(int argc, char* argv[]) {
   bool DO_CASCADES = false;
   bool DO_PRIVATEMC = false; // Private production (DAS info does not exist)
   bool DO_LLP = false;
+  bool DO_SMSFLAG = false;
 
   if ( argc < 2 ){
     cout << "Error at Input: please specify an input file name, a list of input ROOT files and/or a folder path"; 
@@ -81,6 +85,10 @@ int main(int argc, char* argv[]) {
     if (strncmp(argv[i],"--privatemc",11)==0)  DO_PRIVATEMC = true;
     if (strncmp(argv[i],"--private",9)==0)  DO_PRIVATEMC = true;
     if (strncmp(argv[i],"-githash",8)==0)  sscanf(argv[i],"-githash=%s", gitHash);
+    if (strncmp(argv[i],"-smsflag",8)==0){
+      sscanf(argv[i],"-smsflag=%s", SMSFlagFile);
+      DO_SMSFLAG = true;
+    }
   }
 
   gROOT->ProcessLine("#include <vector>");
@@ -125,9 +133,11 @@ int main(int argc, char* argv[]) {
   }
 
   Float_t genWeight;
+  UInt_t  run;
   UInt_t  luminosityBlock;
   
   TBranch *b_genWeight;
+  TBranch *b_run;
   TBranch *b_luminosityBlock;
 
   Int_t   nGenPart_Run3;
@@ -163,7 +173,7 @@ int main(int argc, char* argv[]) {
 
   bool status1 = false;
   bool status2 = false;
-  if(strcmp(TreeName,"Runs") == 0){
+  if(strcmp(TreeName,"Runs") == 0 && !DO_SMSFLAG){
     if(chain->GetListOfBranches()->FindObject("genEventSumw"))
       status1 = true;
     if(chain->GetListOfBranches()->FindObject("genEventCount"))
@@ -208,10 +218,15 @@ int main(int argc, char* argv[]) {
   int Q_MP = 0;
   int Q_MC = 0;
   int Code = 0;
+  int SMSFlag = 0;
   int PDGID;
-  std::vector<std::pair<int,std::pair<int,int>>> masses;
-  std::map<std::pair<int,std::pair<int,int>>,double > mapNevent;
-  std::map<std::pair<int,std::pair<int,int>>,double > mapNweight;
+  SMSFlagTool smsFlagTool;
+  if(DO_SMSFLAG)
+    smsFlagTool.BuildMap(string(SMSFlagFile));
+  using EventCountKey = std::tuple<int, int, int, int>; // (Code, Q_MP, Q_MC, SMSFlag)
+  std::vector<EventCountKey> masses;
+  std::map<EventCountKey, double> mapNevent;
+  std::map<EventCountKey, double> mapNweight;
   int maxNGEN = 0;
   double Nevent_processed = 0.; // ALL events read from the tree, regardless of prompt selection
 
@@ -225,6 +240,7 @@ int main(int argc, char* argv[]) {
     std::vector<LLPBranchInfo> llpBranches;
     if (DO_LLP) InitializeLLPBranches(chain, llpBranches);
     chain->SetBranchAddress("genWeight", &genWeight, &b_genWeight);
+    chain->SetBranchAddress("run", &run, &b_run);
     chain->SetBranchAddress("luminosityBlock", &luminosityBlock, &b_luminosityBlock);
     
     if(string(FileTag).find("130X") != std::string::npos) // Run3
@@ -236,7 +252,8 @@ int main(int argc, char* argv[]) {
     chain->SetBranchAddress("GenPart_pdgId", GenPart_pdgId, &b_GenPart_pdgId);
     chain->SetBranchStatus("*",0);
     chain->SetBranchStatus("genWeight", 1);
-    chain->SetBranchStatus("luminosityBlock", 1), 
+    chain->SetBranchStatus("run", 1);
+    chain->SetBranchStatus("luminosityBlock", 1);
     chain->SetBranchStatus("nGenPart", 1);
     chain->SetBranchStatus("GenPart_mass", 1);
     chain->SetBranchStatus("GenPart_pdgId", 1);
@@ -244,6 +261,11 @@ int main(int argc, char* argv[]) {
     if (DO_LLP) {
         for (auto& info : llpBranches)
             chain->SetBranchStatus(info.name.c_str(), 1);
+    }
+
+    SMSGenModelReader genModelReader;
+    if (DO_SMS) {
+      genModelReader.Init(chain);
     }
 
     for(int e = 0; e < NEVENT; e++){
@@ -324,10 +346,16 @@ int main(int argc, char* argv[]) {
               MP = mass;
         }
       }
-      QuantizeMass(MP, MC, Q_MP, Q_MC);
+      if(DO_SMS || DO_LLP) {
+        if(!genModelReader.GetQuantizedMasses(e, MP, MC, Q_MP, Q_MC))
+          QuantizeMass(MP, MC, Q_MP, Q_MC);
+      } else {
+        Q_MP = 0;
+        Q_MC = 0;
+      }
       Code = code;
-      std::pair<int,std::pair<int,int>> masspair;
-      masspair = std::make_pair(Code,std::make_pair(Q_MP,Q_MC));
+      SMSFlag = smsFlagTool.GetFlag(static_cast<int>(run), static_cast<int>(luminosityBlock));
+      EventCountKey masspair = std::make_tuple(Code, Q_MP, Q_MC, SMSFlag);
       if(mapNevent.count(masspair) == 0){
         masses.push_back(masspair);
         mapNevent[masspair]  = 0.;
@@ -351,10 +379,11 @@ int main(int argc, char* argv[]) {
   tout->Branch("dataset", &dataset);
   tout->Branch("DAS_datasetname", &DAS_datasetname);
   tout->Branch("DAS_filename", &DAS_filename);
-  tout->Branch("MP", &MP);
-  tout->Branch("MC", &MC);
+  tout->Branch("MP", &Q_MP);
+  tout->Branch("MC", &Q_MC);
   tout->Branch("Code", &Code);
-  if(DO_SMS || DO_LLP){
+  tout->Branch("SMSFlag", &SMSFlag);
+  if(DO_SMS || DO_LLP || DO_SMSFLAG){
     int Nmass = masses.size();
     for(int i = 0; i < Nmass; i++){
         Nevent_tot += mapNevent[masses[i]];
@@ -375,18 +404,22 @@ int main(int argc, char* argv[]) {
     }
   }
 
-  if(DO_SMS || DO_LLP){
+  if(DO_SMS || DO_LLP || DO_SMSFLAG){
     int Nmass = masses.size();
     for(int i = 0; i < Nmass; i++){
       Nweight = mapNweight[masses[i]];
       Nevent = mapNevent[masses[i]];
       NDAS = Nevent; // since we already passed DAS check above, set NDAS to Nevent for filling tree
-      Code = masses[i].first;
-      MP = masses[i].second.first;
-      MC = masses[i].second.second;
+      Code    = std::get<0>(masses[i]);
+      Q_MP    = std::get<1>(masses[i]);
+      Q_MC    = std::get<2>(masses[i]);
+      SMSFlag = std::get<3>(masses[i]);
       tout->Fill();
     }
   } else {
+    Q_MP = 0;
+    Q_MC = 0;
+    SMSFlag = SMSFlagBits::OK;
     tout->Fill();
   }
 

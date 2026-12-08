@@ -1,5 +1,5 @@
 #! /usr/bin/env python
-import os, sys, time, subprocess, re, glob, math
+import os, sys, time, subprocess, re, glob, math, shutil
 from colorama import Fore, Back, Style
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'python')))
 from CondorJobCountMonitor import CondorJobCountMonitor
@@ -31,7 +31,24 @@ MAX_JOBS_SUB = 6000 # Max jobs/submission (Connect max is 20000)
 MIN_JOBS_SUB = SPLIT*2 # Min jobs/submission
 MAX_MATERIALIZE = MAX_JOBS_SUB+1 # Max jobs to show up in scheduler
 THRESHOLD    = 99000 - MAX_JOBS_SUB
+SMSFLAG_DIR  = ""
+REQ_MEM      = "2500 MB"
 # ----------------------------------------------------------- #
+
+def resolve_smsflag_file(smsflag_dir, dataset, filetag):
+    if not smsflag_dir or not os.path.isdir(smsflag_dir):
+        return ""
+    candidates = [
+        f"{dataset}_{filetag}_lumi_flags.txt",
+        f"{dataset}_{filetag}.txt",
+        f"{dataset}_lumi_flags.txt",
+        f"{dataset}.txt",
+    ]
+    for name in candidates:
+        path = os.path.join(smsflag_dir, name)
+        if os.path.isfile(path):
+            return path
+    return ""
 
 def get_auto_THRESHOLD():
     result = subprocess.run(
@@ -75,7 +92,7 @@ def create_filelist(rootlist, dataset, filetag):
 
     return listlist
 
-def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,n,NAME):
+def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,n,NAME,smsflag_arg=""):
     srcfile = srcfile.replace('.submit','_single.submit')
     ofile = ofile.replace('_$(listIndex)_$(SplitStep)','_0_0')
     outfile = outfile.replace('_$(listIndex)_$(SplitStep)','_0_0')
@@ -127,6 +144,8 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     fsrc.write('-prefirefile='+PREFIREFILE+" ")
     fsrc.write('-xsjsonfile='+XSJSONFILE+" ")
     fsrc.write('-xscsvfile='+XSCSVFILE+" ")
+    if smsflag_arg:
+        fsrc.write('-smsflag='+smsflag_arg+" ")
     fsrc.write('-split=1,'+str(n)+'\n')
 
     outlog = outfile+".out"
@@ -135,7 +154,7 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     fsrc.write('output = '+outlog+" \n")
     fsrc.write('error = '+errlog+" \n")
     fsrc.write('log = '+loglog+" \n")
-    fsrc.write('request_memory = 1 GB \n')
+    fsrc.write('request_memory = '+REQ_MEM+' \n')
     fsrc.write('+RequiresCVMFS = True \n')
     transfer_input = 'transfer_input_files = '+TARGET+'config.tgz\n'
     fsrc.write(transfer_input)
@@ -163,7 +182,7 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     fsrc.write('queue\n')
     fsrc.close()
 
-def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME):
+def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME,smsflag_arg=""):
     fsrc = open(srcfile,'w')
     fsrc.write('universe = vanilla \n')
     fsrc.write('executable = '+jobEXE+" \n")
@@ -203,6 +222,8 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME):
     fsrc.write('-prefirefile='+PREFIREFILE+" ")
     fsrc.write('-xsjsonfile='+XSJSONFILE+" ")
     fsrc.write('-xscsvfile='+XSCSVFILE+" ")
+    if smsflag_arg:
+        fsrc.write('-smsflag='+smsflag_arg+" ")
     splitstring = '-split=$$([$(SplitStep)+1]),$(SplitTotal)\n'
     fsrc.write(splitstring)
 
@@ -212,7 +233,7 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME):
     fsrc.write('output = '+outlog+" \n")
     fsrc.write('error = '+errlog+" \n")
     fsrc.write('log = '+loglog+" \n")
-    fsrc.write('request_memory = 1 GB \n')
+    fsrc.write('request_memory = '+REQ_MEM+' \n')
     fsrc.write('max_materialize = '+str(int(MAX_MATERIALIZE))+'\n')
     transfer_input = 'transfer_input_files = '+TARGET+'config.tgz\n'
     fsrc.write(transfer_input)
@@ -326,6 +347,16 @@ if __name__ == "__main__":
     if '--single' in sys.argv:
         DO_SINGLE = 1
         argv_pos += 1
+    if '-smsflagdir' in sys.argv:
+        p = sys.argv.index('-smsflagdir')
+        SMSFLAG_DIR = sys.argv[p+1]
+        argv_pos += 2
+    elif os.path.isdir('data/SMSFlags'):
+        SMSFLAG_DIR = 'data/SMSFlags'
+    if '-mem' in sys.argv:
+        p = sys.argv.index('-mem')
+        REQ_MEM = sys.argv[p+1]
+        argv_pos += 2
         
     if SPLIT <= 1:
         SPLIT = 1
@@ -697,8 +728,16 @@ if __name__ == "__main__":
             errfile = os.path.join(errdir, dataset+'_'+filetag, file_name.split('/')[-1])
 
             script_name = srcdir+'_'.join([dataset, filetag])+'.submit'
-            write_sh(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, NAME)
-            write_sh_single(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, dataset_split[dataset+"_"+filetag+"_0"], NAME)
+            smsflag_src = resolve_smsflag_file(SMSFLAG_DIR, dataset, filetag)
+            smsflag_arg = ""
+            if smsflag_src:
+                os.makedirs(os.path.join(config, "SMSFlags"), exist_ok=True)
+                smsflag_dst = os.path.join(config, "SMSFlags", os.path.basename(smsflag_src))
+                shutil.copy2(smsflag_src, smsflag_dst)
+                smsflag_arg = "./config/SMSFlags/" + os.path.basename(smsflag_src)
+                print(f"  [SMSFlag] {dataset}_{filetag} -> {smsflag_arg}", flush=True)
+            write_sh(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, NAME, smsflag_arg)
+            write_sh_single(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, dataset_split[dataset+"_"+filetag+"_0"], NAME, smsflag_arg)
     
     if VERBOSE and not COUNT:
         print("Created area for log files", flush=True)

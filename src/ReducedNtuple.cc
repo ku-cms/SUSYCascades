@@ -893,6 +893,7 @@ TTree* ReducedNtuple<Base>::InitOutputTree(const string& sample, bool do_slim, b
     tree->Branch("NSparticleW", &m_NSparticleW);
     tree->Branch("NSparticleZ", &m_NSparticleZ);
     tree->Branch("NSparticlePhoton", &m_NSparticlePhoton);
+    tree->Branch("SMSFlag", &m_SMSFlag);
     tree->Branch("LSPParents", &m_LSPParents);
   }
 
@@ -911,6 +912,7 @@ template <class Base>
 void ReducedNtuple<Base>::ClearVariables(){
 
   m_event_skipped = false;
+  m_SMSFlag = 0;
   m_treeSkipped.clear();
   for(int t = 0; t < m_aTrees; t++)
     m_treeSkipped.push_back(false);
@@ -1155,8 +1157,7 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
 
   // Get SUSY masses
   if(AnalysisBase<Base>::IsCascades() || AnalysisBase<Base>::IsSMS()){
-    std::pair<float,float> temp_masses = AnalysisBase<Base>::GetSUSYMasses();
-    QuantizeMass(temp_masses.first, temp_masses.second, m_MP, m_MN1);
+    AnalysisBase<Base>::GetQuantizedSUSYMasses(m_MP, m_MN1);
   }
 
   m_HEM_Veto = m_EventFlag_JetInHEM_Pt20;
@@ -2439,6 +2440,7 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_NSparticleW = 0;
     m_NSparticleZ = 0;
     m_NSparticlePhoton = 0;
+    m_SMSFlag = 0;
     m_Npartons = 0;
     m_XSec = 0;
     m_FilterEff = 1;
@@ -2717,6 +2719,7 @@ for(int r = 0; r < m_Ntau; r++){
     m_NSparticleW = AnalysisBase<Base>::GetGenSUSYNBosons(24);
     m_NSparticleZ = AnalysisBase<Base>::GetGenSUSYNBosons(23);
     m_NSparticlePhoton = AnalysisBase<Base>::GetGenSUSYNBosons(22);
+    m_SMSFlag = AnalysisBase<Base>::GetSMSFlag();
     m_LSPParents = AnalysisBase<Base>::GetLSPParents();
   }
   

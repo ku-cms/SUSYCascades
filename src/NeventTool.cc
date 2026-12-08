@@ -426,7 +426,12 @@ std::string NeventTool::Get_DASdatasetname(const std::string& u_file)
  size_t pos = filename.find("/store/");
  if(pos != std::string::npos) filename = filename.substr(pos); // remove everything before root redirector for DAS query
  TString das_output = gSystem->GetFromPipe(("dasgoclient -query=\"dataset file="+filename+"\"").c_str());
- return std::string(das_output.Data());
+ std::string out = das_output.Data();
+ if(out.find_first_not_of(" \n\r\t") == std::string::npos) {
+   das_output = gSystem->GetFromPipe(("dasgoclient -query=\"dataset file="+filename+" status=*\"").c_str());
+   out = das_output.Data();
+ }
+ return out;
 }
 
 std::string NeventTool::Get_DASfilename(const std::string& u_file)

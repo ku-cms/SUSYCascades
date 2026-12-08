@@ -43,6 +43,7 @@ int main(int argc, char* argv[]) {
   char EventCount[400];
   char FilterEff[400];
   char JSONFile[400];
+  char SMSFlagFile[400];
   char PUFOLD[400];
   char BTAGFOLD[400];
   char LEPFOLD[400];
@@ -63,6 +64,7 @@ int main(int argc, char* argv[]) {
   bool DO_CASCADES = false;
   bool DO_PRIVATEMC = false;
   bool DO_JSON = false;
+  bool DO_SMSFLAG = false;
   bool IS_DATA = false;
   bool IS_FASTSIM = false;
 
@@ -109,6 +111,10 @@ int main(int argc, char* argv[]) {
     if (strncmp(argv[i],"-json",5)==0){
       sscanf(argv[i],"-json=%s",  JSONFile);
       DO_JSON = true;
+    }
+    if (strncmp(argv[i],"-smsflag",8)==0){
+      sscanf(argv[i],"-smsflag=%s",  SMSFlagFile);
+      DO_SMSFLAG = true;
     }
     if (strncmp(argv[i],"-ofile",6)==0) sscanf(argv[i],"-ofile=%s", outputFileName);
     
@@ -324,6 +330,8 @@ int main(int argc, char* argv[]) {
   
   if(DO_JSON)
     std::visit([&](auto& nt) { nt->AddJSONFile(string(JSONFile)); }, ntuple);
+  if(DO_SMSFLAG)
+    std::visit([&](auto& nt) { nt->AddSMSFlagFile(string(SMSFlagFile)); }, ntuple);
 
   cout << "writing output with ichunk=" << ICHUNK << " nchunk=" << NCHUNK << endl;
   bool passedDASCheck = std::visit([&](auto& nt) -> bool { return nt->WriteNtuple(string(outputFileName), ICHUNK, NCHUNK, DO_slim, NDAS, string(DAS_datasetname), string(DAS_filename), DO_HISTS, true); }, ntuple);
