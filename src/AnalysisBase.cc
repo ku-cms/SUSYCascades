@@ -28,7 +28,6 @@ AnalysisBase<Base>::AnalysisBase(TTree* tree)
   m_IsCascades = false;
 
   m_CurSys = &Systematic::Default();
-  m_SMSGenModelReader.Init(tree);
 }
 
 template <class Base>
@@ -130,9 +129,15 @@ string AnalysisBase<Base>::LoadEntry(Long64_t entry){
   Base::ClearEvent();
   Base::fChain->GetEntry(entry);
   m_HasGenModelMass = false;
-  if (m_IsSMS && m_SMSGenModelReader.HasBranches()) {
-    std::pair<float,float> hint = GetSUSYMasses();
-    m_HasGenModelMass = m_SMSGenModelReader.GetQuantizedMasses(entry, hint.first, hint.second, m_GenModel_Q_MP, m_GenModel_Q_MC);
+  if ((m_IsSMS || m_IsLLP) && (m_IsRun3 || m_IsUL)) {
+    if (!m_SMSGenModelInit) {
+      m_SMSGenModelReader.Init(Base::fChain);
+      m_SMSGenModelInit = true;
+    }
+    if (m_SMSGenModelReader.HasBranches()) {
+      std::pair<float,float> hint = GetSUSYMasses();
+      m_HasGenModelMass = m_SMSGenModelReader.GetQuantizedMasses(entry, hint.first, hint.second, m_GenModel_Q_MP, m_GenModel_Q_MC);
+    }
   }
   m_SampleIndex = GetSampleIndex();
   
@@ -842,6 +847,8 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       if (m_HasGenModelMass) {
         Q_MP = m_GenModel_Q_MP;
         Q_MC = m_GenModel_Q_MC;
+      } else if (!m_IsRun3 && !m_IsUL) {
+        QuantizeMassNearestGeV(MP, MC, Q_MP, Q_MC);
       } else {
         QuantizeMass(MP, MC, Q_MP, Q_MC);
       }
@@ -1847,7 +1854,10 @@ void AnalysisBase<Base>::GetQuantizedSUSYMasses(int& Q_MP, int& Q_MC){
     return;
   }
   std::pair<float,float> masses = GetSUSYMasses();
-  QuantizeMass(masses.first, masses.second, Q_MP, Q_MC);
+  if (!m_IsRun3 && !m_IsUL)
+    QuantizeMassNearestGeV(masses.first, masses.second, Q_MP, Q_MC);
+  else
+    QuantizeMass(masses.first, masses.second, Q_MP, Q_MC);
 }
 
 template <class Base>
@@ -2125,6 +2135,8 @@ int AnalysisBase<Base>::GetSampleIndex(){
     if (m_HasGenModelMass) {
       Q_MP = m_GenModel_Q_MP;
       Q_MC = m_GenModel_Q_MC;
+    } else if (!m_IsRun3 && !m_IsUL) {
+      QuantizeMassNearestGeV(MP, MC, Q_MP, Q_MC);
     } else {
       QuantizeMass(MP, MC, Q_MP, Q_MC);
     }

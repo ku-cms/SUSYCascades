@@ -263,8 +263,10 @@ int main(int argc, char* argv[]) {
             chain->SetBranchStatus(info.name.c_str(), 1);
     }
 
+    const bool isRun3OrUL = (string(FileTag).find("130X") != std::string::npos ||
+                             string(FileTag).find("UL") != std::string::npos);
     SMSGenModelReader genModelReader;
-    if (DO_SMS) {
+    if ((DO_SMS || DO_LLP) && isRun3OrUL) {
       genModelReader.Init(chain);
     }
 
@@ -347,8 +349,12 @@ int main(int argc, char* argv[]) {
         }
       }
       if(DO_SMS || DO_LLP) {
-        if(!genModelReader.GetQuantizedMasses(e, MP, MC, Q_MP, Q_MC))
-          QuantizeMass(MP, MC, Q_MP, Q_MC);
+        if(isRun3OrUL) {
+          if(!genModelReader.GetQuantizedMasses(e, MP, MC, Q_MP, Q_MC))
+            QuantizeMass(MP, MC, Q_MP, Q_MC);
+        } else {
+          QuantizeMassNearestGeV(MP, MC, Q_MP, Q_MC);
+        }
       } else {
         Q_MP = 0;
         Q_MC = 0;

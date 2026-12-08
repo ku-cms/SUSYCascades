@@ -48,7 +48,6 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
   string sample;
   bool passed_DAS = true;
   std::tuple<int,int,int> masses(0,0,0);
-  std::pair<float,float> true_masses(0.,0.);
   double Nevent_processed = 0.;
 
   if(nchunk < 1 || ichunk < 1 || ichunk > nchunk){
@@ -157,10 +156,11 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
       // event count bookkeeping
       int Q_MP = 0;
       int Q_MC = 0;
-      if(AnalysisBase<Base>::IsSMS()) {
+      if(AnalysisBase<Base>::IsSMS() || AnalysisBase<Base>::IsLLP()) {
         AnalysisBase<Base>::GetQuantizedSUSYMasses(Q_MP, Q_MC);
       } else {
-        QuantizeMass(true_masses.first, true_masses.second, Q_MP, Q_MC);
+        Q_MP = 0;
+        Q_MC = 0;
       }
       int smsFlag = AnalysisBase<Base>::GetSMSFlag();
       masses = std::make_tuple(Q_MP, Q_MC, smsFlag);

@@ -284,13 +284,50 @@ inline int QuantizeMass(const float& massGeV)
     return static_cast<int>(std::lround(massGeV * 100.f));
 }
 
-// Fast lazy reader for exact Higgsino SMS mass points from GenModel_SMS_Higgsino_* branches.
-// Uses a 1-branch fast-path cache (98-99.9% hit rate within lumis) so only the active branch
-// is read on each event, avoiding float16 GenPart_mass rounding and Breit-Wigner smearing.
+// Nearest-GeV rounding encoded in centi-GeV (for legacy 102X / SUSYNANOBase SMS samples).
+inline void QuantizeMassNearestGeV(const float& MP, const float& MC, int& Q_MP, int& Q_MC)
+{
+    Q_MP = static_cast<int>(std::lround(MP)) * 100;
+    Q_MC = static_cast<int>(std::lround(MC)) * 100;
+}
+
+// Snap the parent mass and mass splitting to the generated SMS grid, then
+// encode both masses in centi-GeV. (Fallback for Run3/UL files without GenModel_* branches.)
+inline void QuantizeMass(const float& MP, const float& MC, int& Q_MP, int& Q_MC)
+{
+    static const std::vector<float> allowed_DMs = {0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 1, 1.5, 2, 2.5, 3, 3.75, 5, 6, 7.5,
+        10, 12.5, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 140
+    };
+    const float snapped_MP = int((MP + 12.5f) / 25.f) * 25.f;
+    const float dm = MP - MC;
+
+    // Find closest allowed DM
+    float closest_DM = allowed_DMs[0];
+    float closest_diff = std::fabs(dm - closest_DM);
+    for (size_t i = 1; i < allowed_DMs.size(); i++) {
+        const float diff = std::fabs(dm - allowed_DMs[i]);
+        if (diff < closest_diff) {
+            closest_DM = allowed_DMs[i];
+            closest_diff = diff;
+        }
+    }
+
+    Q_MP = QuantizeMass(snapped_MP);
+    Q_MC = QuantizeMass(snapped_MP - closest_DM);
+}
+
+// Fast lazy reader for exact SMS mass points from GenModel_* branches in NANORun3 and NANOULBase.
+// Supports:
+//   - Higgsino Run3 & UL LLP: GenModel_SMS_*_mN2<MP>[_mC1<MC1>]_mN1<MC>[_ctau<CT>]
+//   - Tagged parent+LSP:      GenModel_*_(mN2|mC1|mNLSP|mStop|mSbottom|mGluino|mSquark|mSlep)_<MP>_(mN1|mLSP)_<MC>
+//   - Model_MP_MC suffix:     GenModel_<Model>_<MP>_<MC> (e.g. TChiWWpm_350_349, TChiWZ_ZToLL_500_460, T2tt_..._400_390)
+// Uses a 1-branch fast-path cache (98-99.9% hit rate within lumis) + hint-guided lumi-transition lookup.
+// Respects pre-bound branches (e.g. InitializeLLPBranches) without overwriting addresses or branch status.
 class SMSGenModelReader {
 public:
     struct Entry {
         TBranch* branch = nullptr;
+        const bool* extVal = nullptr; // non-null if branch was already bound externally (e.g. LLP)
         int Q_MP = 0;
         int Q_MC = 0;
     };
@@ -299,6 +336,7 @@ public:
         m_tree = tree;
         m_treeNum = -1;
         m_lastIdx = -1;
+        m_hasFractionalBranches = false;
         m_entries.clear();
         m_vals.reset();
         if (!m_tree) return false;
@@ -307,6 +345,50 @@ public:
     }
 
     bool HasBranches() const { return !m_entries.empty(); }
+
+    static bool ParseGenModelBranchName(const std::string& name, int& Q_MP, int& Q_MC, bool& hasFrac) {
+        if (name.rfind("GenModel_", 0) != 0) return false;
+
+        // Pattern 1: Higgsino Run3 & UL LLP (e.g. GenModel_SMS_Higgsino_N2C1_mN2203p75_mC1200_mN1196p25_ctau0p00,
+        //            GenModel_SMS_N2C1_higgsino_mN2475_mN1445p00_ctau100p00)
+        static const std::regex re_higgsino(
+            R"(^GenModel_.*_mN2_?([0-9]+(?:p[0-9]+)?)(?:_mC1_?[0-9]+(?:p[0-9]+)?)?_mN1_?([0-9]+(?:p[0-9]+)?)(?:_ctau_?[0-9]+(?:p[0-9]+)?)?$)",
+            std::regex::icase
+        );
+        // Pattern 2: Tagged parent + LSP (e.g. GenModel_TChiWWpm_UL_mC1_225_mLSP_212,
+        //            GenModel_TChiWZ_mn2_500_mlsp_490, GenModel_TSlepSlep_mnlsp_350_mlsp_325)
+        static const std::regex re_tagged(
+            R"(^GenModel_.*_(?:mN2|mC1|mNLSP|mStop|mSbottom|mGluino|mSquark|mSlep)_?([0-9]+(?:p[0-9]+)?)_(?:mN1|mLSP)_?([0-9]+(?:p[0-9]+)?)(?:_ctau_?[0-9]+(?:p[0-9]+)?)?$)",
+            std::regex::icase
+        );
+        // Pattern 3: Generic trailing _<MP>_<MC> (e.g. GenModel_TChiWWpm_350_349,
+        //            GenModel_TChiWZ_ZToLL_500_460, GenModel_T2tt_..._400_390)
+        static const std::regex re_pair(
+            R"(^GenModel_.+_([0-9]+(?:p[0-9]+)?)_([0-9]+(?:p[0-9]+)?)$)"
+        );
+
+        std::smatch match;
+        if (!std::regex_match(name, match, re_higgsino) &&
+            !std::regex_match(name, match, re_tagged) &&
+            !std::regex_match(name, match, re_pair)) {
+            return false;
+        }
+
+        std::string sMP = match[1].str();
+        std::string sMC = match[2].str();
+        hasFrac = (sMP.find('p') != std::string::npos || sMC.find('p') != std::string::npos);
+
+        auto parseMass = [](std::string tok) -> int {
+            std::replace(tok.begin(), tok.end(), 'p', '.');
+            return QuantizeMass(std::stof(tok));
+        };
+        const int mp = parseMass(sMP);
+        const int mc = parseMass(sMC);
+        if (mp <= 0 || mc < 0 || mc > mp) return false;
+        Q_MP = mp;
+        Q_MC = mc;
+        return true;
+    }
 
     bool GetQuantizedMasses(Long64_t entry, float hint_MP, float hint_MC, int& Q_MP, int& Q_MC) {
         if (!m_tree) return false;
@@ -319,16 +401,57 @@ public:
         const int n = static_cast<int>(m_entries.size());
         if (n == 0) return false;
 
+        auto finalizeMass = [&](int idx) {
+            m_lastIdx = idx;
+            Q_MP = m_entries[idx].Q_MP;
+            Q_MC = m_entries[idx].Q_MC;
+
+            // For CMS datasets whose GenModel branch names truncate fractional LSP masses to integers
+            // (e.g. TChiWZ_mn2_200_mlsp_187 for mLSP=187.5 or mlsp_199 for 199.0/199.2/199.4),
+            // refine the fractional part of Q_MC within [mc_int, mc_int + 1) using the stable LSP hint_MC.
+            if (!m_hasFractionalBranches && hint_MC > 0.f) {
+                const float mp_gev = Q_MP * 0.01f;
+                const float mc_int = Q_MC * 0.01f;
+                const float frac = hint_MC - mc_int;
+                if (frac > 0.1f && frac < 0.99f) {
+                    static const std::vector<float> allowed_DMs = {
+                        0.3f, 0.4f, 0.5f, 0.6f, 0.75f, 0.8f, 1.f, 1.5f, 2.f, 2.5f, 3.f, 3.75f,
+                        5.f, 6.f, 7.5f, 10.f, 12.5f, 15.f, 20.f, 25.f, 30.f, 35.f, 40.f, 45.f,
+                        50.f, 60.f, 70.f, 80.f, 90.f, 100.f, 110.f, 120.f, 140.f
+                    };
+                    float best_mc = -1.f;
+                    float best_diff = 0.35f;
+                    for (float dm : allowed_DMs) {
+                        const float cand_mc = mp_gev - dm;
+                        if (std::floor(cand_mc + 1e-4f) != mc_int) continue;
+                        const float diff = std::fabs(cand_mc - hint_MC);
+                        if (diff < best_diff) {
+                            best_diff = diff;
+                            best_mc = cand_mc;
+                        }
+                    }
+                    if (best_mc > 0.f) {
+                        Q_MC = QuantizeMass(best_mc);
+                    }
+                }
+            }
+        };
+
         auto tryIdx = [&](int idx) -> bool {
+            if (m_entries[idx].extVal != nullptr) {
+                if (*(m_entries[idx].extVal)) {
+                    finalizeMass(idx);
+                    return true;
+                }
+                return false;
+            }
             m_vals[idx] = false;
             TBranch* br = m_entries[idx].branch;
             br->SetStatus(1);
             br->GetEntry(localEntry);
             br->SetStatus(0);
             if (m_vals[idx]) {
-                m_lastIdx = idx;
-                Q_MP = m_entries[idx].Q_MP;
-                Q_MC = m_entries[idx].Q_MC;
+                finalizeMass(idx);
                 return true;
             }
             return false;
@@ -339,7 +462,7 @@ public:
             return true;
         }
 
-        // 2. Hint-guided path: check the 1-4 branches nearest (hint_MP, hint_MC) first
+        // 2. Hint-guided path: check the 1-8 branches nearest (hint_MP, hint_MC) first
         //    so lumi transitions touch ~1 branch over XRootD instead of scanning all ~390.
         if (hint_MP > 0.f || hint_MC > 0.f) {
             std::vector<std::pair<float, int>> near;
@@ -380,18 +503,11 @@ private:
         m_entries.clear();
         m_vals.reset();
         m_lastIdx = -1;
+        m_hasFractionalBranches = false;
         if (!m_tree) return false;
         TTree* curTree = m_tree->GetTree();
         if (!curTree) return false;
         m_treeNum = m_tree->GetTreeNumber();
-
-        static const std::regex re(
-            R"(GenModel_SMS_Higgsino_.*_mN2([0-9]+(?:p[0-9]+)?)(?:_mC1[0-9]+(?:p[0-9]+)?)?_mN1([0-9]+(?:p[0-9]+)?)(?:_ctau([0-9]+(?:p[0-9]+)?))?)"
-        );
-        auto parseMass = [](std::string s) -> int {
-            std::replace(s.begin(), s.end(), 'p', '.');
-            return QuantizeMass(std::stof(s));
-        };
 
         TObjArray* branchList = curTree->GetListOfBranches();
         if (!branchList) return false;
@@ -400,13 +516,17 @@ private:
             auto* br = dynamic_cast<TBranch*>(branchList->At(i));
             if (!br) continue;
             const std::string name = br->GetName();
-            if (name.rfind("GenModel_SMS_Higgsino_", 0) != 0) continue;
-            std::smatch match;
-            if (!std::regex_match(name, match, re)) continue;
+            int qmp = 0, qmc = 0;
+            bool hasFrac = false;
+            if (!ParseGenModelBranchName(name, qmp, qmc, hasFrac)) continue;
+            if (hasFrac) m_hasFractionalBranches = true;
             Entry e;
             e.branch = br;
-            e.Q_MP = parseMass(match[1].str());
-            e.Q_MC = parseMass(match[2].str());
+            e.Q_MP = qmp;
+            e.Q_MC = qmc;
+            if (br->GetAddress() != nullptr) {
+                e.extVal = reinterpret_cast<const bool*>(br->GetAddress());
+            }
             m_entries.push_back(e);
         }
 
@@ -414,6 +534,7 @@ private:
         m_vals.reset(new Bool_t[m_entries.size()]);
         for (size_t i = 0; i < m_entries.size(); ++i) {
             m_vals[i] = false;
+            if (m_entries[i].extVal != nullptr) continue; // preserve existing external binding (e.g. LLP)
             m_entries[i].branch->SetStatus(1);
             curTree->SetBranchAddress(m_entries[i].branch->GetName(), &m_vals[i]);
             m_entries[i].branch->SetStatus(0);
@@ -424,33 +545,9 @@ private:
     TTree* m_tree = nullptr;
     int m_treeNum = -1;
     int m_lastIdx = -1;
+    bool m_hasFractionalBranches = false;
     std::vector<Entry> m_entries;
     std::unique_ptr<Bool_t[]> m_vals;
 };
-
-// Snap the parent mass and mass splitting to the generated SMS grid, then
-// encode both masses in centi-GeV.
-inline void QuantizeMass(const float& MP, const float& MC, int& Q_MP, int& Q_MC)
-{
-    static const std::vector<float> allowed_DMs = {0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 1, 1.5, 2, 2.5, 3, 3.75, 5, 6, 7.5,
-        10, 12.5, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 140
-    };
-    const float snapped_MP = int((MP + 12.5f) / 25.f) * 25.f;
-    const float dm = MP - MC;
-
-    // Find closest allowed DM
-    float closest_DM = allowed_DMs[0];
-    float closest_diff = std::fabs(dm - closest_DM);
-    for (size_t i = 1; i < allowed_DMs.size(); i++) {
-        const float diff = std::fabs(dm - allowed_DMs[i]);
-        if (diff < closest_diff) {
-            closest_DM = allowed_DMs[i];
-            closest_diff = diff;
-        }
-    }
-
-    Q_MP = QuantizeMass(snapped_MP);
-    Q_MC = QuantizeMass(snapped_MP - closest_DM);
-}
 
 #endif
