@@ -32,7 +32,6 @@ MIN_JOBS_SUB = SPLIT*2 # Min jobs/submission
 MAX_MATERIALIZE = MAX_JOBS_SUB+1 # Max jobs to show up in scheduler
 THRESHOLD    = 99000 - MAX_JOBS_SUB
 SMSFLAG_DIR  = ""
-REQ_MEM      = "2500 MB"
 # ----------------------------------------------------------- #
 
 def resolve_smsflag_file(smsflag_dir, dataset, filetag):
@@ -154,7 +153,7 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     fsrc.write('output = '+outlog+" \n")
     fsrc.write('error = '+errlog+" \n")
     fsrc.write('log = '+loglog+" \n")
-    fsrc.write('request_memory = '+REQ_MEM+' \n')
+    fsrc.write('request_memory = 1 GB \n')
     fsrc.write('+RequiresCVMFS = True \n')
     transfer_input = 'transfer_input_files = '+TARGET+'config.tgz\n'
     fsrc.write(transfer_input)
@@ -233,7 +232,7 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME,sm
     fsrc.write('output = '+outlog+" \n")
     fsrc.write('error = '+errlog+" \n")
     fsrc.write('log = '+loglog+" \n")
-    fsrc.write('request_memory = '+REQ_MEM+' \n')
+    fsrc.write('request_memory = 1 GB \n')
     fsrc.write('max_materialize = '+str(int(MAX_MATERIALIZE))+'\n')
     transfer_input = 'transfer_input_files = '+TARGET+'config.tgz\n'
     fsrc.write(transfer_input)
@@ -353,10 +352,6 @@ if __name__ == "__main__":
         argv_pos += 2
     elif os.path.isdir('data/SMSFlags'):
         SMSFLAG_DIR = 'data/SMSFlags'
-    if '-mem' in sys.argv:
-        p = sys.argv.index('-mem')
-        REQ_MEM = sys.argv[p+1]
-        argv_pos += 2
         
     if SPLIT <= 1:
         SPLIT = 1
