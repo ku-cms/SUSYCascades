@@ -177,7 +177,7 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     fsrc.write('+REQUIRED_OS="rhel9"\n')
     fsrc.write('job_lease_duration = 3600\n')
     fsrc.write('+ProjectName="cms.org.ku"\n')
-    fsrc.write('Requirements = HAS_SINGULARITY == True\n')
+    fsrc.write('Requirements = (HAS_SINGULARITY == True) && !regexp("hw\\.accre\\.vu", Machine) && !regexp("mh-7763", Machine)\n')
     fsrc.write('MY.SingularityImage = "/cvmfs/singularity.opensciencegrid.org/cmssw/cms:rhel9"\n')
     fsrc.write('queue\n')
     fsrc.close()
@@ -258,7 +258,7 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME,sm
     fsrc.write('periodic_release = (HoldReasonCode == 12 && HoldReasonSubCode == 256 || HoldReasonCode == 13 && HoldReasonSubCode == 2 || HoldReasonCode == 12 && HoldReasonSubCode == 2 || HoldReasonCode == 26 && HoldReasonSubCode == 120 || HoldReasonCode == 3 && HoldReasonSubCode == 0 || HoldReasonSubCode == 42)\n')
     fsrc.write('priority = 1\n')
     fsrc.write('+RequiresCVMFS = True \n')
-    fsrc.write('Requirements = HAS_SINGULARITY == True\n')
+    fsrc.write('Requirements = (HAS_SINGULARITY == True) && !regexp("hw\\.accre\\.vu", Machine) && !regexp("mh-7763", Machine)\n')
     fsrc.write('MY.SingularityImage = "/cvmfs/singularity.opensciencegrid.org/cmssw/cms:rhel9"\n')
     queuestr = 'queue ilist, listIndex, SplitStep, SplitTotal from ' + ifile + '\n'
     fsrc.write(queuestr)
