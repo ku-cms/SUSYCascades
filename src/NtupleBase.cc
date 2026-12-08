@@ -73,6 +73,16 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
           Base::fChain->SetBranchStatus(info.name.c_str(), 1);
   }
 
+  // Enable TTreeCache and stop learning phase immediately so remote XRootD reads
+  // issue vectored ReadV requests rather than per-branch synchronous RTT round trips.
+  if (N1 > N0 && Base::fChain) {
+      Base::fChain->LoadTree(N0);
+      Base::fChain->SetCacheSize(50 * 1024 * 1024);
+      Base::fChain->SetCacheEntryRange(N0, N1);
+      Base::fChain->AddBranchToCache("*", kTRUE);
+      Base::fChain->StopCacheLearningPhase();
+  }
+
   // Histogram Booking
   if(histograms) {
     if(!AnalysisBase<Base>::IsData()){
