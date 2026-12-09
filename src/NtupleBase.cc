@@ -1,3 +1,5 @@
+#include <tuple>
+
 #include <TFile.h>
 #include <TError.h>
 #include <TParameter.h>
@@ -45,8 +47,7 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
 
   string sample;
   bool passed_DAS = true;
-  std::pair<int,int> masses(0,0);
-  std::pair<float,float> true_masses(0.,0.);
+  std::tuple<int,int,int> masses(0,0,0);
   double Nevent_processed = 0.;
 
   if(nchunk < 1 || ichunk < 1 || ichunk > nchunk){
@@ -69,6 +70,16 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
       InitializeLLPBranches(Base::fChain, llpBranches);
       for (auto& info : llpBranches)
           Base::fChain->SetBranchStatus(info.name.c_str(), 1);
+  }
+
+  // Enable TTreeCache and stop learning phase immediately so remote XRootD reads
+  // issue vectored ReadV requests rather than per-branch synchronous RTT round trips.
+  if (N1 > N0 && Base::fChain) {
+      Base::fChain->LoadTree(N0);
+      Base::fChain->SetCacheSize(50 * 1024 * 1024);
+      Base::fChain->SetCacheEntryRange(N0, N1);
+      Base::fChain->AddBranchToCache("*", kTRUE);
+      Base::fChain->StopCacheLearningPhase();
   }
 
   // Histogram Booking
@@ -143,13 +154,16 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
       }
 
       // event count bookkeeping
-      if(AnalysisBase<Base>::IsSMS()) {
-        true_masses = AnalysisBase<Base>::GetSUSYMasses();
-      }
       int Q_MP = 0;
       int Q_MC = 0;
-      QuantizeMass(true_masses.first, true_masses.second, Q_MP, Q_MC);
-      masses = std::make_pair(Q_MP, Q_MC);
+      if(AnalysisBase<Base>::IsSMS() || AnalysisBase<Base>::IsLLP()) {
+        AnalysisBase<Base>::GetQuantizedSUSYMasses(Q_MP, Q_MC);
+      } else {
+        Q_MP = 0;
+        Q_MC = 0;
+      }
+      int smsFlag = AnalysisBase<Base>::GetSMSFlag();
+      masses = std::make_tuple(Q_MP, Q_MC, smsFlag);
       if(m_mapNevent.count(masses) == 0){
         m_masses.push_back(masses);
         m_mapNevent[masses] = 1.;
@@ -176,6 +190,7 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
     int Nevent_tot = 0;
     int MP;
     int MC;
+    int SMSFlag = 0;
     std::string saved_DAS_datasetname = DAS_datasetname;
     std::string saved_DAS_filename = DAS_filename;
     tout->Branch("NDAS", &NDAS);
@@ -187,6 +202,7 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
     tout->Branch("DAS_filename", &saved_DAS_filename);
     tout->Branch("MP", &MP);
     tout->Branch("MC", &MC);
+    tout->Branch("SMSFlag", &SMSFlag);
     int Nmass = m_masses.size();
     // Loop for DAS check
     for(int i = 0; i < Nmass; i++){
@@ -201,10 +217,11 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
     }
     // Loop to fill tree
     for(int i = 0; i < Nmass; i++){
-      Nevent = m_mapNevent[m_masses[i]];
-      NDAS = Nevent; // since we already passed DAS check above, set NDAS to Nevent for filling tree
-      MP = m_masses[i].first;
-      MC = m_masses[i].second;
+      Nevent  = m_mapNevent[m_masses[i]];
+      NDAS    = Nevent; // since we already passed DAS check above, set NDAS to Nevent for filling tree
+      MP      = std::get<0>(m_masses[i]);
+      MC      = std::get<1>(m_masses[i]);
+      SMSFlag = std::get<2>(m_masses[i]);
       tout->Fill();
     }
     tout->Write("",TObject::kOverwrite);

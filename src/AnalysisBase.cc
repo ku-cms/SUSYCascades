@@ -128,6 +128,17 @@ string AnalysisBase<Base>::LoadEntry(Long64_t entry){
 
   Base::ClearEvent();
   Base::fChain->GetEntry(entry);
+  m_HasGenModelMass = false;
+  if ((m_IsSMS || m_IsLLP) && (m_IsRun3 || m_IsUL)) {
+    if (!m_SMSGenModelInit) {
+      m_SMSGenModelReader.Init(Base::fChain);
+      m_SMSGenModelInit = true;
+    }
+    if (m_SMSGenModelReader.HasBranches()) {
+      std::pair<float,float> hint = GetSUSYMasses();
+      m_HasGenModelMass = m_SMSGenModelReader.GetQuantizedMasses(entry, hint.first, hint.second, m_GenModel_Q_MP, m_GenModel_Q_MC);
+    }
+  }
   m_SampleIndex = GetSampleIndex();
   
   return m_IndexToSample[m_SampleIndex];
@@ -213,6 +224,11 @@ void AnalysisBase<Base>::AddFilterEffFile(const string& rootfile){
 template <class Base>
 void AnalysisBase<Base>::AddJSONFile(const string& jsonfile){
   m_JSONTool.BuildMap(jsonfile);
+}
+
+template <class Base>
+void AnalysisBase<Base>::AddSMSFlagFile(const string& flagfile){
+  m_SMSFlagTool.BuildMap(flagfile);
 }
 
 template <class Base>
@@ -828,7 +844,14 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
 
     std::string sample = sample_name;
     if (m_IsSMS) {
-      QuantizeMass(MP, MC, Q_MP, Q_MC);
+      if (m_HasGenModelMass) {
+        Q_MP = m_GenModel_Q_MP;
+        Q_MC = m_GenModel_Q_MC;
+      } else if (!m_IsRun3 && !m_IsUL) {
+        QuantizeMassNearestGeV(MP, MC, Q_MP, Q_MC);
+      } else {
+        QuantizeMass(MP, MC, Q_MP, Q_MC);
+      }
       if (m_IsCascades) {
         int code = 0;
         if (has_Slep && !has_Snu) code += 1;
@@ -1457,6 +1480,15 @@ bool AnalysisBase<Base>::IsGoodEvent(){
 }
 
 template <class Base>
+int AnalysisBase<Base>::GetSMSFlag(){
+  if constexpr (std::is_member_object_pointer<decltype(&Base::run)>::value &&
+                std::is_member_object_pointer<decltype(&Base::luminosityBlock)>::value)
+    return m_SMSFlagTool.GetFlag(this->run, this->luminosityBlock);
+  else
+    return SMSFlagBits::OK;
+}
+
+template <class Base>
 int AnalysisBase<Base>::GetNpartons(){
   if(IsData()) return 0;
   if constexpr (std::is_member_object_pointer<decltype(&Base::LHE_Njets)>::value)
@@ -1815,6 +1847,20 @@ std::pair<float,float> AnalysisBase<Base>::GetSUSYMasses(){
 }
 
 template <class Base>
+void AnalysisBase<Base>::GetQuantizedSUSYMasses(int& Q_MP, int& Q_MC){
+  if (m_HasGenModelMass) {
+    Q_MP = m_GenModel_Q_MP;
+    Q_MC = m_GenModel_Q_MC;
+    return;
+  }
+  std::pair<float,float> masses = GetSUSYMasses();
+  if (!m_IsRun3 && !m_IsUL)
+    QuantizeMassNearestGeV(masses.first, masses.second, Q_MP, Q_MC);
+  else
+    QuantizeMass(masses.first, masses.second, Q_MP, Q_MC);
+}
+
+template <class Base>
 int AnalysisBase<Base>::GetGenMass(const int& u_PDGID){
   if(!IsData())
       if constexpr (
@@ -2086,7 +2132,14 @@ int AnalysisBase<Base>::GetSampleIndex(){
         if (PDGID > 2000000) is_left = false;
       }
     } // for(int i = 0; i < Ngen; i++)
-    QuantizeMass(MP, MC, Q_MP, Q_MC);
+    if (m_HasGenModelMass) {
+      Q_MP = m_GenModel_Q_MP;
+      Q_MC = m_GenModel_Q_MC;
+    } else if (!m_IsRun3 && !m_IsUL) {
+      QuantizeMassNearestGeV(MP, MC, Q_MP, Q_MC);
+    } else {
+      QuantizeMass(MP, MC, Q_MP, Q_MC);
+    }
     if(m_IsCascades && m_IsSMS){
       // build code from booleans
       if(has_Slep && !has_Snu) code += 1; // SlepSlep
@@ -2124,7 +2177,7 @@ int AnalysisBase<Base>::GetSampleIndex(){
       if(m_HashToIndex.count(hash) == 0){
         m_HashToIndex[hash] = m_Nsample;
         m_IndexToSample[m_Nsample]  = std::string(Form("SMS_%d_%d", Q_MP, Q_MC));
-        m_IndexToXsec[m_Nsample]    = m_XsecTool.GetXsec_Higgsino(m_DataSet, MC, MP, m_IsRun3);
+        m_IndexToXsec[m_Nsample]    = m_XsecTool.GetXsec_Higgsino(m_DataSet, Q_MC, Q_MP, m_IsRun3);
         m_IndexToNevent[m_Nsample]  = m_NeventTool.GetNevent_SMS(m_DataSet, m_FileTag, Q_MP, Q_MC);
         m_IndexToNweight[m_Nsample] = m_NeventTool.GetNweight_SMS(m_DataSet, m_FileTag, Q_MP, Q_MC);
         m_Nsample++;

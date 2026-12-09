@@ -1,5 +1,5 @@
 #! /usr/bin/env python
-import os, sys, time, subprocess
+import os, sys, time, subprocess, shutil
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'python')))
 from CondorJobCountMonitor import CondorJobCountMonitor
 from GitHashTool import GitHashTool
@@ -25,7 +25,23 @@ MAXN        = 1
 CONNECT     = False
 THRESHOLD   = 90000
 GITHASH     = ""
+SMSFLAG_DIR = ""
 # ----------------------------------------------------------- #
+
+def resolve_smsflag_file(smsflag_dir, dataset, filetag):
+    if not smsflag_dir or not os.path.isdir(smsflag_dir):
+        return ""
+    candidates = [
+        f"{dataset}_{filetag}_lumi_flags.txt",
+        f"{dataset}_{filetag}.txt",
+        f"{dataset}_lumi_flags.txt",
+        f"{dataset}.txt",
+    ]
+    for name in candidates:
+        path = os.path.join(smsflag_dir, name)
+        if os.path.isfile(path):
+            return path
+    return ""
 
 def get_auto_THRESHOLD():
     result = subprocess.run(
@@ -69,7 +85,7 @@ def create_filelist(rootlist, dataset, filetag):
 
     return listlist
 
-def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH):
+def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH,smsflag_arg=""):
     fsrc = open(srcfile,'w')
     fsrc.write('universe = vanilla \n')
     fsrc.write('executable = '+jobEXE+" \n")
@@ -89,6 +105,8 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH
     fsrc.write('-dataset='+dataset+" ")
     fsrc.write('-filetag='+filetag+" ")
     fsrc.write('-githash='+GITHASH+" ")
+    if smsflag_arg:
+        fsrc.write('-smsflag='+smsflag_arg+" ")
     fsrc.write('\n')
     outlog = outfile+".out"
     errlog = errfile+".err"
@@ -131,7 +149,7 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH
     fsrc.write('queue from '+ifile+'\n')
     fsrc.close()
 
-def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH):
+def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH,smsflag_arg=""):
     srcfile = srcfile.replace('.submit','_single.submit')
     ofile = ofile.replace('_$(ItemIndex)','_0')
     outfile = outfile.replace('_$(ItemIndex)','_0')
@@ -163,6 +181,8 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     fsrc.write('-dataset='+dataset+" ")
     fsrc.write('-filetag='+filetag+" ")
     fsrc.write('-githash='+GITHASH+" ")
+    if smsflag_arg:
+        fsrc.write('-smsflag='+smsflag_arg+" ")
     fsrc.write('\n')
     outlog = outfile+".out"
     errlog = errfile+".err"
@@ -252,6 +272,12 @@ if __name__ == "__main__":
     if '--dry-run' in sys.argv or '--dryrun' in sys.argv or '--dry_run' in sys.argv:
         DRY_RUN = 1
         argv_pos += 1
+    if '-smsflagdir' in sys.argv:
+        p = sys.argv.index('-smsflagdir')
+        SMSFLAG_DIR = sys.argv[p+1]
+        argv_pos += 2
+    elif os.path.isdir('data/SMSFlags'):
+        SMSFLAG_DIR = 'data/SMSFlags'
     
     if DO_DATA:
         print ("Processing Data")
@@ -390,8 +416,16 @@ if __name__ == "__main__":
         errfile = os.path.join(errdir, dataset+'_'+filetag, file_name.split('/')[-1])
 
         script_name = srcdir+'_'.join([dataset, filetag])+'.submit'
-        write_sh(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, GITHASH)
-        write_sh_single(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, GITHASH)
+        smsflag_src = resolve_smsflag_file(SMSFLAG_DIR, dataset, filetag)
+        smsflag_arg = ""
+        if smsflag_src:
+            os.makedirs(os.path.join(config, "SMSFlags"), exist_ok=True)
+            smsflag_dst = os.path.join(config, "SMSFlags", os.path.basename(smsflag_src))
+            shutil.copy2(smsflag_src, smsflag_dst)
+            smsflag_arg = "./config/SMSFlags/" + os.path.basename(smsflag_src)
+            print(f"  [SMSFlag] {dataset}_{filetag} -> {smsflag_arg}")
+        write_sh(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, GITHASH, smsflag_arg)
+        write_sh_single(script_name, overlist_name, file_name+'.root', logfile, outfile, errfile, dataset, filetag, GITHASH, smsflag_arg)
         job_total_dataset[dataset+'_'+filetag] = len(rootlist)
 
     #print listdir

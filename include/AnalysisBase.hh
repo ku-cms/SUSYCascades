@@ -26,6 +26,7 @@
 #include "NeventTool.hh"
 #include "XsecTool.hh"
 #include "JSONTool.hh"
+#include "SMSFlagTool.hh"
 #include "PUTool.hh"
 #include "LHETool.hh"
 #include "BtagSFTool.hh"
@@ -69,6 +70,7 @@ public:
   void AddEventCountFile(const string& rootfile);
   void AddFilterEffFile(const string& rootfile);
   void AddJSONFile(const string& jsonfile);
+  void AddSMSFlagFile(const string& flagfile);
   void AddPUFolder(const string& pufold);
   void AddBtagFolder(const string& btagfold);
   void SetupBtagWP();
@@ -109,6 +111,7 @@ public:
   // event functions
   virtual int GetRunNum();
   virtual int GetLumiNum();
+  virtual int GetSMSFlag();
   virtual long GetEventNum();
   virtual int GetNpartons();
 
@@ -176,6 +179,7 @@ public:
   void MomTensorCalc(vector<TLorentzVector>& input, vector<double>& eigenvalues, double pow = 1., bool threeD = true);
 
   virtual std::pair<float,float> GetSUSYMasses();
+  void GetQuantizedSUSYMasses(int& Q_MP, int& Q_MC);
   virtual int GetGenMass(const int& u_PDGID);
   virtual int GetGenSUSYNBosons(const int& u_PDGID);
 
@@ -288,6 +292,12 @@ private:
   NeventTool          m_NeventTool;
   XsecTool            m_XsecTool;
   JSONTool            m_JSONTool;
+  SMSFlagTool         m_SMSFlagTool;
+  SMSGenModelReader   m_SMSGenModelReader;
+  bool                m_SMSGenModelInit = false;
+  bool                m_HasGenModelMass = false;
+  int                 m_GenModel_Q_MP = 0;
+  int                 m_GenModel_Q_MC = 0;
   PUTool              m_PUTool;
   LHETool             m_LHETool;
   BtagSFTool          m_BtagSFTool;
