@@ -670,21 +670,21 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
 // Helper to normalize "Bin-" style process names to the canonical ordering
 // Remove this once the 2024 "Bin-" style cross sections are available
 std::string XsecTool::NormalizeProcessName(const std::string& process_name) const {
-  // WtoLNu: _Bin-HT-<ht>-MLNu-<mlnu>_  (dash-separated bins)
-  static const std::regex wPattern(
-    R"(^(WtoLNu-4Jets)_Bin-(HT-[^-]+)-(MLNu-[^_]+)_(.+)$)"
-  );
-  // DYto2L: _Bin-HT-<ht>-MLL-<mll>_  (dash-separated bins)  
-  static const std::regex dyPattern(
-    R"(^(DYto2L-4Jets)_Bin-(HT-[^-]+)-(MLL-[^_]+)_(.+)$)"
-  );
+  // // WtoLNu: _Bin-HT-<ht>-MLNu-<mlnu>_  (dash-separated bins)
+  // static const std::regex wPattern(
+  //   R"(^(WtoLNu-4Jets)_Bin-(HT-[^-]+)-(MLNu-[^_]+)_(.+)$)"
+  // );
+  // // DYto2L: _Bin-HT-<ht>-MLL-<mll>_  (dash-separated bins)  
+  // static const std::regex dyPattern(
+  //   R"(^(DYto2L-4Jets)_Bin-(HT-[^-]+)-(MLL-[^_]+)_(.+)$)"
+  // );
 
-  std::smatch m;
-  if (std::regex_match(process_name, m, wPattern) ||
-      std::regex_match(process_name, m, dyPattern)) {
-    // m[1]=prefix, m[2]=HT-range, m[3]=mass-range, m[4]=suffix
-    return m[1].str() + "_" + m[3].str() + "_" + m[2].str() + "_" + m[4].str();
-  }
+  // std::smatch m;
+  // if (std::regex_match(process_name, m, wPattern) ||
+  //     std::regex_match(process_name, m, dyPattern)) {
+  //   // m[1]=prefix, m[2]=HT-range, m[3]=mass-range, m[4]=suffix
+  //   return m[1].str() + "_" + m[3].str() + "_" + m[2].str() + "_" + m[4].str();
+  // }
   return process_name;
 }
 
