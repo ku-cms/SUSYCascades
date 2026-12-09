@@ -1,5 +1,5 @@
 #! /usr/bin/env python
-import os, sys, time, subprocess, re, glob, math, shutil
+import os, sys, time, subprocess, re, glob, math, shutil, tarfile
 from colorama import Fore, Back, Style
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'python')))
 from CondorJobCountMonitor import CondorJobCountMonitor
@@ -352,7 +352,7 @@ if __name__ == "__main__":
         for filename in ("JecConfigAK4.json", "JvmConfig.json"):
             shutil.copy2(os.path.join("data/JME", filename), config)
         JECFILE = "./config/JecConfigAK4.json"
-        os.system("cp data/JME/jer_smear.json.gz "+config+".")
+        shutil.copy2(os.path.join("data/JME", "jer_smear.json.gz"), config)
         JVMFILE = "./config/JvmConfig.json"
 
     # output root files
@@ -522,6 +522,18 @@ if __name__ == "__main__":
         os.system("cp -r "+listdir+" "+config)
         os.system("sleep 10") # sleep so copy command(s) can catch up...
         subprocess.run(["tar", "-C", TARGET, "-czf", TARGET+"config.tgz", "config"], check=True)
+        required_config_files = {
+            "config/JecConfigAK4.json",
+            "config/JvmConfig.json",
+            "config/jer_smear.json.gz",
+        }
+        with tarfile.open(os.path.join(TARGET, "config.tgz"), "r:gz") as archive:
+            missing_config_files = required_config_files - set(archive.getnames())
+        if missing_config_files:
+            raise RuntimeError(
+                "Refusing to submit jobs; config.tgz is missing required files: "
+                + ", ".join(sorted(missing_config_files))
+            )
         if VERBOSE:
             print("Created tar ball", flush=True)
 
@@ -532,6 +544,24 @@ if __name__ == "__main__":
         for f in os.listdir(submit_dir)
         if filter_condition(f) and ('_single' in f if DO_SINGLE else '_single' not in f)
     ]
+    submit_templates = [
+        os.path.join(submit_dir, f)
+        for f in os.listdir(submit_dir)
+        if f.endswith(".submit") and os.path.isfile(os.path.join(submit_dir, f))
+    ]
+    required_jme_args = ("-jme=", "-jec=", "-jvm=")
+    for submit_file in submit_templates:
+        with open(submit_file) as f:
+            arguments = next(
+                (line for line in f if line.startswith("Arguments = ")),
+                ""
+            )
+        missing_jme_args = [arg for arg in required_jme_args if arg not in arguments]
+        if missing_jme_args:
+            raise RuntimeError(
+                f"Refusing to submit {submit_file}; missing required arguments: "
+                + ", ".join(missing_jme_args)
+            )
 
     # Prep csv file
     if CSV:

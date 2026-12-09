@@ -1,4 +1,4 @@
-import os, argparse, subprocess, time
+import os, argparse, subprocess, time, sys, shlex
 
 def process_DASCheck_hists(input_dir, working_dir, output_dir, dryrun, file, directory, threshold, check_all):
     processes = []
@@ -23,12 +23,20 @@ def process_DASCheck_hists(input_dir, working_dir, output_dir, dryrun, file, dir
         dirs = os.listdir(working_dir)
         for Hists_dir in dirs:
             if Hists_dir.endswith('_HISTS'):
-                command = f"python3 python/CheckFiles.py -d {Hists_dir} -o {output_dir}{Hists_dir} -t {threshold}"
+                hist_path = os.path.join(working_dir, Hists_dir)
+                src_dir = os.path.join(hist_path, 'src')
+                try:
+                    src_files = os.listdir(src_dir)
+                except (FileNotFoundError, NotADirectoryError):
+                    print(f"Skipping {Hists_dir}: missing submission directory {src_dir}", file=sys.stderr, flush=True)
+                    continue
+                output_path = os.path.join(output_dir, Hists_dir.removesuffix('_HISTS'))
+                command = f"python3 python/CheckFiles.py -d {shlex.quote(hist_path)} -o {shlex.quote(output_path)} -t {threshold}"
                 if check_all: command += " -a"
-                submitFiles = [f for f in os.listdir(f'{Hists_dir}/src/') if f.endswith('.submit') and os.path.isfile(os.path.join(f'{Hists_dir}/src/',f))]
+                submitFiles = [f for f in src_files if f.endswith('.submit') and os.path.isfile(os.path.join(src_dir, f))]
                 firstsubmitFile = sorted(submitFiles)[0] if submitFiles else None
                 if firstsubmitFile:
-                    with open(os.path.join(f'{Hists_dir}/src/',firstsubmitFile)) as f:
+                    with open(os.path.join(src_dir, firstsubmitFile)) as f:
                         for line in f:
                             if '--private' in line or '--llp' in line:
                                 command += " -w -c"
