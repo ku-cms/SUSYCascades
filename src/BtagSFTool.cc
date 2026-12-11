@@ -59,7 +59,9 @@ double BtagSFTool::EFF(double pT, double eta, int flavor, bool FastSim){
                      m_BtagEff[flavor];
   if(!eff)
     return 0.;
-  int bin = eff->GetTotalHistogram()->FindFixBin(pT, eta);
+  const TH1* total = eff->GetTotalHistogram();
+  int bin = total->GetDimension() == 1 ?
+            total->FindFixBin(pT) : total->FindFixBin(pT, eta);
   return eff->GetEfficiency(bin);
 }
 
@@ -84,10 +86,18 @@ void BtagSFTool::SetEfficiencies(const std::string& rootfile,
                            "_flavor" + std::to_string(i) + "_num";
     std::string den_name = "hist_btag__" + dataset_filetag +
                            "_flavor" + std::to_string(i) + "_den";
-    TH2D* h_num = dynamic_cast<TH2D*>(input->Get(("Histograms/" + num_name).c_str()));
-    TH2D* h_den = dynamic_cast<TH2D*>(input->Get(("Histograms/" + den_name).c_str()));
+    TObject* num = input->Get(("Histograms/" + num_name).c_str());
+    TObject* den = input->Get(("Histograms/" + den_name).c_str());
+    TH1* h_num = dynamic_cast<TH1*>(num);
+    TH1* h_den = dynamic_cast<TH1*>(den);
     TEfficiency* eff = nullptr;
-    if(h_num && h_den){
+    if(num && den){
+      if(!h_num || !h_den || h_num->GetDimension() < 1 ||
+         h_num->GetDimension() > 2 || h_num->GetDimension() != h_den->GetDimension()){
+        std::cerr << "[BtagSFTool] Expected matching 1D or 2D histograms for "
+                  << dataset_filetag << " flavor " << i << "\n";
+        continue;
+      }
       if(!TEfficiency::CheckConsistency(*h_num, *h_den)){
         std::cerr << "[BtagSFTool] Inconsistent histograms for "
                   << dataset_filetag << " flavor " << i << "\n";
@@ -97,11 +107,16 @@ void BtagSFTool::SetEfficiencies(const std::string& rootfile,
     } else {
       std::string fallback = Form("BtagEff_flavor%d", i);
       TEfficiency* base =
-        (TEfficiency*)input->Get(fallback.c_str());
+        dynamic_cast<TEfficiency*>(input->Get(fallback.c_str()));
       if(!base){
         std::cerr << "[BtagSFTool] Could not find: " 
                   << num_name << " or " << den_name <<  "\n"; 
         std::cerr << "[BtagSFTool] Missing fallback: "
+                  << fallback << "\n";
+        continue;
+      }
+      if(base->GetDimension() < 1 || base->GetDimension() > 2){
+        std::cerr << "[BtagSFTool] Expected a 1D or 2D efficiency in "
                   << fallback << "\n";
         continue;
       }
