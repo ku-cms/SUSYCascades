@@ -17,20 +17,33 @@ ROOT_FILES = [
     # ),
     Path(
         # "root/BtagSF/Summer24_130X_SMS_HISTS/"
-        "root/BtagSF/Summer24_130X_SMS_FastSim_HISTS/"
+        "root/BtagSF/Summer24_130X_SMS_TChiWZ_HISTS/"
         "SMS-TChiWZ_Bin-genHT-50-genMET-80_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
     ),
     Path(
         # "root/BtagSF/Summer24_130X_HISTS/"
-        "root/BtagSF/Summer24_130X_Quick_HISTS/"
-        # "TTto2L2Nu-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
-        "TTtoLminusNu2Q-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
+        "root/BtagSF/Summer24_130X_ttbar_HISTS/"
+        "TTto2L2Nu-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
+        # "TTtoLminusNu2Q-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8_Summer24_130X.root"
+    ),
+    Path(
+        "root/BtagSF/Summer20UL17_106X_SMS_TChiWZ_HISTS/"
+        "SMS-TChiWZ_genHT-50_genMET-80_TuneCP5_13TeV-madgraphMLM-pythia8_Summer20UL17_106X.root"
+    ),
+    Path(
+        "root/BtagSF/Summer20UL17_106X_ttbar_HISTS/"
+        "TTJets_DiLept_TuneCP5_13TeV-madgraphMLM-pythia8_Summer20UL17_106X.root"
     ),
 ]
 
 # List SMS mass-point fragments to include; use [] to plot all pairs.
 SMS_HISTOGRAM_FILTER = ["SMS_30000_29000", "SMS_30000_25000", "SMS_30000_20000"]
 FLAVORS = (0, 1, 2)
+FLAVOR_AXIS_TITLES = {
+    0: "b-tagging efficiency (b-jets)",
+    1: "b-tagging efficiency (c-jets)",
+    2: "b-tagging efficiency (light jets)",
+}
 HISTOGRAM_DIRECTORY = "Histograms"
 
 
@@ -77,7 +90,7 @@ def is_sms_histogram_path(path):
     return any("_SMS" in part and part.endswith("_HISTS") for part in path.parts)
 
 
-def make_ratio_plot(numerator, denominator, title, output_path):
+def make_ratio_plot(numerator, denominator, title, flavor, output_path):
     for axis_name, get_axis in (
         ("pT", lambda hist: hist.GetXaxis()),
         ("eta", lambda hist: hist.GetYaxis()),
@@ -100,13 +113,19 @@ def make_ratio_plot(numerator, denominator, title, output_path):
         raise RuntimeError(f"Could not divide numerator by denominator for {title}")
     ratio.SetTitle(title)
     ratio.GetXaxis().SetTitle("Jet p_{T} [GeV]")
+    ratio.GetXaxis().SetTitleOffset(1.65)
+    ratio.GetZaxis().SetTitleOffset(1.3)
     ratio.GetYaxis().SetTitle("Jet #eta")
-    ratio.GetZaxis().SetTitle("Numerator / denominator")
+    ratio.GetZaxis().SetTitle(FLAVOR_AXIS_TITLES[flavor])
+    ratio.GetXaxis().CenterTitle()
+    ratio.GetYaxis().CenterTitle()
+    ratio.GetZaxis().CenterTitle()
     ratio.SetMinimum(0.0)
     ratio.SetMaximum(1.05)
     ratio.SetStats(False)
 
     canvas = ROOT.TCanvas("btag_ratio_canvas", title, 800, 600)
+    canvas.SetBottomMargin(0.15)
     canvas.SetRightMargin(0.16)
     canvas.SetLogx()
     ratio.Draw("COLZ TEXT")
@@ -168,7 +187,8 @@ def main():
                     make_ratio_plot(
                         numerator,
                         denominator,
-                        f"{input_path.stem}: {tag}",
+                        input_path.stem,
+                        flavor,
                         output_path,
                     )
                     print(f"Wrote {output_path}")
