@@ -370,3 +370,81 @@ the separate fault of entry 11, not an effect of this commit.)
 **For Zach / Derek to confirm.** That `Jet_btagUParTAK4B` with the `UParTAK4` working points
 is the intended 2024+ tagger. The stored 2024/2025 efficiency maps should be checked against
 the commit they were made with.
+
+## 11. Signal cross sections: lookup reads past the tables, and five tables have a missing or extra entry — **changes Run 3 signal `XSec` and `weight`**
+
+**Problem and root cause.** `XsecTool::GetXsec_SMS` and `GetXsec_SMS_code`
+(`src/XsecTool.cc:98-118, 144-165`) took the number of table points from a hand-written
+count, `m_N_SMS[label]` (`:770-809`), not from the tables. For 16 of the 30 labels the count,
+the mass table and the cross-section table did not have the same length
+(`tests/audit/test_xsec_tables.cc`, run on the parent commit, lists all 16 and
+AddressSanitizer reports a `container-overflow`):
+
+| label(s) | count | masses | cross sections | what was wrong |
+|---|---|---|---|---|
+| `C1N2_wino_Run3` | 57 | 40 | 40 | count copied from the 13 TeV table |
+| `Cascade_SnuSnu_left_{plus,minus}_Run3` | 49 | 48 | 48 | count |
+| `Cascade_SnuSnu_right_{plus,minus}_Run3` | 49 | 48 | 49 | count, and one extra cross section |
+| `SlepSlep_{left,right}_Run3`, `Cascade_SlepSlep_{left,right}_{plus,minus}_Run3` | 22 | 22 | 21 | 300 GeV cross section missing |
+| `Cascade_SlepSnu_left_{plus,minus}_Run3` | 48 | 48 | 47 | 300 GeV cross section missing |
+| `GluinoGluino` | 499 | 500 | 501 | mass 1225 GeV missing |
+| `StopStop` | 381 | 381 | 281 | cross sections end at 1500 GeV, masses go to 2000 |
+| `Higgsino-N2N1` | 1 | 0 | 0 | no table at all |
+
+**Physics / data impact.**
+- `C1N2_wino_Run3` (all Run 3 TChiWZ / TChiWG): the range test `MP > mass[N-1]` read element
+  56 of a 40-element vector. The result depended on what the heap held there. In the test
+  runs, all 12 mass points of the three 2024 TChiWZ slices were written with `XSec = 0` and
+  `weight = 0`; in one of six otherwise unrelated builds one mass point got its correct value.
+- Run 3 sleptons (`TSlepSlep`, and Cascades through `GetXsec_Cascades`): with the 300 GeV
+  value missing, every mass from 300 GeV up got the cross section of the next table mass:
+  2.673 fb instead of 5.053 fb at 300 GeV (−47%), 0.894 instead of 1.509 fb at 400 GeV
+  (−41%), 0.350 instead of 0.551 fb at 500 GeV (−36%). 1000 GeV read past the table.
+- Run 3 left-handed slepton–sneutrino: the same shift from 300 GeV up (−12% at 300 GeV,
+  −40% at 400 GeV, where the table step changes).
+- Run 3 right-handed sneutrino pairs: one extra entry after 280 GeV shifted every later
+  value the other way (+2% at 290 GeV, about +15% from 300 GeV up); and all four `SnuSnu`
+  labels read one element past the mass table in the range test, as for `C1N2_wino_Run3`.
+- `GluinoGluino`: every mass from 1230 GeV up had the cross section of the mass 5 GeV below.
+- `StopStop`: masses above 1500 GeV read past the cross-section table.
+
+**Fix.**
+- Both functions now call one helper, `InterpolateXsec_SMS(label, MP, BR)`, which takes the
+  number of points from the tables. If the mass and cross-section tables of the label in use
+  differ in length, the job stops with a message naming the label and both lengths: a
+  missing or extra entry means every later value belongs to the wrong mass. The
+  interpolation formula and the "0 outside the table" behaviour are unchanged.
+- Counts corrected: `C1N2_wino_Run3` 40, `Cascade_SnuSnu_*_Run3` 48, `GluinoGluino` 501,
+  `StopStop` 281. `Higgsino-N2N1` removed from the count map (it never had a table; Higgsino
+  cross sections come from `GetXsec_Higgsino`).
+- Table entries, each checked against the LHC SUSY Cross Section WG 13.6 TeV pages
+  (`SUSYCrossSections13x6TeVslepslep`, `…13x6TeVsneutrino`), whose neighbouring rows match
+  the code's existing values exactly:
+  - `Cascade_SlepSlep_left_minus_Run3`: 300 GeV `10.106/2.` (table: 5.053 fb)
+  - `Cascade_SlepSlep_right_minus_Run3`: 300 GeV `3.83/2.` (table: 1.915 fb)
+  - `Cascade_SlepSnu_left_plus_Run3`: 300 GeV `2.99E+01/2.` (table: 14.95 fb)
+  - `Cascade_SlepSnu_left_minus_Run3`: 300 GeV `14.05/2.` (table: 7.025 fb)
+  - `GluinoGluino`: mass `1225.` inserted (the grid is in steps of 5 GeV).
+  - `StopStop`: the 100 masses 1505–2000 GeV removed; they had no cross sections, so a
+    lookup there now returns 0, as for any mass outside a table.
+  - `Cascade_SnuSnu_right_minus_Run3`: entry `4.188430501/2.` removed. It sits next to
+    `4.088430501/2.` and differs in one digit; only the latter continues the fall-off of its
+    neighbours (step ratios 0.865, 0.868, 0.872 with it; 0.890, 0.851 with the other).
+    There is no public right-handed sneutrino table to check this against. **To confirm.**
+
+**Output change.** Before/after on the 20 slices: 14 are bit-identical (all UL, 2022EE,
+2023BPix including Cascades, 2024/2025 background, data). In the six 2024 signal slices only
+`XSec`, `weight` and `weight2` change:
+- TChiWZ: all 12 mass points go from 0 to the table value (100 GeV: 24915 fb; 200 GeV:
+  2015.7 fb; 500 GeV: 53.24 fb).
+- TSlepSlep: the 8 mass points below 300 GeV are unchanged; the 9 from 300 GeV up rise by
+  a factor 1.57–1.89 (300 GeV: 2.673 → 5.053 fb).
+
+**Verification.** `tests/audit/run.sh test_xsec_tables` (ASan + UBSan): fails with the 16
+mismatches and a container overflow before, passes after; it also checks that masses
+increase and that lookups are reproducible. Full build on CMS Connect: 0 errors, 0 warnings.
+All 20 slices exit 0.
+
+**Not covered.** Which production a signal sample is normalised to (for example
+`TSlepSlep` uses the left-handed, single-flavour table) is unchanged and is a physics choice.
+A parent mass outside its table still gives `XSec = 0` without an error.

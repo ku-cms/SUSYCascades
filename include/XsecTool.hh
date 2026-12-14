@@ -42,6 +42,7 @@ private:
 
   static std::map<std::string,int> m_N_SMS;
   static std::map<std::string,int> InitMap_N_SMS();
+  static double InterpolateXsec_SMS(const std::string& label, double MP, double BR);
   static std::map<std::string,std::vector<double> > m_Label2Mass_SMS;
   static std::map<std::string,std::vector<double> > InitMap_Mass_SMS();
   static std::map<std::string,std::vector<double> > m_Label2Xsec_SMS;
