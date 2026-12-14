@@ -4178,8 +4178,6 @@ double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool 
 
   bool FastSim = IsFastSim();
   int Njet = jets.size();
-  int iflavor = 0;
-  int flavor = 2;
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
@@ -4189,6 +4187,10 @@ double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool 
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
 
   for (int i = 0; i < Njet; i++) {
+    // per-jet flavour: must start from "light" for every jet, otherwise a light jet
+    // after a b/c jet inherits that jet's flavour
+    int iflavor = 0; // BTV flavour code: 0 light, 4 c, 5 b
+    int flavor = 2;  // efficiency-map index: 0 b, 1 c, 2 light
     if(abs(jets[i].PDGID()) == 5) {
       iflavor = 5;
       flavor = 0;
@@ -4915,8 +4917,6 @@ double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HF
 
   bool FastSim = IsFastSim();
   int Njet = jets.size();
-  int iflavor = 0;
-  int flavor = 2;
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
@@ -4926,6 +4926,10 @@ double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HF
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
   
   for (int i = 0; i < Njet; i++) {
+      // per-jet flavour: must start from "light" for every jet, otherwise a light jet
+      // after a b/c jet inherits that jet's flavour
+      int iflavor = 0; // BTV flavour code: 0 light, 4 c, 5 b
+      int flavor = 2;  // efficiency-map index: 0 b, 1 c, 2 light
       if(abs(jets[i].PDGID()) == 5) {
         iflavor = 5;
         flavor = 0;

@@ -177,3 +177,37 @@ payload named above.
 
 **Left as is.** The stale `fixedGridRhoFastjetAll` declaration in `NANORun3.hh` stays, because
 shared template code refers to it; with this change nothing on the Run 3 path reads it.
+
+## 7. B-tag SF weights: reset the jet flavour for every jet (audit D1) — **changes output**
+
+**Problem and root cause.** In `AnalysisBase<NANOULBase>::GetBtagSFWeight`
+(`src/AnalysisBase.cc:4175-4233`) and `AnalysisBase<NANORun3>::GetBtagSFWeight`
+(`:4912-4980`), `int iflavor = 0; int flavor = 2;` were declared once, before the jet loop.
+Inside the loop they are set for b jets (`5`, `0`) and c jets (`4`, `1`) but never set back
+for light jets. Every light jet that comes after a b or c jet in the list therefore kept the
+previous heavy flavour.
+
+**Physics / data impact.** For any MC event with a heavy-flavour jet followed by light jets
+(jets are pT ordered, so this is most events containing a b or c jet):
+- `BtagHFSFweight` (and up/down): the later light jets were included in the heavy-flavour
+  product, with the b/c efficiency and the `deepJet_comb` / `UParTAK4_comb` scale factor.
+- `BtagLFSFweight` (and up/down): the same jets were skipped, so the light-flavour weight
+  covered only the light jets ahead of the first heavy-flavour jet.
+- Size, from the independent Python re-implementation (ku-skimmer `PHYSICS_DIFFS.md`,
+  flag `v11_btag_flavor_carry`), which reproduces the C++ exactly with the carry-over on:
+  on a 2023BPix background file 368 of 567 selected events change, `BtagHFSFweight` by up to
+  31.6% and `BtagLFSFweight` by up to 49.3%.
+- Data is unaffected (the function returns 1).
+
+**Fix.** Declare both variables inside the loop so each jet starts as light. Nothing else in
+the two functions changed. The pre-UL `SUSYNANOBase` version already assigns `iflavor` for
+every jet and is untouched.
+
+**Output change.** Yes: the six `Btag{HF,LF}SFweight{,_up,_down}` branches for UL and Run 3
+MC, and `weight` wherever it includes them downstream. No selection, object or RJR change.
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/AnalysisBase.cc` → 0 errors,
+78 warnings before and after. Not yet run. Required before merging: bounded-chunk run
+before/after on one UL and one Run 3 background file, confirming (a) only the six branches
+differ, (b) events without a heavy-flavour jet, and events whose heavy-flavour jets are all
+softer than every light jet, are bit-identical.
