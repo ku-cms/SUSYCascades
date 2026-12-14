@@ -5194,7 +5194,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     // --- Nominal JES ---
     const double jesNominal = m_JMETool.GetJESFactorCLIB(
       m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
-      Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, Jet_rawFactor[i]
+      Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, Jet_rawFactor[i] // Run 3 NanoAOD rho branch
     );
     jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass);
 

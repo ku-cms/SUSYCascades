@@ -147,3 +147,33 @@ on a TSlepSlep chunk before and after.
 
 **Not addressed here.** Whether selecting the flavour from `cascades_prod` is right at all
 (the decode of `cascades_tree` has its own problem, audit D10) is a separate change.
+
+## 6. Run 3 nominal JES: read `Rho_fixedGridRhoFastjetAll`, not the absent UL branch (audit A11)
+
+**Problem and root cause.** `AnalysisBase<NANORun3>::GetJetsMET` passed
+`fixedGridRhoFastjetAll` to the nominal `GetJESFactorCLIB` call (`src/AnalysisBase.cc:5197`).
+That member is bound to a branch of the same name (`include/NANORun3.hh:512, 4012`), which
+exists in UL NanoAODv9 but not in Run 3 NanoAOD (v12/v15 call it
+`Rho_fixedGridRhoFastjetAll`). `SetBranchAddress` on a missing branch leaves the member
+untouched, so the value was never filled. The other three rho uses in the same function
+(`:5206`, `:5268`, `:5284`: JES systematic, JER, Type-1 MET) already use the Run 3 branch.
+
+**Physics / data impact.** Measured as zero for 2023BPix: with the
+`Summer23BPixPrompt23_V4` payload, `L1FastJet_AK4PFPuppi` is identically 1 and the
+`L1L2L3Res` compound correction returns bit-identical values for rho = 0 and rho = 35 on
+20,000 random jets (15 < pT < 500, |eta| < 5), for both Data and MC keys. PUPPI jets carry no
+rho-dependent L1 correction. Other Run 3 eras were not evaluated; they are expected to behave
+the same for the same reason. The risk removed is a non-finite or out-of-range garbage value
+reaching the correction evaluator.
+
+**Fix.** Pass `Rho_fixedGridRhoFastjetAll`, as the neighbouring calls do.
+
+**Output change.** None expected (see measurement). To be confirmed per era in the first
+bounded-chunk comparison.
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/AnalysisBase.cc` → 0 errors,
+78 warnings before and after. Rho-independence measured with `correctionlib` in Python on the
+payload named above.
+
+**Left as is.** The stale `fixedGridRhoFastjetAll` declaration in `NANORun3.hh` stays, because
+shared template code refers to it; with this change nothing on the Run 3 path reads it.
