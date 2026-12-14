@@ -882,8 +882,13 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       const int absFlavor = std::abs(static_cast<int>(this->Jet_partonFlavour[jet]));
       const int flavor = absFlavor == 5 ? 0 : absFlavor == 4 ? 1 : 2;
       hs.btag_den[flavor]->Fill(pt, eta);
-      if (this->Jet_btagDeepFlavB[jet] > m_BtagMediumWP)
-        hs.btag_num[flavor]->Fill(pt, eta);
+      if (m_year >= 2024) {
+        if (this->Jet_btagRobustParTAK4B[jet] > m_BtagMediumWP)
+          hs.btag_num[flavor]->Fill(pt, eta);
+      } else {
+        if (this->Jet_btagDeepFlavB[jet] > m_BtagMediumWP)
+          hs.btag_num[flavor]->Fill(pt, eta);
+      }
     }
   }
   return histMap;
@@ -5244,7 +5249,10 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       jet.SetjetID(6);
 
     // --- B-tagging ---
-    jet.SetBtag(Jet_btagDeepFlavB[i]);
+    if (m_year >= 2024)
+      jet.SetBtag(Jet_btagRobustParTAK4B[i]);
+    else
+      jet.SetBtag(Jet_btagDeepFlavB[i]);
     if (jet.Btag() > m_BtagVeryVeryTightWP)  jet.SetBtagID(kVeryVeryTight);
     else if (jet.Btag() > m_BtagVeryTightWP) jet.SetBtagID(kVeryTight);
     else if (jet.Btag() > m_BtagTightWP)     jet.SetBtagID(kTight);
@@ -5286,7 +5294,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       dUncl.SetPtEtaPhi(PuppiMET_ptUnclusteredUp, 0., PuppiMET_phiUnclusteredUp);
     else
       dUncl.SetPtEtaPhi(PuppiMET_ptUnclusteredDown, 0., PuppiMET_phiUnclusteredDown);
-    MET += dUncl;
+    MET = dUncl;
   }
 
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET"))
