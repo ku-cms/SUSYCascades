@@ -279,3 +279,56 @@ and the event failed the selection. With the larger array it is kept, with `Nlep
 
 **Left as is / to know.** Regenerating a header with `MakeClass` brings the per-file sizes
 back; the replacement is `sed -E 's/\[[0-9]+\];   \/\/\[n/[kNanoArrayCapacity];   \/\/[n/'`.
+
+## 9. Run 3 header: branch types that differ in NanoAODv15 (audit A2) — **changes 2024/2025 output**
+
+**Problem and root cause.** `include/NANORun3.hh` was generated from a NanoAODv12 file and is
+also used for NanoAODv15 (2024, 2025, 2026). Eight branches have another type in v15. The
+header binds arrays as `SetBranchAddress("X", &X, …)`; for an array member ROOT cannot check
+the type, so the branch is copied byte by byte into the member without any message.
+
+| branch | header (v12) | NanoAODv15 file | used by the skimmer |
+|---|---|---|---|
+| `Jet_chMultiplicity`, `Jet_neMultiplicity` | `Short_t` | `UChar_t` | yes, v15 jet ID (`src/AnalysisBase.cc:5246-5253`) |
+| `Electron_seediEtaOriX`, `Photon_seediEtaOriX` | `Char_t` | 16-bit | no |
+| `Electron_seediPhiOriY`, `Photon_seediPhiOriY` | `Int_t` | 16-bit | no |
+| `BeamSpot_type` | `Char_t` | 16-bit | no |
+| `TrigObj_filterBits` | `Int_t` | 64-bit | no |
+
+Found by comparing every declared member with the leaf type in one real file per slice:
+0 mismatches in UL16APV, UL17, UL18, 2022EE and 2023BPix files, these 8 in 2024/2025 files
+(7 in FastSim, which has no `TrigObj`). The two jet branches do not exist in NanoAODv12.
+
+**Physics / data impact (2024 and later only).**
+- Jet ID. Each `Short_t` element received two of the one-byte values, so
+  `Jet_chMultiplicity[i]` was `ch[2i] + 256·ch[2i+1]`, and elements from index `nJet/2` up
+  were not written at all and kept values from earlier events. The tight jet ID for
+  `|eta| <= 2.6` and `|eta| > 3` uses these numbers, so jets were accepted or rejected on the
+  multiplicities of other jets.
+- Electron conversion veto. `Electron_seediEtaOriX` took `2·nElectron` bytes in a 6-byte
+  array, overwriting `Electron_convVeto` for events with 4 or more electrons (traced in
+  entry 8; contained since entry 8, removed here).
+- `Photon_seediEtaOriX` and `TrigObj_filterBits` overflowed in the same way into
+  `Photon_cutBased` and `TrigObj_pt/eta/phi`, which the skimmer does not use.
+
+**Fix.**
+- `Jet_chMultiplicity`, `Jet_neMultiplicity`: declared `UChar_t`.
+- The six unused branches are no longer declared or bound (member, `TBranch*` and
+  `SetBranchAddress` line removed; a comment in the header says why). Their types differ
+  between the two NanoAOD versions the header serves, and nothing reads them.
+- New `tests/audit/check_header_vs_file.py <header> <file>…`: lists type mismatches and
+  counters above the capacity for a real file, from the file's metadata only. Run it on one
+  file of each NanoAOD version before a production; it exits 1 if it finds any.
+
+**Output change.** Before/after on the 20 slices: the 13 slices of UL16APV, UL17, UL18,
+2022EE and 2023BPix are bit-identical. The 7 slices of 2024/2025 (one 2024 FastSim slice is
+identical) change. Matching events by number in the nominal trees: 476 selected before, 484
+after; 11 gained, 3 lost; of the 473 in both, 47 (10%) change `Njet`, and with it `PTISR`,
+`RISR` and the other jet-derived quantities. `Nlep`, `MET` and `Nbjet` are the same for all
+473 (`Nbjet` is 0 everywhere in 2024/2025 before entry 10).
+
+**Verification.** Full build on CMS Connect: 0 errors, 0 warnings. All 20 slices exit 0.
+`check_header_vs_file.py` on the 2024 file: 8 mismatches before, 0 after.
+
+**Not covered.** The jet-ID thresholds themselves are unchanged; the code comment
+("Need to eventually update to use correction lib") still applies.

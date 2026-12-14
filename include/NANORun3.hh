@@ -25,6 +25,10 @@ public :
 // Fixed size dimensions of array or collections stored in the TTree if any.
 
    // Declaration of leaf types
+   // Not declared, because NanoAODv12 and NanoAODv15 store them with different types and no
+   // code uses them: Electron_seediEtaOriX, Electron_seediPhiOriY, Photon_seediEtaOriX,
+   // Photon_seediPhiOriY, BeamSpot_type, TrigObj_filterBits. A branch read into a member of
+   // another type fills it with the wrong bytes (PATCH_CHANGELOG.md, entry 9).
    UInt_t          run;
    UInt_t          luminosityBlock;
    ULong64_t       event;
@@ -44,7 +48,6 @@ public :
    Int_t           HTXS_stage_1_pTjet30;
    Float_t         HTXS_Higgs_pt;
    Float_t         HTXS_Higgs_y;
-   Char_t          BeamSpot_type;
    Float_t         BeamSpot_sigmaZ;
    Float_t         BeamSpot_sigmaZError;
    Float_t         BeamSpot_z;
@@ -91,7 +94,6 @@ public :
    Float_t         DeepMETResponseTune_phi;
    Float_t         DeepMETResponseTune_pt;
    Int_t           nElectron;
-   Char_t          Electron_seediEtaOriX[kNanoArrayCapacity];   //[nElectron]
    Bool_t          Electron_convVeto[kNanoArrayCapacity];   //[nElectron]
    UChar_t         Electron_cutBased[kNanoArrayCapacity];   //[nElectron]
    Bool_t          Electron_cutBased_HEEP[kNanoArrayCapacity];   //[nElectron]
@@ -110,7 +112,6 @@ public :
    Short_t         Electron_fsrPhotonIdx[kNanoArrayCapacity];   //[nElectron]
    Int_t           Electron_charge[kNanoArrayCapacity];   //[nElectron]
    Int_t           Electron_pdgId[kNanoArrayCapacity];   //[nElectron]
-   Int_t           Electron_seediPhiOriY[kNanoArrayCapacity];   //[nElectron]
    Int_t           Electron_vidNestedWPBitmap[kNanoArrayCapacity];   //[nElectron]
    Int_t           Electron_vidNestedWPBitmapHEEP[kNanoArrayCapacity];   //[nElectron]
    Float_t         Electron_deltaEtaSC[kNanoArrayCapacity];   //[nElectron]
@@ -317,8 +318,8 @@ public :
    Float_t         Jet_phi[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_pt[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_rawFactor[kNanoArrayCapacity];   //[nJet]
-   Short_t         Jet_chMultiplicity[kNanoArrayCapacity];   //[nJet]
-   Short_t         Jet_neMultiplicity[kNanoArrayCapacity];   //[nJet]
+   UChar_t         Jet_chMultiplicity[kNanoArrayCapacity];   //[nJet]
+   UChar_t         Jet_neMultiplicity[kNanoArrayCapacity];   //[nJet]
    UChar_t         LHE_Njets;
    UChar_t         LHE_Nb;
    UChar_t         LHE_Nc;
@@ -440,7 +441,6 @@ public :
    Float_t         Muon_mvaLowPt[kNanoArrayCapacity];   //[nMuon]
    Float_t         Muon_mvaTTH[kNanoArrayCapacity];   //[nMuon]
    Int_t           nPhoton;
-   Char_t          Photon_seediEtaOriX[kNanoArrayCapacity];   //[nPhoton]
    UChar_t         Photon_cutBased[kNanoArrayCapacity];   //[nPhoton]
    Bool_t          Photon_electronVeto[kNanoArrayCapacity];   //[nPhoton]
    Bool_t          Photon_hasConversionTracks[kNanoArrayCapacity];   //[nPhoton]
@@ -452,7 +452,6 @@ public :
    UChar_t         Photon_seedGain[kNanoArrayCapacity];   //[nPhoton]
    Short_t         Photon_electronIdx[kNanoArrayCapacity];   //[nPhoton]
    Short_t         Photon_jetIdx[kNanoArrayCapacity];   //[nPhoton]
-   Int_t           Photon_seediPhiOriY[kNanoArrayCapacity];   //[nPhoton]
    Int_t           Photon_vidNestedWPBitmap[kNanoArrayCapacity];   //[nPhoton]
    Float_t         Photon_ecalPFClusterIso[kNanoArrayCapacity];   //[nPhoton]
    Float_t         Photon_energyErr[kNanoArrayCapacity];   //[nPhoton]
@@ -613,7 +612,6 @@ Float_t            fixedGridRhoFastjetAll;
    Short_t         TrigObj_l1charge[kNanoArrayCapacity];   //[nTrigObj]
    UShort_t        TrigObj_id[kNanoArrayCapacity];   //[nTrigObj]
    Int_t           TrigObj_l1iso[kNanoArrayCapacity];   //[nTrigObj]
-   Int_t           TrigObj_filterBits[kNanoArrayCapacity];   //[nTrigObj]
    Float_t         TrigObj_pt[kNanoArrayCapacity];   //[nTrigObj]
    Float_t         TrigObj_eta[kNanoArrayCapacity];   //[nTrigObj]
    Float_t         TrigObj_phi[kNanoArrayCapacity];   //[nTrigObj]
@@ -1760,7 +1758,6 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_HTXS_stage_1_pTjet30;   //!
    TBranch        *b_HTXS_Higgs_pt;   //!
    TBranch        *b_HTXS_Higgs_y;   //!
-   TBranch        *b_BeamSpot_type;   //!
    TBranch        *b_BeamSpot_sigmaZ;   //!
    TBranch        *b_BeamSpot_sigmaZError;   //!
    TBranch        *b_BeamSpot_z;   //!
@@ -1807,7 +1804,6 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_DeepMETResponseTune_phi;   //!
    TBranch        *b_DeepMETResponseTune_pt;   //!
    TBranch        *b_nElectron;   //!
-   TBranch        *b_Electron_seediEtaOriX;   //!
    TBranch        *b_Electron_convVeto;   //!
    TBranch        *b_Electron_cutBased;   //!
    TBranch        *b_Electron_cutBased_HEEP;   //!
@@ -1826,7 +1822,6 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_Electron_fsrPhotonIdx;   //!
    TBranch        *b_Electron_charge;   //!
    TBranch        *b_Electron_pdgId;   //!
-   TBranch        *b_Electron_seediPhiOriY;   //!
    TBranch        *b_Electron_vidNestedWPBitmap;   //!
    TBranch        *b_Electron_vidNestedWPBitmapHEEP;   //!
    TBranch        *b_Electron_deltaEtaSC;   //!
@@ -2156,7 +2151,6 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_Muon_mvaLowPt;   //!
    TBranch        *b_Muon_mvaTTH;   //!
    TBranch        *b_nPhoton;   //!
-   TBranch        *b_Photon_seediEtaOriX;   //!
    TBranch        *b_Photon_cutBased;   //!
    TBranch        *b_Photon_electronVeto;   //!
    TBranch        *b_Photon_hasConversionTracks;   //!
@@ -2168,7 +2162,6 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_Photon_seedGain;   //!
    TBranch        *b_Photon_electronIdx;   //!
    TBranch        *b_Photon_jetIdx;   //!
-   TBranch        *b_Photon_seediPhiOriY;   //!
    TBranch        *b_Photon_vidNestedWPBitmap;   //!
    TBranch        *b_Photon_ecalPFClusterIso;   //!
    TBranch        *b_Photon_energyErr;   //!
@@ -2329,7 +2322,6 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_TrigObj_l1charge;   //!
    TBranch        *b_TrigObj_id;   //!
    TBranch        *b_TrigObj_l1iso;   //!
-   TBranch        *b_TrigObj_filterBits;   //!
    TBranch        *b_TrigObj_pt;   //!
    TBranch        *b_TrigObj_eta;   //!
    TBranch        *b_TrigObj_phi;   //!
@@ -3544,7 +3536,6 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("HTXS_stage_1_pTjet30", &HTXS_stage_1_pTjet30, &b_HTXS_stage_1_pTjet30);
    fChain->SetBranchAddress("HTXS_Higgs_pt", &HTXS_Higgs_pt, &b_HTXS_Higgs_pt);
    fChain->SetBranchAddress("HTXS_Higgs_y", &HTXS_Higgs_y, &b_HTXS_Higgs_y);
-   fChain->SetBranchAddress("BeamSpot_type", &BeamSpot_type, &b_BeamSpot_type);
    fChain->SetBranchAddress("BeamSpot_sigmaZ", &BeamSpot_sigmaZ, &b_BeamSpot_sigmaZ);
    fChain->SetBranchAddress("BeamSpot_sigmaZError", &BeamSpot_sigmaZError, &b_BeamSpot_sigmaZError);
    fChain->SetBranchAddress("BeamSpot_z", &BeamSpot_z, &b_BeamSpot_z);
@@ -3591,7 +3582,6 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("DeepMETResponseTune_phi", &DeepMETResponseTune_phi, &b_DeepMETResponseTune_phi);
    fChain->SetBranchAddress("DeepMETResponseTune_pt", &DeepMETResponseTune_pt, &b_DeepMETResponseTune_pt);
    fChain->SetBranchAddress("nElectron", &nElectron, &b_nElectron);
-   fChain->SetBranchAddress("Electron_seediEtaOriX", &Electron_seediEtaOriX, &b_Electron_seediEtaOriX);
    fChain->SetBranchAddress("Electron_convVeto", &Electron_convVeto, &b_Electron_convVeto);
    fChain->SetBranchAddress("Electron_cutBased", &Electron_cutBased, &b_Electron_cutBased);
    fChain->SetBranchAddress("Electron_cutBased_HEEP", &Electron_cutBased_HEEP, &b_Electron_cutBased_HEEP);
@@ -3610,7 +3600,6 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("Electron_fsrPhotonIdx", &Electron_fsrPhotonIdx, &b_Electron_fsrPhotonIdx);
    fChain->SetBranchAddress("Electron_charge", &Electron_charge, &b_Electron_charge);
    fChain->SetBranchAddress("Electron_pdgId", &Electron_pdgId, &b_Electron_pdgId);
-   fChain->SetBranchAddress("Electron_seediPhiOriY", &Electron_seediPhiOriY, &b_Electron_seediPhiOriY);
    fChain->SetBranchAddress("Electron_vidNestedWPBitmap", &Electron_vidNestedWPBitmap, &b_Electron_vidNestedWPBitmap);
    fChain->SetBranchAddress("Electron_vidNestedWPBitmapHEEP", &Electron_vidNestedWPBitmapHEEP, &b_Electron_vidNestedWPBitmapHEEP);
    fChain->SetBranchAddress("Electron_deltaEtaSC", &Electron_deltaEtaSC, &b_Electron_deltaEtaSC);
@@ -3940,7 +3929,6 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("Muon_mvaLowPt", &Muon_mvaLowPt, &b_Muon_mvaLowPt);
    fChain->SetBranchAddress("Muon_mvaTTH", &Muon_mvaTTH, &b_Muon_mvaTTH);
    fChain->SetBranchAddress("nPhoton", &nPhoton, &b_nPhoton);
-   fChain->SetBranchAddress("Photon_seediEtaOriX", &Photon_seediEtaOriX, &b_Photon_seediEtaOriX);
    fChain->SetBranchAddress("Photon_cutBased", &Photon_cutBased, &b_Photon_cutBased);
    fChain->SetBranchAddress("Photon_electronVeto", &Photon_electronVeto, &b_Photon_electronVeto);
    fChain->SetBranchAddress("Photon_hasConversionTracks", &Photon_hasConversionTracks, &b_Photon_hasConversionTracks);
@@ -3952,7 +3940,6 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("Photon_seedGain", &Photon_seedGain, &b_Photon_seedGain);
    fChain->SetBranchAddress("Photon_electronIdx", &Photon_electronIdx, &b_Photon_electronIdx);
    fChain->SetBranchAddress("Photon_jetIdx", &Photon_jetIdx, &b_Photon_jetIdx);
-   fChain->SetBranchAddress("Photon_seediPhiOriY", &Photon_seediPhiOriY, &b_Photon_seediPhiOriY);
    fChain->SetBranchAddress("Photon_vidNestedWPBitmap", &Photon_vidNestedWPBitmap, &b_Photon_vidNestedWPBitmap);
    fChain->SetBranchAddress("Photon_ecalPFClusterIso", &Photon_ecalPFClusterIso, &b_Photon_ecalPFClusterIso);
    fChain->SetBranchAddress("Photon_energyErr", &Photon_energyErr, &b_Photon_energyErr);
@@ -4113,7 +4100,6 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("TrigObj_l1charge", &TrigObj_l1charge, &b_TrigObj_l1charge);
    fChain->SetBranchAddress("TrigObj_id", &TrigObj_id, &b_TrigObj_id);
    fChain->SetBranchAddress("TrigObj_l1iso", &TrigObj_l1iso, &b_TrigObj_l1iso);
-   fChain->SetBranchAddress("TrigObj_filterBits", &TrigObj_filterBits, &b_TrigObj_filterBits);
    fChain->SetBranchAddress("TrigObj_pt", &TrigObj_pt, &b_TrigObj_pt);
    fChain->SetBranchAddress("TrigObj_eta", &TrigObj_eta, &b_TrigObj_eta);
    fChain->SetBranchAddress("TrigObj_phi", &TrigObj_phi, &b_TrigObj_phi);
