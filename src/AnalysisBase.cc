@@ -892,7 +892,7 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       const int flavor = absFlavor == 5 ? 0 : absFlavor == 4 ? 1 : 2;
       hs.btag_den[flavor]->Fill(pt, eta);
       if (m_year >= 2024) {
-        if (this->Jet_btagRobustParTAK4B[jet] > m_BtagMediumWP)
+        if (this->Jet_btagUParTAK4B[jet] > m_BtagMediumWP)
           hs.btag_num[flavor]->Fill(pt, eta);
       } else {
         if (this->Jet_btagDeepFlavB[jet] > m_BtagMediumWP)
@@ -5264,8 +5264,10 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       jet.SetjetID(6);
 
     // --- B-tagging ---
+    // 2024 and later (NanoAODv15): the working points and scale factors are the UParTAK4 ones,
+    // and the score is Jet_btagUParTAK4B. Jet_btagRobustParTAK4B exists only in NanoAODv12.
     if (m_year >= 2024)
-      jet.SetBtag(Jet_btagRobustParTAK4B[i]);
+      jet.SetBtag(Jet_btagUParTAK4B[i]);
     else
       jet.SetBtag(Jet_btagDeepFlavB[i]);
     if (jet.Btag() > m_BtagVeryVeryTightWP)  jet.SetBtagID(kVeryVeryTight);

@@ -287,6 +287,8 @@ public :
    Float_t         Jet_btagDeepFlavCvL[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_btagDeepFlavQG[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_btagRobustParTAK4B[kNanoArrayCapacity];   //[nJet]
+   // not in these files; declared because shared template code names it
+   Float_t         Jet_btagUParTAK4B[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_chEmEF[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_chFPV0EF[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_chHEF[kNanoArrayCapacity];   //[nJet]
@@ -1969,6 +1971,7 @@ public :
    TBranch        *b_Jet_btagDeepFlavCvL;   //!
    TBranch        *b_Jet_btagDeepFlavQG;   //!
    TBranch        *b_Jet_btagRobustParTAK4B;   //!
+   TBranch        *b_Jet_btagUParTAK4B;   //!
    TBranch        *b_Jet_chEmEF;   //!
    TBranch        *b_Jet_chFPV0EF;   //!
    TBranch        *b_Jet_chHEF;   //!
@@ -3716,6 +3719,7 @@ inline void NANOULBase::Init(TTree *tree)
    fChain->SetBranchAddress("Jet_btagDeepCvL", Jet_btagDeepCvL, &b_Jet_btagDeepCvL);
    fChain->SetBranchAddress("Jet_btagDeepFlavB", Jet_btagDeepFlavB, &b_Jet_btagDeepFlavB);
    fChain->SetBranchAddress("Jet_btagRobustParTAK4B", &Jet_btagRobustParTAK4B, &b_Jet_btagRobustParTAK4B);
+   fChain->SetBranchAddress("Jet_btagUParTAK4B", &Jet_btagUParTAK4B, &b_Jet_btagUParTAK4B);
    fChain->SetBranchAddress("Jet_btagDeepFlavCvB", Jet_btagDeepFlavCvB, &b_Jet_btagDeepFlavCvB);
    fChain->SetBranchAddress("Jet_btagDeepFlavCvL", Jet_btagDeepFlavCvL, &b_Jet_btagDeepFlavCvL);
    fChain->SetBranchAddress("Jet_btagDeepFlavQG", Jet_btagDeepFlavQG, &b_Jet_btagDeepFlavQG);

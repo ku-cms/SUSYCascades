@@ -332,3 +332,41 @@ after; 11 gained, 3 lost; of the 473 in both, 47 (10%) change `Njet`, and with i
 
 **Not covered.** The jet-ID thresholds themselves are unchanged; the code comment
 ("Need to eventually update to use correction lib") still applies.
+
+## 10. 2024 and later: read the UParT b-tag score from the branch that exists — **changes 2024/2025 output**
+
+**Problem and root cause.** For `m_year >= 2024` the jet b-tag score was taken from
+`Jet_btagRobustParTAK4B` (`src/AnalysisBase.cc:5268`, and `:895` for the efficiency
+histograms; introduced in `3bcd0bc9`). NanoAODv15 has no such branch: the UParT score is
+`Jet_btagUParTAK4B` (checked in the 2024 and 2025 test files; `Jet_btagRobustParTAK4B` exists
+only in NanoAODv12). A member whose branch is missing is never filled, so every jet got
+whatever the array held, in practice 0. The working points (`UParTAK4_wp_values`) and scale
+factors (`UParTAK4_comb`, `UParTAK4_light`) were already the UParT ones.
+
+**Physics / data impact (2024, 2025, 2026).**
+- No jet passed any b-tag working point: `Nbjet`, `Nbjet_ISR`, `Nbjet_S`, `Nbjet_a`,
+  `Nbjet_b` were 0 in every event of every 2024/2025 test slice, including the ttbar-like
+  background slices.
+- `BtagHFSFweight` / `BtagLFSFweight` were computed with every jet treated as untagged.
+- `BuildHistograms` filled the b-tag efficiency numerators from the same array. Efficiency
+  histograms for 2024 and later made with `3bcd0bc9` or `ccb1f3e3` have empty numerators
+  and must be remade after this fix.
+
+**Fix.** `Jet_btagUParTAK4B` is declared and bound in `NANORun3.hh`, and the two places above
+read it. The UL and pre-UL headers get the same member only because shared template code
+names it; no UL file has the branch and no UL code path reads it.
+`Jet_btagRobustParTAK4B` stays declared (unused).
+
+**Output change.** Before/after on the 20 slices: the 12 slices of UL16APV, UL17, UL18,
+2022EE and 2023BPix are bit-identical. In the 8 slices of 2024/2025 the same events are
+selected (640 of 640 matched over all slices) and only the `Nbjet*` and
+`Btag{HF,LF}SFweight*` branches change: `Nbjet` changes in 80 of 484 selected 2024/2025
+events, in 14 of 15 for the 2024 background slice. No other branch changes. (`XSec` and
+`weight` of one mass point in `24_sms_fastsim_f1` also differ between the two runs; that is
+the separate fault of entry 11, not an effect of this commit.)
+
+**Verification.** Full build on CMS Connect: 0 errors, 0 warnings. All 20 slices exit 0.
+
+**For Zach / Derek to confirm.** That `Jet_btagUParTAK4B` with the `UParTAK4` working points
+is the intended 2024+ tagger. The stored 2024/2025 efficiency maps should be checked against
+the commit they were made with.

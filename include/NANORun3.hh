@@ -302,6 +302,8 @@ public :
    Float_t         Jet_btagPNetQvG[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_btagPNetTauVJet[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_btagRobustParTAK4B[kNanoArrayCapacity];   //[nJet]
+   // NanoAODv15 name of the UParT b-tag score (2024 and later)
+   Float_t         Jet_btagUParTAK4B[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_btagRobustParTAK4CvB[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_btagRobustParTAK4CvL[kNanoArrayCapacity];   //[nJet]
    Float_t         Jet_btagRobustParTAK4QG[kNanoArrayCapacity];   //[nJet]
@@ -2012,6 +2014,7 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_Jet_btagPNetQvG;   //!
    TBranch        *b_Jet_btagPNetTauVJet;   //!
    TBranch        *b_Jet_btagRobustParTAK4B;   //!
+   TBranch        *b_Jet_btagUParTAK4B;   //!
    TBranch        *b_Jet_btagRobustParTAK4CvB;   //!
    TBranch        *b_Jet_btagRobustParTAK4CvL;   //!
    TBranch        *b_Jet_btagRobustParTAK4QG;   //!
@@ -3790,6 +3793,7 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("Jet_btagPNetQvG", &Jet_btagPNetQvG, &b_Jet_btagPNetQvG);
    fChain->SetBranchAddress("Jet_btagPNetTauVJet", &Jet_btagPNetTauVJet, &b_Jet_btagPNetTauVJet);
    fChain->SetBranchAddress("Jet_btagRobustParTAK4B", &Jet_btagRobustParTAK4B, &b_Jet_btagRobustParTAK4B);
+   fChain->SetBranchAddress("Jet_btagUParTAK4B", &Jet_btagUParTAK4B, &b_Jet_btagUParTAK4B);
    fChain->SetBranchAddress("Jet_btagRobustParTAK4CvB", &Jet_btagRobustParTAK4CvB, &b_Jet_btagRobustParTAK4CvB);
    fChain->SetBranchAddress("Jet_btagRobustParTAK4CvL", &Jet_btagRobustParTAK4CvL, &b_Jet_btagRobustParTAK4CvL);
    fChain->SetBranchAddress("Jet_btagRobustParTAK4QG", &Jet_btagRobustParTAK4QG, &b_Jet_btagRobustParTAK4QG);
