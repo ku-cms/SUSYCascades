@@ -116,3 +116,34 @@ warning count unchanged (15 before and after, all pre-existing). `tests/audit/sy
 is added by this commit for files that cannot be linked without RestFrames/LHAPDF. No runtime
 test: the function is a member of a class template that cannot be linked standalone. To be
 exercised in the first full build with a zero-entry input file.
+
+## 5. `ReducedNtuple`: defined `m_cascades_*` values for non-Cascades MC (audit A9)
+
+**Problem and root cause.** The six Cascades truth members (`m_cascades_tree`,
+`m_cascades_prod`, `m_cascades_SlepSneu_{1st,2nd}Decay`, `m_cascades_N2_{1st,2nd}Decay`) were
+assigned only in the Data block (`src/ReducedNtuple.cc:2428-2433`) and inside
+`if(IsCascades())` (`:2697-2706`). They are not reset in `ClearVariables()` or the
+constructor. For any SMS sample that is not a Cascades sample, `m_cascades_prod` was therefore
+never written, yet `:2709` reads it:
+`if(m_cascades_prod > 0 && m_cascades_prod < 5)` chooses whether `MSlepL`/`MSneu` are taken
+from the selectron/e-sneutrino (1000011/1000012) or the smuon/mu-sneutrino (1000013/1000014).
+
+**Physics / data impact.** `MSlepL` and `MSneu` in non-Cascades SMS trees depended on
+uninitialised memory. The `cascades_*` branches themselves are booked only for Cascades
+samples (`:877-883`), so they are not affected.
+
+**Fix.** Before the `IsCascades()` block, set the six members for all MC to the same defaults
+the Data block uses (`tree = 0`, the rest `-1`). Cascades samples overwrite them immediately
+afterwards, as before.
+
+**Output change.** Non-Cascades SMS: `MSlepL`/`MSneu` now always come from 1000013/1000014
+(the `else` branch). That is also what the old code did whenever the unset member happened to
+hold 0 or any value outside 1–4; jobs where it held 1–4 would have used 1000011/1000012.
+No change for Cascades, background or Data.
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/ReducedNtuple.cc` → 0 errors,
+15 warnings before and after. Runtime check pending the full build: compare `MSlepL`/`MSneu`
+on a TSlepSlep chunk before and after.
+
+**Not addressed here.** Whether selecting the flavour from `cascades_prod` is right at all
+(the decode of `cascades_tree` has its own problem, audit D10) is a separate change.
