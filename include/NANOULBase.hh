@@ -283,6 +283,7 @@ public :
    Float_t         Jet_btagDeepFlavCvB[29];   //[nJet]
    Float_t         Jet_btagDeepFlavCvL[29];   //[nJet]
    Float_t         Jet_btagDeepFlavQG[29];   //[nJet]
+   Float_t         Jet_btagRobustParTAK4B[17];   //[nJet]
    Float_t         Jet_chEmEF[29];   //[nJet]
    Float_t         Jet_chFPV0EF[29];   //[nJet]
    Float_t         Jet_chHEF[29];   //[nJet]
@@ -1964,6 +1965,7 @@ public :
    TBranch        *b_Jet_btagDeepFlavCvB;   //!
    TBranch        *b_Jet_btagDeepFlavCvL;   //!
    TBranch        *b_Jet_btagDeepFlavQG;   //!
+   TBranch        *b_Jet_btagRobustParTAK4B;   //!
    TBranch        *b_Jet_chEmEF;   //!
    TBranch        *b_Jet_chFPV0EF;   //!
    TBranch        *b_Jet_chHEF;   //!
@@ -3710,6 +3712,7 @@ inline void NANOULBase::Init(TTree *tree)
    fChain->SetBranchAddress("Jet_btagDeepCvB", Jet_btagDeepCvB, &b_Jet_btagDeepCvB);
    fChain->SetBranchAddress("Jet_btagDeepCvL", Jet_btagDeepCvL, &b_Jet_btagDeepCvL);
    fChain->SetBranchAddress("Jet_btagDeepFlavB", Jet_btagDeepFlavB, &b_Jet_btagDeepFlavB);
+   fChain->SetBranchAddress("Jet_btagRobustParTAK4B", &Jet_btagRobustParTAK4B, &b_Jet_btagRobustParTAK4B);
    fChain->SetBranchAddress("Jet_btagDeepFlavCvB", Jet_btagDeepFlavCvB, &b_Jet_btagDeepFlavCvB);
    fChain->SetBranchAddress("Jet_btagDeepFlavCvL", Jet_btagDeepFlavCvL, &b_Jet_btagDeepFlavCvL);
    fChain->SetBranchAddress("Jet_btagDeepFlavQG", Jet_btagDeepFlavQG, &b_Jet_btagDeepFlavQG);

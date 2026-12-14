@@ -4243,6 +4243,8 @@ double AnalysisBase<NANOULBase>::GetMETTriggerSFWeight(double MET, double HT, in
 
 template <>
 void AnalysisBase<NANOULBase>::ApplyMETPhiCorrections(TLorentzVector &metOut, int runNumber, int npvGood, const std::string &variation){
+  if(m_year > 2023)
+    return; // No MET phi corrections for years beyond 2023
   if (!m_cset_METPhi) {
     std::cerr << "[ApplyMETPhiCorrections] ERROR: m_cset_METPhi not loaded.\n";
     return;
