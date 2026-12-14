@@ -15,6 +15,70 @@ replace undefined behaviour say so explicitly.
 
 ---
 
+## Build and real-event validation
+
+Every commit from entry 8 on, and the state after entry 7, was built in full with the
+production toolchain on CMS Connect (`CMSSW_13_3_1`, RestFrames, LHAPDF, correctionlib;
+`make cmssw`; 0 errors and 0 warnings in each build log) and run on the same 20 bounded
+slices of real NanoAOD, with the production job configuration read in place. A slice is one
+file's first 2k–8k events, run with the production flags for its sample type (`--sys`,
+`--sms`, `--fastsim`, `--slim`, `--data`, … as the production job uses them):
+
+| slices | sample |
+|---|---|
+| UL16APV, UL18, 2023BPix, 2024 (NanoAODv15), 2025 | background MC |
+| UL18, 2023BPix | data |
+| UL17 TChiWZ ×3, 2022EE TChiWW ×3, 2024 TChiWZ ×3, 2024 TSlepSlep ×3 | FastSim signal, different files and mass points |
+| 2023BPix | Cascades signal |
+
+Each build's 20 outputs were compared with the previous build's, tree by tree and branch by
+branch, exactly (no tolerance). Not covered by these slices: 2016 (non-APV), 2017 and 2022
+background, 2023 (pre-BPix), 2026, FullSim signal, private samples, and anything beyond the
+first few thousand events of a file.
+
+| step | slices identical | what differs |
+|---|---|---|
+| unpatched master, run twice | 20 of 20 | nothing: the comparison is reproducible |
+| master → entries 1–7 | 7 of 20 | only `Btag{HF,LF}SFweight{,_up,_down}` (entry 7) |
+| → entry 8 (array capacity) | 19 of 20 | one 2024 TSlepSlep event regained |
+| → entry 9 (NanoAODv15 types) | 13 of 20 | 2024/2025 only: jets, 11 events gained, 3 lost |
+| → entry 10 (UParT score) | 12 of 20 | 2024/2025 only: `Nbjet*`, `Btag*SFweight*` |
+| → entry 11 (cross sections) | 14 of 20 | 2024 signal only: `XSec`, `weight`, `weight2` |
+
+All runs exited 0. CPU time and peak memory did not change (for example UL18 background
+18–20 s and about 790 MB in every build).
+
+The standalone tests (`tests/audit/run.sh`, AddressSanitizer + UndefinedBehaviorSanitizer)
+pass on the last commit: `test_jsontool_block`, `test_nano_array_guard`,
+`test_particle_init`, `test_sortbypt`, `test_xsec_tables`.
+
+### Needs a decision or a follow-up from Zach / Derek
+
+1. **2024/2025 b-tag efficiency maps must be remade** after entry 10. Maps made with
+   `3bcd0bc9`/`ccb1f3e3` have empty numerators; older ones were made with the DeepJet score
+   against UParT working points. Until then the 2024+ b-tag SF weights use an efficiency
+   that does not belong to the tagger.
+2. **Entry 11**, `Cascade_SnuSnu_right_minus_Run3`: confirm which of the two near-identical
+   entries was the extra one.
+3. **Entry 10**: confirm `Jet_btagUParTAK4B` with the `UParTAK4` working points for 2024+.
+4. **Any Run 3 signal ntuple made with current master** has wrong `XSec`/`weight` for
+   TChiWZ (0 or undefined) and for sleptons from 300 GeV up; 2024/2025 ntuples also have
+   `Nbjet = 0` and the jet-ID fault of entry 9.
+
+### Found, not fixed here
+
+- NanoAODv15 files have no `MET_pt`/`MET_phi`: `altMET` and `altMET_phi`
+  (`AnalysisBase<NANORun3>::GetAltMET`) are filled from members that are never read.
+- NanoAODv15 files have no `Tau_idDeepTau2017v2p1VS{e,mu,jet}`: `GetTaus` stores unfilled
+  values for the 2p1 IDs in 2024+.
+- A branch that a file lacks leaves its member unfilled without any message (149 declared
+  branches are absent from a 2023BPix file, 307 from a 2024 file, most of them triggers of
+  other years). `tests/audit/check_header_vs_file.py -v` lists them for a file.
+- Each job asks DAS three times at start (`dasgoclient`, `NeventTool.cc:423-470`) and exits
+  1 if the query fails.
+
+---
+
 ## 1. `Particle`: initialise nine members the constructor left unset (audit A3, A4)
 
 **Problem and root cause.** `Particle::Particle()` (`src/Particle.cc:4-37`) assigned most
@@ -45,8 +109,8 @@ pre-filled with `0x00`, `0xA5` and `0xFF` and checks each of the nine getters.
 - Parent commit: `test_particle_init: 18 FAILURES` (e.g. `jetID() = -1.5e9`, `ProbB() = nan`).
 - This commit: `test_particle_init: PASS`, ASan + UBSan clean (ROOT 6.38.04, Apple clang 17,
   `-Wall -Wextra`).
-- Not yet done: full `MakeReducedNtuple_NANO.x` build and bounded-chunk comparison (needs the
-  Connect build environment).
+- Full build and 20-slice before/after comparison: see "Build and real-event validation".
+  No output branch changes on those slices.
 
 ## 2. `sortbypt`: use a strict comparison so `std::sort` is well defined (audit A6)
 
@@ -142,8 +206,8 @@ hold 0 or any value outside 1–4; jobs where it held 1–4 would have used 1000
 No change for Cascades, background or Data.
 
 **Verification.** Compile-only: `tests/audit/syntax_check.sh src/ReducedNtuple.cc` → 0 errors,
-15 warnings before and after. Runtime check pending the full build: compare `MSlepL`/`MSneu`
-on a TSlepSlep chunk before and after.
+15 warnings before and after. Full build and 20-slice comparison (see "Build and real-event
+validation"): no branch changes, including on the three TSlepSlep slices.
 
 **Not addressed here.** Whether selecting the flavour from `cascades_prod` is right at all
 (the decode of `cascades_tree` has its own problem, audit D10) is a separate change.
@@ -168,8 +232,8 @@ reaching the correction evaluator.
 
 **Fix.** Pass `Rho_fixedGridRhoFastjetAll`, as the neighbouring calls do.
 
-**Output change.** None expected (see measurement). To be confirmed per era in the first
-bounded-chunk comparison.
+**Output change.** None expected (see measurement). Confirmed on the 2022EE, 2023BPix, 2024
+and 2025 slices of the 20-slice comparison: no branch changes.
 
 **Verification.** Compile-only: `tests/audit/syntax_check.sh src/AnalysisBase.cc` → 0 errors,
 78 warnings before and after. Rho-independence measured with `correctionlib` in Python on the
@@ -207,10 +271,13 @@ every jet and is untouched.
 MC, and `weight` wherever it includes them downstream. No selection, object or RJR change.
 
 **Verification.** Compile-only: `tests/audit/syntax_check.sh src/AnalysisBase.cc` → 0 errors,
-78 warnings before and after. Not yet run. Required before merging: bounded-chunk run
-before/after on one UL and one Run 3 background file, confirming (a) only the six branches
-differ, (b) events without a heavy-flavour jet, and events whose heavy-flavour jets are all
-softer than every light jet, are bit-identical.
+78 warnings before and after. Run on the 20 slices against unpatched master (see "Build and
+real-event validation"): only these six branches differ, in 706 rows; data and the slices
+without an affected event are bit-identical. The new values were reproduced exactly (relative
+difference 0) by the independent Python implementation, event by event, on the UL16APV, UL18
+and 2023BPix background slices (7, 5 and 12 of 16, 14 and 17 matched events change, by up to
+25% in the heavy-flavour and 48% in the light-flavour weight), and on the 2024 slice once
+entry 10 is included (14 of 14 matched events).
 
 ## 8. NanoAOD arrays: one capacity for every array, and a per-file check (audit A1) — **can change output**
 
