@@ -395,5 +395,6 @@ ParticleList Particle::operator + (const ParticleList& parts) const {
 }
 
 bool sortbypt(const Particle& p1, const Particle& p2){
-  return (p1.Pt() >= p2.Pt());
+  // strict '>' : std::sort requires comp(a,a) == false
+  return (p1.Pt() > p2.Pt());
 }

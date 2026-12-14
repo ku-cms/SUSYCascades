@@ -47,3 +47,27 @@ pre-filled with `0x00`, `0xA5` and `0xFF` and checks each of the nine getters.
   `-Wall -Wextra`).
 - Not yet done: full `MakeReducedNtuple_NANO.x` build and bounded-chunk comparison (needs the
   Connect build environment).
+
+## 2. `sortbypt`: use a strict comparison so `std::sort` is well defined (audit A6)
+
+**Problem and root cause.** `sortbypt` (`src/Particle.cc:397-399`) returned
+`p1.Pt() >= p2.Pt()`. `std::sort` requires a strict weak ordering, i.e. `comp(a, a)` must be
+false. With `>=`, two elements of equal pT each compare "before" the other, and the sort may
+read past the ends of the range. It is the comparator of `ParticleList::SortByPt()`
+(`src/ParticleList.cc:94`), called in six places.
+
+**Physics / data impact.** None when all pT values in a list differ. When two or more are
+exactly equal the behaviour was undefined: on the test below the parent commit reads outside
+the vector. In production this would show up as a rare crash or a corrupted object list, not
+as a systematic shift.
+
+**Fix.** `>` instead of `>=`. Descending-pT order is unchanged.
+
+**Output change.** None for distinct pT. The relative order of exactly-equal-pT objects was
+never defined and still is not (`std::sort` is not stable).
+
+**Verification.** `tests/audit/test_sortbypt.cc` checks irreflexivity and asymmetry of the
+comparator and sorts 200 particles that share two pT values.
+- Parent commit: `FAIL irreflexivity`, then
+  `ERROR: AddressSanitizer: container-overflow` inside `SortByPt()` (exit 134).
+- This commit: `test_sortbypt: PASS`, ASan + UBSan clean.
