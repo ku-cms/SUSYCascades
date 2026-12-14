@@ -91,3 +91,28 @@ get a use-after-free in `IsGood` (wrong certified-lumi decisions or a crash).
 replaces a right child, and queries all three lumi ranges.
 - Parent commit: `ERROR: AddressSanitizer: heap-use-after-free` in `block::IsGood` (exit 134).
 - This commit: `test_jsontool_block: PASS`, ASan + UBSan clean, no leak report.
+
+## 4. `NtupleBase::GetChunks`: defined range for an empty input (audit A14)
+
+**Problem and root cause.** `GetChunks` (`src/NtupleBase.cc:29-41`) returned immediately when
+the chain had zero entries, without assigning its output arguments. The caller declared
+`Long64_t N1, N0;` with no initial value (`src/NtupleBase.cc:63`) and then used both in
+`SetCacheEntryRange(N0, N1)`, in the LLP `df.Range`-style call and in the event loop
+`for(i = N0; i < N1 && i < NTOT; i++)`.
+
+**Physics / data impact.** Only for a job whose input chain is empty (missing or zero-event
+file). The loop bound `i < NTOT` protects the common case, but with a negative garbage `N0`
+the loop condition `i < 0` is true and `GetEntry` is called with negative entry numbers; the
+cache range is garbage in every case.
+
+**Fix.** `GetChunks` sets `N0 = N1 = 0` before the early return, and the caller initialises
+both to 0. An empty input now gives the empty range `[0, 0)`.
+
+**Output change.** None for non-empty input (the assignments below the early return are
+unchanged and always overwrite both values).
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/NtupleBase.cc` → 0 errors,
+warning count unchanged (15 before and after, all pre-existing). `tests/audit/syntax_check.sh`
+is added by this commit for files that cannot be linked without RestFrames/LHAPDF. No runtime
+test: the function is a member of a class template that cannot be linked standalone. To be
+exercised in the first full build with a zero-entry input file.
