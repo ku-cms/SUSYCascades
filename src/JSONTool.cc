@@ -35,7 +35,7 @@ void block::SetRight(block* block){
     return;
 
   if(m_right != nullptr)
-    delete m_left;
+    delete m_right;
     
   m_right = block;
 }

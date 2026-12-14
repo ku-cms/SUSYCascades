@@ -71,3 +71,23 @@ comparator and sorts 200 particles that share two pT values.
 - Parent commit: `FAIL irreflexivity`, then
   `ERROR: AddressSanitizer: container-overflow` inside `SortByPt()` (exit 134).
 - This commit: `test_sortbypt: PASS`, ASan + UBSan clean.
+
+## 3. `block::SetRight`: delete the child being replaced, not the left child (audit A14, F1)
+
+**Problem and root cause.** `block::SetRight` (`src/JSONTool.cc:33-41`) ran `delete m_left`
+when a right child already existed. The left subtree was freed while still linked, and the old
+right subtree was leaked. Copy-paste from `SetLeft`.
+
+**Physics / data impact.** None today: `LumiBST` (`src/JSONTool.cc:76-87`) calls `SetRight`
+exactly once per node, on a node whose right child is still null, so the faulty branch is never
+taken when the golden-JSON tree is built. Any later caller that replaces a right child would
+get a use-after-free in `IsGood` (wrong certified-lumi decisions or a crash).
+
+**Fix.** `delete m_right`.
+
+**Output change.** None.
+
+**Verification.** `tests/audit/test_jsontool_block.cc` sets a left child, sets and then
+replaces a right child, and queries all three lumi ranges.
+- Parent commit: `ERROR: AddressSanitizer: heap-use-after-free` in `block::IsGood` (exit 134).
+- This commit: `test_jsontool_block: PASS`, ASan + UBSan clean, no leak report.
