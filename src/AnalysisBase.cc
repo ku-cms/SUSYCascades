@@ -127,6 +127,15 @@ string AnalysisBase<Base>::LoadEntry(Long64_t entry){
   if (!Base::fChain) return {};
 
   Base::ClearEvent();
+  // On every new file, before its first event is read: stop if an object count of the file
+  // can exceed the fixed arrays the branches are read into.
+  if(Base::kMaxNanoObjects > 0){
+    Base::fChain->LoadTree(entry);
+    if(Base::fChain->GetTreeNumber() != m_ArrayCheckedTree){
+      CheckNanoArrayCapacity(Base::fChain->GetTree(), Base::kMaxNanoObjects);
+      m_ArrayCheckedTree = Base::fChain->GetTreeNumber();
+    }
+  }
   Base::fChain->GetEntry(entry);
   m_HasGenModelMass = false;
   if ((m_IsSMS || m_IsLLP) && (m_IsRun3 || m_IsUL)) {

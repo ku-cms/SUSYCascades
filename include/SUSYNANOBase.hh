@@ -16,6 +16,8 @@
 
 class SUSYNANOBase {
 public :
+   // 0: arrays keep their generated sizes and are not checked (pre-UL NanoAOD, retired)
+   static constexpr int kMaxNanoObjects = 0;
   TTree          *fChain;   //!pointer to the analyzed TTree or TChain
   Int_t           fCurrent; //!current Tree number in a TChain
   bool            m_Run3;

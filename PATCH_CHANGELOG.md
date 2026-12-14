@@ -211,3 +211,71 @@ MC, and `weight` wherever it includes them downstream. No selection, object or R
 before/after on one UL and one Run 3 background file, confirming (a) only the six branches
 differ, (b) events without a heavy-flavour jet, and events whose heavy-flavour jets are all
 softer than every light jet, are bit-identical.
+
+## 8. NanoAOD arrays: one capacity for every array, and a per-file check (audit A1) — **can change output**
+
+**Problem and root cause.** `include/NANORun3.hh` and `include/NANOULBase.hh` were generated
+with `TTree::MakeClass`, which sizes each array to the largest count in the one file it was
+run on: `Jet_*[17]`, `Electron_*[6]`, `Muon_*[7]`, `LHEPart_*[11]`, `TrigObj_*[66]`,
+`GenJet_*[19]`, … (497 arrays in the Run 3 header, 464 in the UL header). `TTree::GetEntry`
+copies as many elements as the event has. An event with more objects than the array holds
+writes past its end into the members declared after it. Nothing checked for this.
+`src/MakeEventCount_NANO.C:144-145` had the same pattern with `GenPart_*[400]` and only
+printed a line when `nGenPart > 400`.
+
+**Physics / data impact.** Measured on the 20 bounded test slices (real files, 2k–8k events
+each), counting events in which at least one counter exceeds its array:
+
+| slice | events over | counters (events over, largest value, array size) |
+|---|---|---|
+| 2023BPix background | 1881 of 4367 | `nLHEPart` 1877 (13 vs 11), `nMuon` 3 (8 vs 7), `nSV` 2, `nElectron` 1 (7 vs 6) |
+| 2024 NanoAODv15 background | 599 of 4447 | `nLHEPart` 346 (13 vs 11), `nTrigObj` 332 (132 vs 66), `nJet` 2 (20 vs 17) |
+| 2025 background | 599 of 4447 | same file family as 2024 |
+| 2023BPix data | 10 of 7985 | `nMuon` 8 (12 vs 7), `nElectron` 1, `nTrigObj` 1 |
+| UL18 background / data | 5 of 4510 / 3 of 8012 | `nJet` (20 vs 17); data also `nMuon` 16 vs 11 |
+| UL16APV background | 4 of 4893 | `nJet` (19 vs 17) |
+| UL17 FastSim SMS | 2 of 6343 | `nJet` (24 vs 17) |
+
+Over whole files the counters go higher (`nJet` 24, `nTrigObj` 141, `nElectron` 9).
+What an overflow destroys depends on which members follow the array and on the order in which
+the file's branches are read, so the effect is not the same from one NanoAOD version to the
+next. One case is fully traced, see "Output change".
+
+**Fix.**
+- New `include/NanoArrayGuard.hh`: `kNanoArrayCapacity = 4096` and
+  `CheckNanoArrayCapacity(TTree*)`.
+- Every array in the two headers is now `[kNanoArrayCapacity]` (a mechanical replacement of
+  the 961 literal sizes; no member added, removed, retyped or reordered).
+- `AnalysisBase<Base>::LoadEntry` calls `CheckNanoArrayCapacity` once per input file, before
+  that file's first event is read. The check walks the tree's count leaves (`nJet`, …) and
+  compares the largest value the file records for each (`TLeaf::GetMaximum`) with the
+  capacity. If one is larger, the job prints the counter and stops with an exception. It
+  reads no events. The recorded maximum was compared with the true maximum for every counter
+  of three full files (UL18, 2023BPix, 2024): equal in all cases.
+- `MakeEventCount_NANO.C`: `GenPart_*` arrays use the same capacity and the same check.
+- The pre-UL `SUSYNANOBase` header is unchanged and not checked (`kMaxNanoObjects = 0`).
+
+Memory: the reader object grows by about 8 MB. Measured peak RSS and CPU time are unchanged
+within run-to-run spread (e.g. UL18 background 803 → 807 MB, 20.3 → 20.4 s).
+
+**Output change.** Only where an overflow used to corrupt a value that was then used.
+Before/after on the 20 slices: 19 are bit-identical in every tree and branch. One differs,
+`24_tslepslep_fastsim_f0`: tree `SMS_32500_31000` (and its JER up/down trees) gains one
+event, event number 32627430. Cause, verified on the input file: the event has 4 electrons.
+In NanoAODv15 `Electron_seediEtaOriX` is stored as 16-bit, while the header declares
+`Char_t[6]` (entry 9), so the four values took 8 bytes in a 6-byte array and the last two
+bytes landed in `Electron_convVeto[0..1]`. That branch is read earlier in the file, so the
+overwrite stayed: the second electron (14 GeV) lost its conversion-veto flag, was dropped,
+and the event failed the selection. With the larger array it is kept, with `Nlep = 2`.
+9 of the 1999 events of that slice have 4 or more electrons.
+
+**Verification.**
+- `tests/audit/run.sh test_nano_array_guard`: a file with `nJet` up to 24 passes at the
+  default capacity and is refused at capacity 17 with a message naming the counter; a file
+  with `nJet = 5000` is refused; a two-file chain is checked once per file.
+- Full build with the production toolchain on CMS Connect: 0 errors, 0 warnings in the log.
+- All 20 slices run to completion (exit 0) and were compared with the build of the previous
+  commit, branch by branch, with the result above.
+
+**Left as is / to know.** Regenerating a header with `MakeClass` brings the per-file sizes
+back; the replacement is `sed -E 's/\[[0-9]+\];   \/\/\[n/[kNanoArrayCapacity];   \/\/[n/'`.
