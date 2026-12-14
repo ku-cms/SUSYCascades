@@ -65,6 +65,13 @@ pass on the last commit: `test_jsontool_block`, `test_nano_array_guard`,
    TChiWZ (0 or undefined) and for sleptons from 300 GeV up; 2024/2025 ntuples also have
    `Nbjet = 0` and the jet-ID fault of entry 9.
 
+5. **Overlap with the unmerged remote branch `fix/xsectool-audit`** (`daa943d7`, `6c580d4b`,
+   2026-12-11, based on `540e1c6d`). It makes the same table repairs as entry 11, with the
+   same values, and additionally changes how datasets are routed to tables and some
+   background cross sections. It conflicts with entry 11 in `src/XsecTool.cc`. Take one of
+   the two: entry 11 is the smaller change (bounds and table entries only) and is a single
+   commit that can be left out if the other branch is preferred.
+
 ### Found, not fixed here
 
 - NanoAODv15 files have no `MET_pt`/`MET_phi`: `altMET` and `altMET_phi`
