@@ -84,6 +84,45 @@ pass on the last commit: `test_jsontool_block`, `test_nano_array_guard`,
 - Each job asks DAS three times at start (`dasgoclient`, `NeventTool.cc:423-470`) and exits
   1 if the query fails.
 
+
+Re-checked on this branch (line numbers of `src/AnalysisBase.cc` here), not changed:
+
+- **Trigger flags built from a path that is prescaled in data and not in MC.**
+  `DoubleMuontrigger` returns `HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL` alone (`:2982`, `:4092`,
+  `:4861`). Per 100000 MET/JetMET events it fires 2-26 times against 26-345 for
+  `..._DZ` (Run2016H) or `..._DZ_Mass3p8` / `..._DZ_Mass8` (2017C to 2026D).
+  `DoubleElectrontrigger` returns `HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL` alone (`:2972`,
+  `:4086`, `:4855`): prescaled in 2016 from Run2016C on (7-41 against 16-137 for `_DZ`).
+  The 2016 e-mu flags use the `_DZ` paths only, which Run2016B-F data does not have, and
+  the 2016 `TripleMuonLowPTtrigger` uses `HLT_TripleMu_5_3_3_DZ_Mass3p8`, which is in
+  Run2016H data and in no 2016 MC. Measured on one real file per run period.
+- `if(m_year >= 2018) return 1.;` (`:4176`): no prefiring weight for 2018, which drops the
+  2018 muon prefiring correction.
+- Jet flavour for the b-tag SF comes from `Jet_partonFlavour` (`:4474`, `:5279`), not from
+  the hadron flavour.
+- The FastSim event veto cuts on the charged electromagnetic fraction, `Jet_chEmEF > 0.1`
+  (`:1525`), not on the charged hadron fraction.
+- `MakeEventCount_NANO.C:206` reads `GetEntry(0)` of the chain only.
+
+From the independent review of master `540e1c6d` (58 findings); not re-read on this branch,
+and 34 of them were never re-read on master at all: JES/JER and MET systematic treatment
+(unclustered-MET shift added to the full MET vector, JER variation as `sf*(1 +- unc)`),
+the UL jet-ID argument that is ignored, the electron barrel edge `1.442`, the b-tag
+efficiency histograms (uncorrected `Jet_pt`, parton flavour, unweighted fills), the missing
+`"2026"` entry in `JecConfigAK4.json`, and the raw `GenPart_mass` passed to `GetXsec_SMS`.
+The audit numbering used in the entries below (A1, D1, ...) refers to that review.
+
+### Measured, nothing changed: where the time goes
+
+Final build of this branch on the 20 slices: CPU time is about 4 s at start, about 1.5 ms per
+event read and about 107 ms per row written (one row per selected event and systematic
+tree). The per-row cost dominates signal jobs (128 s and 191 s for 2000 TSlepSlep events,
+12-30 s for the other signal slices). Its cause is not identified: no profiler works on the
+Connect login node. Candidates to look at, in this order: the fill path per row; reading
+only the branches the code uses (about 1700 are bound and read per event, peak memory about
+790 MB for background); passing the DAS event count in at submit time instead of querying
+DAS in every job.
+
 ---
 
 ## 1. `Particle`: initialise nine members the constructor left unset (audit A3, A4)
