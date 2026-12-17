@@ -584,3 +584,21 @@ for all Run 3 jets while leaving the ID filter cuts at `:5260-5261` unchanged.
 **Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice `era_test.sh`
 regression diff vs `master@9745bce3`: **13/13 files EXACT MATCH** (0 diffs across UL,
 2022, 2023BPix, 2024, 2025, 2026).
+
+## P1-2 (`A5`): Initialize Data `weight2` and 72 new LepSF weights to `1`
+
+**Root cause.** `src/ReducedNtuple.cc:2269-2449` only computed `m_weight2` and the 72 new
+lepton scale-factor branches inside `if(!AnalysisBase<Base>::IsData())`, leaving them
+uninitialized (zero/stale) for Data events.
+
+**Effect.** Data ntuples (including `--slim` outputs) stored `0`/uninitialized values for
+`weight2` and all 72 new LepSF branches instead of `1`.
+
+**Fix.** Set `m_weight2 = 1;` in the `else` (Data) branch after `m_weight = 1;`, and move
+the 72 new LepSF getter assignments immediately after the `if/else` block (all 24 getters
+return `1.` immediately when `IsData()`).
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A3`: **12/13 files EXACT MATCH** (all MC/signal identical); `Run3_23BPix_Data` changes
+on exactly **73/397 branches** (`weight2` + 72 new LepSF weights, all `0 -> 1`; verified
+106/106 weight/SF branches equal `1.0`).

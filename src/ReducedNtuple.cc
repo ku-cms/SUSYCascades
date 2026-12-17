@@ -2266,84 +2266,6 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_MetTrigSFweight_down = AnalysisBase<Base>::GetMETTriggerSFWeight(m_MET, m_HT_eta5, m_Nele+m_Nlele, m_Nmu, -1);
     m_MetTrigSFCurveIndex = AnalysisBase<Base>::GetMETTriggerSFCurve(m_HT_eta5, m_Nele+m_Nlele, m_Nmu);
 
-    // new LepSF here
-    m_elBLP_over_COL_SFweight      = AnalysisBase<Base>::Get_El_BLP_over_COL(Electrons+LowPtElectrons, 0);
-    m_elBLP_over_COL_SFweight_up   = AnalysisBase<Base>::Get_El_BLP_over_COL(Electrons+LowPtElectrons, 1);
-    m_elBLP_over_COL_SFweight_down = AnalysisBase<Base>::Get_El_BLP_over_COL(Electrons+LowPtElectrons, -1);
-    m_elID_over_BLP_SFweight       = AnalysisBase<Base>::Get_El_ID_over_BLP(Electrons+LowPtElectrons, 0);
-    m_elID_over_BLP_SFweight_up    = AnalysisBase<Base>::Get_El_ID_over_BLP(Electrons+LowPtElectrons, 1);
-    m_elID_over_BLP_SFweight_down  = AnalysisBase<Base>::Get_El_ID_over_BLP(Electrons+LowPtElectrons, -1);
-    m_elISO_over_ID_SFweight       = AnalysisBase<Base>::Get_El_ISO_over_ID(Electrons+LowPtElectrons, 0);
-    m_elISO_over_ID_SFweight_up    = AnalysisBase<Base>::Get_El_ISO_over_ID(Electrons+LowPtElectrons, 1);
-    m_elISO_over_ID_SFweight_down  = AnalysisBase<Base>::Get_El_ISO_over_ID(Electrons+LowPtElectrons, -1);
-    m_elPrompt_ISOID_SFweight      = AnalysisBase<Base>::Get_El_Prompt_ISOID(Electrons+LowPtElectrons, 0);
-    m_elPrompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_El_Prompt_ISOID(Electrons+LowPtElectrons, 1);
-    m_elPrompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_El_Prompt_ISOID(Electrons+LowPtElectrons, -1);
-    m_elNOT_Prompt_ISOID_SFweight      = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(Electrons+LowPtElectrons, 0);
-    m_elNOT_Prompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(Electrons+LowPtElectrons, 1);
-    m_elNOT_Prompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(Electrons+LowPtElectrons, -1);
-    m_elNOT_ID_nor_ISO_SFweight      = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(Electrons+LowPtElectrons, 0);
-    m_elNOT_ID_nor_ISO_SFweight_up   = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(Electrons+LowPtElectrons, 1);
-    m_elNOT_ID_nor_ISO_SFweight_down = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(Electrons+LowPtElectrons, -1);
-
-    m_muBLP_over_COL_SFweight      = AnalysisBase<Base>::Get_Mu_BLP_over_COL(Muons, 0);
-    m_muBLP_over_COL_SFweight_up   = AnalysisBase<Base>::Get_Mu_BLP_over_COL(Muons, 1);
-    m_muBLP_over_COL_SFweight_down = AnalysisBase<Base>::Get_Mu_BLP_over_COL(Muons, -1);
-    m_muID_over_BLP_SFweight       = AnalysisBase<Base>::Get_Mu_ID_over_BLP(Muons, 0);
-    m_muID_over_BLP_SFweight_up    = AnalysisBase<Base>::Get_Mu_ID_over_BLP(Muons, 1);
-    m_muID_over_BLP_SFweight_down  = AnalysisBase<Base>::Get_Mu_ID_over_BLP(Muons, -1);
-    m_muISO_over_ID_SFweight       = AnalysisBase<Base>::Get_Mu_ISO_over_ID(Muons, 0);
-    m_muISO_over_ID_SFweight_up    = AnalysisBase<Base>::Get_Mu_ISO_over_ID(Muons, 1);
-    m_muISO_over_ID_SFweight_down  = AnalysisBase<Base>::Get_Mu_ISO_over_ID(Muons, -1);
-    m_muPrompt_ISOID_SFweight      = AnalysisBase<Base>::Get_Mu_Prompt_ISOID(Muons, 0);
-    m_muPrompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_Mu_Prompt_ISOID(Muons, 1);
-    m_muPrompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_Mu_Prompt_ISOID(Muons, -1);
-    m_muNOT_Prompt_ISOID_SFweight      = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(Muons, 0);
-    m_muNOT_Prompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(Muons, 1);
-    m_muNOT_Prompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(Muons, -1);
-    m_muNOT_ID_nor_ISO_SFweight      = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(Muons, 0);
-    m_muNOT_ID_nor_ISO_SFweight_up   = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(Muons, 1);
-    m_muNOT_ID_nor_ISO_SFweight_down = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(Muons, -1);
-
-    // new LepSF FASTSIM here
-    m_elBLP_over_COL_SF_fs_weight      = AnalysisBase<Base>::Get_El_BLP_over_COL_fs(Electrons+LowPtElectrons, 0);
-    m_elBLP_over_COL_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_BLP_over_COL_fs(Electrons+LowPtElectrons, 1);
-    m_elBLP_over_COL_SF_fs_weight_down = AnalysisBase<Base>::Get_El_BLP_over_COL_fs(Electrons+LowPtElectrons, -1);
-    m_elID_over_BLP_SF_fs_weight       = AnalysisBase<Base>::Get_El_ID_over_BLP_fs(Electrons+LowPtElectrons, 0);
-    m_elID_over_BLP_SF_fs_weight_up    = AnalysisBase<Base>::Get_El_ID_over_BLP_fs(Electrons+LowPtElectrons, 1);
-    m_elID_over_BLP_SF_fs_weight_down  = AnalysisBase<Base>::Get_El_ID_over_BLP_fs(Electrons+LowPtElectrons, -1);
-    m_elISO_over_ID_SF_fs_weight       = AnalysisBase<Base>::Get_El_ISO_over_ID_fs(Electrons+LowPtElectrons, 0);
-    m_elISO_over_ID_SF_fs_weight_up    = AnalysisBase<Base>::Get_El_ISO_over_ID_fs(Electrons+LowPtElectrons, 1);
-    m_elISO_over_ID_SF_fs_weight_down  = AnalysisBase<Base>::Get_El_ISO_over_ID_fs(Electrons+LowPtElectrons, -1);
-    m_elPrompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(Electrons+LowPtElectrons, 0);
-    m_elPrompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(Electrons+LowPtElectrons, 1);
-    m_elPrompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(Electrons+LowPtElectrons, -1);
-    m_elNOT_Prompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(Electrons+LowPtElectrons, 0);
-    m_elNOT_Prompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(Electrons+LowPtElectrons, 1);
-    m_elNOT_Prompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(Electrons+LowPtElectrons, -1);
-    m_elNOT_ID_nor_ISO_SF_fs_weight      = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(Electrons+LowPtElectrons, 0);
-    m_elNOT_ID_nor_ISO_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(Electrons+LowPtElectrons, 1);
-    m_elNOT_ID_nor_ISO_SF_fs_weight_down = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(Electrons+LowPtElectrons, -1);
-
-    m_muBLP_over_COL_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(Muons, 0);
-    m_muBLP_over_COL_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(Muons, 1);
-    m_muBLP_over_COL_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(Muons, -1);
-    m_muID_over_BLP_SF_fs_weight       = AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(Muons, 0);
-    m_muID_over_BLP_SF_fs_weight_up    = AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(Muons, 1);
-    m_muID_over_BLP_SF_fs_weight_down  = AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(Muons, -1);
-    m_muISO_over_ID_SF_fs_weight       = AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(Muons, 0);
-    m_muISO_over_ID_SF_fs_weight_up    = AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(Muons, 1);
-    m_muISO_over_ID_SF_fs_weight_down  = AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(Muons, -1);
-    m_muPrompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(Muons, 0);
-    m_muPrompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(Muons, 1);
-    m_muPrompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(Muons, -1);
-    m_muNOT_Prompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(Muons, 0);
-    m_muNOT_Prompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(Muons, 1);
-    m_muNOT_Prompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(Muons, -1);
-    m_muNOT_ID_nor_ISO_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(Muons, 0);
-    m_muNOT_ID_nor_ISO_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(Muons, 1);
-    m_muNOT_ID_nor_ISO_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(Muons, -1);
-    
     m_elIDSFweight = AnalysisBase<Base>::GetElIDSFWeight(Electrons, 0);
     m_elIDSFweight_up = AnalysisBase<Base>::GetElIDSFWeight(Electrons, 1);
     m_elIDSFweight_down = AnalysisBase<Base>::GetElIDSFWeight(Electrons, -1);
@@ -2377,6 +2299,7 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_genMET_phi = genETMiss.Phi();
   } else {
     m_weight = 1;
+    m_weight2 = 1;
     m_PUweight = 1;
     m_PUweight_up = 1;
     m_PUweight_down = 1;
@@ -2448,6 +2371,85 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_Nevent = 0;
   }
   
+  // new LepSF here
+  m_elBLP_over_COL_SFweight      = AnalysisBase<Base>::Get_El_BLP_over_COL(Electrons+LowPtElectrons, 0);
+  m_elBLP_over_COL_SFweight_up   = AnalysisBase<Base>::Get_El_BLP_over_COL(Electrons+LowPtElectrons, 1);
+  m_elBLP_over_COL_SFweight_down = AnalysisBase<Base>::Get_El_BLP_over_COL(Electrons+LowPtElectrons, -1);
+  m_elID_over_BLP_SFweight       = AnalysisBase<Base>::Get_El_ID_over_BLP(Electrons+LowPtElectrons, 0);
+  m_elID_over_BLP_SFweight_up    = AnalysisBase<Base>::Get_El_ID_over_BLP(Electrons+LowPtElectrons, 1);
+  m_elID_over_BLP_SFweight_down  = AnalysisBase<Base>::Get_El_ID_over_BLP(Electrons+LowPtElectrons, -1);
+  m_elISO_over_ID_SFweight       = AnalysisBase<Base>::Get_El_ISO_over_ID(Electrons+LowPtElectrons, 0);
+  m_elISO_over_ID_SFweight_up    = AnalysisBase<Base>::Get_El_ISO_over_ID(Electrons+LowPtElectrons, 1);
+  m_elISO_over_ID_SFweight_down  = AnalysisBase<Base>::Get_El_ISO_over_ID(Electrons+LowPtElectrons, -1);
+  m_elPrompt_ISOID_SFweight      = AnalysisBase<Base>::Get_El_Prompt_ISOID(Electrons+LowPtElectrons, 0);
+  m_elPrompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_El_Prompt_ISOID(Electrons+LowPtElectrons, 1);
+  m_elPrompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_El_Prompt_ISOID(Electrons+LowPtElectrons, -1);
+  m_elNOT_Prompt_ISOID_SFweight      = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(Electrons+LowPtElectrons, 0);
+  m_elNOT_Prompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(Electrons+LowPtElectrons, 1);
+  m_elNOT_Prompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(Electrons+LowPtElectrons, -1);
+  m_elNOT_ID_nor_ISO_SFweight      = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(Electrons+LowPtElectrons, 0);
+  m_elNOT_ID_nor_ISO_SFweight_up   = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(Electrons+LowPtElectrons, 1);
+  m_elNOT_ID_nor_ISO_SFweight_down = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(Electrons+LowPtElectrons, -1);
+
+  m_muBLP_over_COL_SFweight      = AnalysisBase<Base>::Get_Mu_BLP_over_COL(Muons, 0);
+  m_muBLP_over_COL_SFweight_up   = AnalysisBase<Base>::Get_Mu_BLP_over_COL(Muons, 1);
+  m_muBLP_over_COL_SFweight_down = AnalysisBase<Base>::Get_Mu_BLP_over_COL(Muons, -1);
+  m_muID_over_BLP_SFweight       = AnalysisBase<Base>::Get_Mu_ID_over_BLP(Muons, 0);
+  m_muID_over_BLP_SFweight_up    = AnalysisBase<Base>::Get_Mu_ID_over_BLP(Muons, 1);
+  m_muID_over_BLP_SFweight_down  = AnalysisBase<Base>::Get_Mu_ID_over_BLP(Muons, -1);
+  m_muISO_over_ID_SFweight       = AnalysisBase<Base>::Get_Mu_ISO_over_ID(Muons, 0);
+  m_muISO_over_ID_SFweight_up    = AnalysisBase<Base>::Get_Mu_ISO_over_ID(Muons, 1);
+  m_muISO_over_ID_SFweight_down  = AnalysisBase<Base>::Get_Mu_ISO_over_ID(Muons, -1);
+  m_muPrompt_ISOID_SFweight      = AnalysisBase<Base>::Get_Mu_Prompt_ISOID(Muons, 0);
+  m_muPrompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_Mu_Prompt_ISOID(Muons, 1);
+  m_muPrompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_Mu_Prompt_ISOID(Muons, -1);
+  m_muNOT_Prompt_ISOID_SFweight      = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(Muons, 0);
+  m_muNOT_Prompt_ISOID_SFweight_up   = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(Muons, 1);
+  m_muNOT_Prompt_ISOID_SFweight_down = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(Muons, -1);
+  m_muNOT_ID_nor_ISO_SFweight      = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(Muons, 0);
+  m_muNOT_ID_nor_ISO_SFweight_up   = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(Muons, 1);
+  m_muNOT_ID_nor_ISO_SFweight_down = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(Muons, -1);
+
+  // new LepSF FASTSIM here
+  m_elBLP_over_COL_SF_fs_weight      = AnalysisBase<Base>::Get_El_BLP_over_COL_fs(Electrons+LowPtElectrons, 0);
+  m_elBLP_over_COL_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_BLP_over_COL_fs(Electrons+LowPtElectrons, 1);
+  m_elBLP_over_COL_SF_fs_weight_down = AnalysisBase<Base>::Get_El_BLP_over_COL_fs(Electrons+LowPtElectrons, -1);
+  m_elID_over_BLP_SF_fs_weight       = AnalysisBase<Base>::Get_El_ID_over_BLP_fs(Electrons+LowPtElectrons, 0);
+  m_elID_over_BLP_SF_fs_weight_up    = AnalysisBase<Base>::Get_El_ID_over_BLP_fs(Electrons+LowPtElectrons, 1);
+  m_elID_over_BLP_SF_fs_weight_down  = AnalysisBase<Base>::Get_El_ID_over_BLP_fs(Electrons+LowPtElectrons, -1);
+  m_elISO_over_ID_SF_fs_weight       = AnalysisBase<Base>::Get_El_ISO_over_ID_fs(Electrons+LowPtElectrons, 0);
+  m_elISO_over_ID_SF_fs_weight_up    = AnalysisBase<Base>::Get_El_ISO_over_ID_fs(Electrons+LowPtElectrons, 1);
+  m_elISO_over_ID_SF_fs_weight_down  = AnalysisBase<Base>::Get_El_ISO_over_ID_fs(Electrons+LowPtElectrons, -1);
+  m_elPrompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(Electrons+LowPtElectrons, 0);
+  m_elPrompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(Electrons+LowPtElectrons, 1);
+  m_elPrompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(Electrons+LowPtElectrons, -1);
+  m_elNOT_Prompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(Electrons+LowPtElectrons, 0);
+  m_elNOT_Prompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(Electrons+LowPtElectrons, 1);
+  m_elNOT_Prompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(Electrons+LowPtElectrons, -1);
+  m_elNOT_ID_nor_ISO_SF_fs_weight      = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(Electrons+LowPtElectrons, 0);
+  m_elNOT_ID_nor_ISO_SF_fs_weight_up   = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(Electrons+LowPtElectrons, 1);
+  m_elNOT_ID_nor_ISO_SF_fs_weight_down = AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(Electrons+LowPtElectrons, -1);
+
+  m_muBLP_over_COL_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(Muons, 0);
+  m_muBLP_over_COL_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(Muons, 1);
+  m_muBLP_over_COL_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(Muons, -1);
+  m_muID_over_BLP_SF_fs_weight       = AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(Muons, 0);
+  m_muID_over_BLP_SF_fs_weight_up    = AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(Muons, 1);
+  m_muID_over_BLP_SF_fs_weight_down  = AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(Muons, -1);
+  m_muISO_over_ID_SF_fs_weight       = AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(Muons, 0);
+  m_muISO_over_ID_SF_fs_weight_up    = AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(Muons, 1);
+  m_muISO_over_ID_SF_fs_weight_down  = AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(Muons, -1);
+  m_muPrompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(Muons, 0);
+  m_muPrompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(Muons, 1);
+  m_muPrompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(Muons, -1);
+  m_muNOT_Prompt_ISOID_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(Muons, 0);
+  m_muNOT_Prompt_ISOID_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(Muons, 1);
+  m_muNOT_Prompt_ISOID_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(Muons, -1);
+  m_muNOT_ID_nor_ISO_SF_fs_weight      = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(Muons, 0);
+  m_muNOT_ID_nor_ISO_SF_fs_weight_up   = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(Muons, 1);
+  m_muNOT_ID_nor_ISO_SF_fs_weight_down = AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(Muons, -1);
+  
+
   m_runnum   = AnalysisBase<Base>::GetRunNum();
   m_luminum  = AnalysisBase<Base>::GetLumiNum();
   m_eventnum = AnalysisBase<Base>::GetEventNum();
