@@ -642,3 +642,28 @@ vs `A7`: **12/13 files EXACT MATCH** (UL16, UL17, and all Run 3 slices identical
 `PrefireWeight_down` across all 7 analysis trees with identical entry counts (nominal
 `n=32`: 28/32 events move off `1`, mean `0.996666`, min `0.990580`). Extra UL18 SMS
 FastSim slice (lacking `L1PreFiringWeight_Nom`): all 14 entries have `PrefireWeight* = 1.0`.
+
+## P1-5 (`A10`): Bounds-check `GenPart` mother/daughter indices in Cascades and LSP helpers
+
+**Root cause.** Four `GenPart` traversal helpers in `src/AnalysisBase.cc` accessed
+`GenPart_pdgId` without validating indices or updating the loop condition:
+- `GetGenCascadesDecayMode` (`:1980-1994`) dereferenced `GenPart_pdgId[GenIndex]` without
+  checking `0 <= GenIndex < N`, and never refreshed `momPDGID` inside the `while` loop
+  after stepping `mom = GenPart_genPartIdxMother[mom]`.
+- `GetGenCascadesIndex` (`:2020`) checked `mom > 0` instead of `mom >= 0`, skipping a
+  valid mother at index `0`.
+- `GetGenCascadesTree` (`:2040`) indexed `GenPart_pdgId[SlepSneu1st]` without guarding
+  `SlepSneu1st < 0 || SlepSneu2nd < 0`.
+- `GetLSPParents` (`:2228`) indexed `GenPart_pdgId[mom]` when `mom == -1` (or `>= N`).
+
+**Effect.** Out-of-bounds reads (UB) on `GenPart_pdgId[-1]` in `GetLSPParents` and
+Cascades helpers, stale `momPDGID` in decay-mode walks, and missed index-0 mothers.
+
+**Fix.** Add `0 <= GenIndex < N` guard and in-loop `momPDGID` refresh in
+`GetGenCascadesDecayMode` (preserving `else D2PDGID = ...`), change `mom > 0` to
+`mom >= 0` in `GetGenCascadesIndex`, guard `SlepSneu1st < 0 || SlepSneu2nd < 0` in
+`GetGenCascadesTree`, and push `0` when `mom < 0 || mom >= N` in `GetLSPParents`.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A8+D8`: **13/13 files EXACT MATCH** (including `Run3_Cascades_Central`,
+`Run3_Cascades_Private`, `Run3_SMS_Central`, `Run3_SMS_Private`).

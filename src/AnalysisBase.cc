@@ -1978,6 +1978,7 @@ std::pair<int,int> AnalysisBase<Base>::GetGenCascadesDecayMode(const int& GenInd
     std::is_member_object_pointer<decltype(&Base::GenPart_genPartIdxMother)>::value){
 
     int N = this->nGenPart;
+    if(GenIndex < 0 || GenIndex >= N) return std::pair<int,int>(0,0);
     int mom, momPDGID;
     int D1PDGID = 0, D2PDGID = 0; // Daughter PDG IDs
     for(int i = 0; i < N; i++){
@@ -1991,6 +1992,7 @@ std::pair<int,int> AnalysisBase<Base>::GetGenCascadesDecayMode(const int& GenInd
             else             D2PDGID = this->GenPart_pdgId[i];
           }
           mom = this->GenPart_genPartIdxMother[mom];
+          if(mom >= 0 && mom < N) momPDGID = this->GenPart_pdgId[mom];
         }
       }
     }
@@ -2017,7 +2019,7 @@ int AnalysisBase<Base>::GetGenCascadesIndex(const int& u_momIndex, const int& u_
     for(int i = 0; i < N; i++){
       if(this->GenPart_pdgId[i] != u_PDGID) continue;
       mom = this->GenPart_genPartIdxMother[i];
-      while(mom > 0 && mom < N){
+      while(mom >= 0 && mom < N){
         if(mom == u_momIndex) return i;
         mom = this->GenPart_genPartIdxMother[mom];
       }
@@ -2037,7 +2039,7 @@ uint16_t AnalysisBase<Base>::GetGenCascadesTree(){
     int SlepSneu1st = -1;
     int SlepSneu2nd = -1;
     int prod_mode = GetGenCascadesProduction(SlepSneu1st, SlepSneu2nd);
-    if(prod_mode == 0) return 0;
+    if(prod_mode == 0 || SlepSneu1st < 0 || SlepSneu2nd < 0) return 0;
 
     if(prod_mode == 1 || prod_mode == 5) // SlepSlep prods
       if(this->GenPart_pdgId[SlepSneu1st] < 0) // Slep^{-} is always '1st' or 'left' side of tree
@@ -2225,7 +2227,7 @@ vector<int> AnalysisBase<Base>::GetLSPParents(){
     for(int i = 0; i < N; i++){
       if(this->GenPart_pdgId[i] != 1000022) continue;
       mom = this->GenPart_genPartIdxMother[i];
-      LSPParents.push_back(this->GenPart_pdgId[mom]);
+      LSPParents.push_back((mom >= 0 && mom < N) ? this->GenPart_pdgId[mom] : 0);
     }
 
   }
