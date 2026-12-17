@@ -796,3 +796,28 @@ events in `Run2026A`), and any multi-line CMS golden JSON crashed/hung `JSONTool
   Data now passes GRL at `event = 0` and immediately reaches `JecConfig::requireYear: year
   "2026" not found for jet kind AK4` (confirming 2026 GRL certification works and exposing
   the `F2` 2026 JME gap fixed in the next commit).
+
+## P1-10 (`F2`): Add 2026 Data JEC configuration and year flags
+
+**Root cause.** `data/JME/JecConfigAK4.json` had no `"2026"` entry, and
+`include/JecApplication.hh:18-35` omitted `"2026"` from `hasPhiDependentL2`,
+`requiresRunBasedResidual`, and `usesPuppiMet`. Once `F1` enabled 2026 GRL certification,
+2026 Data jobs aborted at the first certified event with
+`JecConfig::requireYear: year "2026" not found for jet kind AK4`.
+
+**Effect.** 2026 Data could not be processed once GRL-certified events were admitted.
+
+**Fix.**
+- `include/JecApplication.hh:18-35`: add `"2026"` to `hasPhiDependentL2`,
+  `requiresRunBasedResidual`, and `usesPuppiMet`.
+- `data/JME/JecConfigAK4.json`: add `"2026"` block pointing to
+  `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-26Prompt-Summer24-NanoAODv15/latest/jet_jerc.json.gz`
+  with `ApplyOnData -> JesNominal -> Era2026All` using
+  `Summer24Prompt26_V1_DATA_{L1FastJet,L2Relative,L2L3Residual}_AK4PFPuppi`.
+
+**Verification.** `make cmssw -j 8` (after rebuilding `JecApplication.o`, `JMETool.o`,
+`AnalysisBase.o`, `ReducedNtuple.o`): 0 errors, 0 warnings. Full 13-slice regression diff
+vs `F1`: **12/13 files EXACT MATCH**, and `Run2026A` Data (`Summer26_130X`) now succeeds
+with **1 certified event** in `KUAnalysis` (`run=401733`, `lumi=301`, `event=472416135`,
+5 jets; `Summer24Prompt26_V1_DATA_L2L3Residual_AK4PFPuppi` is non-unit on 5/5 jets, range
+`0.979731..1.026470`, mean `1.004693`; leading jet `raw_pt=89.24 GeV -> PT_jet[0]=101.30 GeV`).

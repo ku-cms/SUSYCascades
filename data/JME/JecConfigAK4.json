@@ -1178,6 +1178,17 @@
         }
       }
     }
+  },
+  "2026": {
+    "jercJsonPath": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-26Prompt-Summer24-NanoAODv15/latest/jet_jerc.json.gz",
+    "ApplyOnData": {
+      "JesNominal": {
+        "Era2026All": {
+          "tagNameL1FastJet": "Summer24Prompt26_V1_DATA_L1FastJet_AK4PFPuppi",
+          "tagNameL2Relative": "Summer24Prompt26_V1_DATA_L2Relative_AK4PFPuppi",
+          "tagNameL2L3Residual": "Summer24Prompt26_V1_DATA_L2L3Residual_AK4PFPuppi"
+        }
+      }
+    }
   }
 }
-
