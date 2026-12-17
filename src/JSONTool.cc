@@ -1,4 +1,5 @@
 #include "JSONTool.hh"
+#include <nlohmann/json.hpp>
 
 block::block(int run, int lumi_beg, int lumi_end){
   m_run = run;
@@ -94,48 +95,29 @@ void JSONTool::BuildMap(const std::string& jsonfile){
     return;
   }
 
-  string line;
-  size_t found, end;
-
-  int run, lumi_beg, lumi_end;
-
-  std::vector<block*> lumi_blocks;
-  
-  while(getline(ifile,line)){
-    //remove whitespace
-    //line.erase(remove(line.begin(), line.end(), ' '), line.end());
-    line.erase(remove_if(line.begin(), line.end(), ::isspace), line.end());
-
-    while(line.find("\"") != string::npos){
-      // parse run number
-      found = line.find("\"");
-      line.erase(0,found+1);
-      found = line.find("\"");
-      string srun = line.substr(0,found);
-      run = stoi(srun);
-      line.erase(0,found+1);
-
-      // parse lumi sections
-      found  = line.find("[[");
-      end = line.find("]]");
-      string slumis = line.substr(found+1,end-1);
-      line.erase(0,end+2);
-
-      while(slumis.find("[") != string::npos){
-	found = slumis.find("[");
-	end   = slumis.find("]");
-	string slumi = slumis.substr(found,end);
-	slumis.erase(0, end+1);
-	sscanf(slumi.c_str(),"[%d,%d]", &lumi_beg, &lumi_end);
-
-	if(lumi_beg > lumi_end)
-	  continue;
-
-	lumi_blocks.push_back(new block(run, lumi_beg, lumi_end));
-      }
-    }
+  nlohmann::json grl;
+  try {
+    grl = nlohmann::json::parse(ifile);
+  } catch (const std::exception& e) {
+    std::cout << "JSONTool::BuildMap: failed to parse " << jsonfile << ": " << e.what() << std::endl;
+    ifile.close();
+    return;
   }
   ifile.close();
+
+  std::vector<block*> lumi_blocks;
+  for (const auto& [srun, ranges] : grl.items()) {
+    const int run = std::stoi(srun);
+    for (const auto& rng : ranges) {
+      if (!rng.is_array() || rng.size() < 2)
+        continue;
+      const int lumi_beg = rng[0].get<int>();
+      const int lumi_end = rng[1].get<int>();
+      if (lumi_beg > lumi_end)
+        continue;
+      lumi_blocks.push_back(new block(run, lumi_beg, lumi_end));
+    }
+  }
 
   sort(lumi_blocks.begin(),lumi_blocks.end(), sortbylumi);
     

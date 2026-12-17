@@ -759,3 +759,40 @@ vs `A14`: **13/13 files EXACT MATCH** (0 `Njet_ISR == 0` events were present in 
 small `era_test.sh` slices; across all `1,121` surviving entries, 0 have `Njet_ISR == 0`
 and 0 have non-finite `PTISR`/`RISR`). All `master` selection cuts (`95 / 0.69 / 1.01 /
 245 / 195`) are preserved untouched.
+
+## P1-9 (`F1`): Parse GRL with `nlohmann::json`, merge `*.txt`+`*.json` to `GRL_JSON.json`, update scripts
+
+**Root cause.**
+- `src/JSONTool.cc:97-137` used ad-hoc single-line string slicing (`getline`, `find("[[")`,
+  `sscanf`), which hung/exhausted memory on multi-line JSON files such as the 2026 golden
+  JSON (`Cert_Collisions2026_401624_403937_golden.json`).
+- `scripts/condor_submit_nano_connect_ntuples.py:465-467` concatenated only
+  `json/GoodRunList/*.txt` (excluding `*.json`) via shell `cat`+`tr` into malformed
+  multi-object `GRL_JSON.txt`.
+
+**Effect.** All 2026 Data runs were excluded from the merged GRL (yielding 0 certified
+events in `Run2026A`), and any multi-line CMS golden JSON crashed/hung `JSONTool::BuildMap`.
+
+**Fix.**
+- `src/JSONTool.cc`: replace ad-hoc string parsing with `nlohmann::json::parse(ifile)`
+  and populate `lumi_blocks` for each valid `[lumi_beg, lumi_end]` with `lumi_beg <= lumi_end`.
+- `scripts/condor_submit_nano_connect_ntuples.py`: merge all `json/GoodRunList/*.txt` and
+  `*.json` files into a single valid JSON object written to `config/GRL_JSON.json`
+  (`JSON = "./config/GRL_JSON.json"`).
+- Update all `GRL_JSON.txt` references to `GRL_JSON.json` in
+  `scripts/local_test_commands/era_test.sh` (15 occurrences) and
+  `scripts/local_test_commands/cascades_{10,20,40}.sh` (1 each).
+- Add Red -> Green ASan+UBSan unit test `tests/audit/test_f1_grl_json.cc`.
+
+**Verification.**
+- Red -> Green ASan+UBSan (`tests/audit/run.sh test_f1_grl_json`):
+  - **RED** (unpatched `src/JSONTool.cc`): fails with `AddressSanitizer: allocator is out
+    of memory` (infinite loop on multi-line 2026 JSON), exit 1.
+  - **GREEN** (patched): `PASS` with exact certified lumi counts `1,443,218` (`<=2025`
+    `*.txt`) + `64,150` (`2026` `*.json`) = `1,507,368` total (plus boundary/uncertified
+    run checks); `test_jsontool_block`: `PASS`.
+- Full end-to-end `bash scripts/local_test_commands/era_test.sh` (`make clean && make
+  cmssw -j 8`: 0 errors, 0 warnings): **12/13 slices EXACT MATCH** vs `A15`; `Run2026A`
+  Data now passes GRL at `event = 0` and immediately reaches `JecConfig::requireYear: year
+  "2026" not found for jet kind AK4` (confirming 2026 GRL certification works and exposing
+  the `F2` 2026 JME gap fixed in the next commit).

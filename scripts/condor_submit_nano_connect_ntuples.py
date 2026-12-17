@@ -1,5 +1,5 @@
 #! /usr/bin/env python
-import os, sys, time, subprocess, re, glob, math, shutil
+import os, sys, time, subprocess, re, glob, math, shutil, json
 from colorama import Fore, Back, Style
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'python')))
 from CondorJobCountMonitor import CondorJobCountMonitor
@@ -462,9 +462,18 @@ if __name__ == "__main__":
         # make lumi json file
         if VERBOSE:
             print("making lumi json file", flush=True)
-        os.system("cat json/GoodRunList/*.txt > "+config+"GRL_JSON.txt")
-        os.system("echo -n $(tr -d '\n' < "+config+"GRL_JSON.txt) > "+config+"GRL_JSON.txt")
-        JSON = "./config/GRL_JSON.txt"
+        grl_merged = {}
+        for grl_path in sorted(glob.glob("json/GoodRunList/*.txt") + glob.glob("json/GoodRunList/*.json")):
+            with open(grl_path, "r") as grl_f:
+                grl_data = json.load(grl_f)
+            for run_str, ranges in grl_data.items():
+                if run_str in grl_merged:
+                    grl_merged[run_str].extend(ranges)
+                else:
+                    grl_merged[run_str] = list(ranges)
+        with open(config + "GRL_JSON.json", "w") as grl_out:
+            json.dump(grl_merged, grl_out)
+        JSON = "./config/GRL_JSON.json"
 
         # copy xs json file
         XSJSONFILENAME = 'info_XSDB_2025-03-30_14-22.json'
