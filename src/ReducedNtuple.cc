@@ -929,6 +929,12 @@ void ReducedNtuple<Base>::ClearVariables(){
   m_dphiMET_SV_S.clear();
 
   m_lephad_E_ratio = -1.;
+  m_MISR = 0.;
+  m_PISR = 0.;
+  m_PTISR = 0.;
+  m_RISR = 0.;
+  m_RISRT = 0.;
+  m_leadSjet_Pt45 = false;
 
   m_Njet_ISR = 0;
   m_Njet_S = 0;
@@ -1535,6 +1541,7 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
           m_dphiMET_jet_S.push_back( Jets[m_index_jet_S[l]].Vect().DeltaPhi(ETMiss) );
         }
       }
+      if(!std::isfinite(m_PTISR) || !std::isfinite(m_RISR)) return;
       if(m_PTISR < 95. || m_RISR < 0.69) return;
       if(m_RISR > 1.01) return;
       if (m_Nlep == 2 && m_Njet_S == 0 && m_PTISR < 245.) return;

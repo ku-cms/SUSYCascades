@@ -125,6 +125,7 @@ L_Cand::L_Cand(const L_Cand& other) {
 
     // Now call init() to recalculate m_TLV based on the copied ParticleList
     init(m_PL);
+    m_hemi = other.m_hemi;
 
     m_pair = other.m_pair;  // If m_pair contains RestFrameList, copy it
 }
@@ -148,6 +149,7 @@ L_Cand& L_Cand::operator=(const L_Cand& other){
       m_pair = other.m_pair;
       init(m_PL, m_pair.second);  // Initialize with both ParticleList and RestFrameList
     }
+    m_hemi = other.m_hemi;
   }
   return *this; 
 }

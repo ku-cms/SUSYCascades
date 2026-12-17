@@ -729,3 +729,33 @@ test `tests/audit/test_a14_cli_args.cc`.
   exact `key=` prefix matching, and flag handling).
 - `make cmssw -j 8`: 0 errors, 0 warnings.
 - Full 13-slice regression diff vs `A12`: **13/13 files EXACT MATCH**.
+
+## P1-8 (`A15`): Reset stale RJR ISR scalars, guard finite `PTISR`/`RISR`, and preserve `L_Cand::m_hemi`
+
+**Root cause.**
+- `ReducedNtuple::ClearVariables()` (`src/ReducedNtuple.cc:931`) did not reset `m_MISR`,
+  `m_PISR`, `m_PTISR`, `m_RISR`, `m_RISRT`, or `m_leadSjet_Pt45`. When an event had
+  `Njet_ISR == 0`, those scalars stayed equal to the previous event's values and could
+  pass the `m_PTISR`/`m_RISR` selection cuts (`:1538-1543`). Furthermore, `NaN` values
+  for `m_PTISR`/`m_RISR` compare false against `< 95.` / `< 0.69` / `> 1.01` and slipped
+  past the cuts.
+- `L_Cand` copy constructor (`src/L_Cand.cc:127-130`) and `operator=` (`:143-151`) copied
+  `m_hemi` before calling `init(...)`, which unconditionally overwrote `m_hemi = false`.
+
+**Effect.** Events with `Njet_ISR == 0` leaked into reduced ntuples with stale ISR
+kinematics from the preceding event, and copying `L_Cand` silently cleared `m_hemi`.
+
+**Fix.**
+- Reset `m_MISR = m_PISR = m_PTISR = m_RISR = m_RISRT = 0.; m_leadSjet_Pt45 = false;` in
+  `ReducedNtuple::ClearVariables()` (leaving `m_EventFilter`, `m_PassesJVM`, and
+  `m_PrefireWeight*` untouched).
+- Guard `if(!std::isfinite(m_PTISR) || !std::isfinite(m_RISR)) return;` immediately
+  before the existing `master` selection cuts (`95 / 0.69 / 1.01 / 245 / 195`, untouched).
+- Assign `m_hemi = other.m_hemi;` after `init(...)` in both `L_Cand::L_Cand(const L_Cand&)`
+  and `L_Cand::operator=`.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A14`: **13/13 files EXACT MATCH** (0 `Njet_ISR == 0` events were present in these 13
+small `era_test.sh` slices; across all `1,121` surviving entries, 0 have `Njet_ISR == 0`
+and 0 have non-finite `PTISR`/`RISR`). All `master` selection cuts (`95 / 0.69 / 1.01 /
+245 / 195`) are preserved untouched.
