@@ -821,3 +821,25 @@ vs `F1`: **12/13 files EXACT MATCH**, and `Run2026A` Data (`Summer26_130X`) now 
 with **1 certified event** in `KUAnalysis` (`run=401733`, `lumi=301`, `event=472416135`,
 5 jets; `Summer24Prompt26_V1_DATA_L2L3Residual_AK4PFPuppi` is non-unit on 5/5 jets, range
 `0.979731..1.026470`, mean `1.004693`; leading jet `raw_pt=89.24 GeV -> PT_jet[0]=101.30 GeV`).
+
+## P1-11 (`F5` / `RN-06`): Pass quantized `0.01 * Q_MP` to `GetXsec_SMS`
+
+**Root cause.** `src/AnalysisBase.cc:2204` (`AnalysisBase<Base>::GetSampleIndex`) cached
+the cross section for tree `SMS_<Q_MP>_<Q_MC>` using the first event's unquantized `MP`
+(`m_XsecTool.GetXsec_SMS(m_DataSet, MP, m_IsRun3)`) rather than the tree's quantized mass
+`0.01 * Q_MP`, making the lookup depend on event ordering whenever `MP` differed from the
+quantized grid mass.
+
+**Effect.** For SMS samples whose first event in a mass bin had a slightly shifted `MP`,
+the entire `SMS_<Q_MP>_<Q_MC>` tree inherited that event's cross section instead of the
+quantized mass point's cross section.
+
+**Fix.** Pass `0.01 * Q_MP` (`Q_MP` is stored in units of `0.01 GeV`) to
+`m_XsecTool.GetXsec_SMS` at `src/AnalysisBase.cc:2204`. Cascades (`GetXsec_SMS_code` at
+`:2174` and `GetXsec_Cascades` at `:2183`) are left untouched.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `F2`: **13/13 files EXACT MATCH**. `sms_xsec_table.py` across all 17 populated nominal
+mass points in `Run3_SMS_Central` (`MP = 200..500 GeV`): 17/17 exact match (`0.0000%`
+diff, confirming `0.01 * Q_MP` preserves exact GeV grid values while removing event-order
+dependence).
