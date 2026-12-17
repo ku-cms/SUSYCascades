@@ -4173,7 +4173,7 @@ bool AnalysisBase<NANOULBase>::GetEMuEtrigger(){
 
 template <>
 double AnalysisBase<NANOULBase>::GetPrefireWeight(int updown){
-  if(m_year >= 2018) return 1.;
+  if(IsData() || IsFastSim() || !b_L1PreFiringWeight_Nom) return 1.;
   if(updown == 0) return this->L1PreFiringWeight_Nom;
   else if(updown > 0) return this->L1PreFiringWeight_Up;
   else if(updown < 0) return this->L1PreFiringWeight_Dn;

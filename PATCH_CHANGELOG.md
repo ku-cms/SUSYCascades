@@ -623,3 +623,22 @@ scope here.
 vs `A5`: **13/13 files EXACT MATCH**. `Run3_23BPix_Data`: `Flavor_jet` is `0` for all 6
 jets (it was already `0`, so the only change is that the value no longer depends on
 unread memory).
+
+## P1-4 (`A8+D8`): Enable UL 2018 L1 prefiring weights and guard Data/FastSim/missing branch
+
+**Root cause.** `src/AnalysisBase.cc:4175-4181` (`AnalysisBase<NANOULBase>::GetPrefireWeight`)
+short-circuited `if(m_year >= 2018) return 1.;` (disabling UL18 muon L1 prefiring weights)
+while failing to guard Data, FastSim, or missing `L1PreFiringWeight_*` branches in UL16/UL17.
+
+**Effect.** UL18 FullSim MC always received `PrefireWeight* = 1`, whereas UL Data and
+FastSim samples without `L1PreFiringWeight_*` read unread member floats.
+
+**Fix.** Replace `if(m_year >= 2018) return 1.;` with
+`if(IsData() || IsFastSim() || !b_L1PreFiringWeight_Nom) return 1.;`.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A7`: **12/13 files EXACT MATCH** (UL16, UL17, and all Run 3 slices identical); only
+`Summer20UL18_106X` changes, and only on `PrefireWeight`, `PrefireWeight_up`,
+`PrefireWeight_down` across all 7 analysis trees with identical entry counts (nominal
+`n=32`: 28/32 events move off `1`, mean `0.996666`, min `0.990580`). Extra UL18 SMS
+FastSim slice (lacking `L1PreFiringWeight_Nom`): all 14 entries have `PrefireWeight* = 1.0`.
