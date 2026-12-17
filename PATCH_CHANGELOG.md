@@ -667,3 +667,40 @@ Cascades helpers, stale `momPDGID` in decay-mode walks, and missed index-0 mothe
 **Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
 vs `A8+D8`: **13/13 files EXACT MATCH** (including `Run3_Cascades_Central`,
 `Run3_Cascades_Private`, `Run3_SMS_Central`, `Run3_SMS_Private`).
+
+## P1-6 (`A12`): Bind NanoAODv15 `PFMET_*`, zero legacy `Tau_idDeepTau2017v2p1*`, and complete `ClearEvent()`
+
+**Root cause.**
+- NanoAODv15 renamed `MET_pt`/`MET_phi` to `PFMET_pt`/`PFMET_phi` and removed
+  `Tau_idDeepTau2017v2p1VS{e,jet,mu}`, leaving `AnalysisBase<NANORun3>::GetAltMET()`
+  (`src/AnalysisBase.cc:5332-5337`) reading unread `MET_pt`/`MET_phi` and `GetTaus()`
+  reading uninitialized `Tau_idDeepTau2017v2p1*` arrays.
+- `NANORun3::ClearEvent()` (`include/NANORun3.hh:5236-5248`) only cleared a subset of
+  `HLT_*` flags (with two duplicates), and `NANOULBase::ClearEvent()`
+  (`include/NANOULBase.hh:5148`) was empty, leaving `MET_*`, `LHE_HT*`, `L1PreFiringWeight_*`,
+  and missing `HLT_*` branches uninitialized or stale across files/events.
+
+**Effect.** NanoAODv15 (2024/2025/2026) ntuples wrote `0`/uninitialized values for
+`altMET` and `altMET_phi`, and files missing optional `HLT_*`/`LHE_HT*`/`L1PreFiringWeight_*`
+branches risked reading uninitialized or stale member values.
+
+**Fix.**
+- `include/NANORun3.hh`: declare and bind `PFMET_phi` and `PFMET_pt` (`Float_t` +
+  `TBranch*` + `SetBranchAddress`), zero `Tau_idDeepTau2017v2p1VS{e,jet,mu}` once in
+  `NANORun3::Init()`, and reset `MET_{pt,phi}`, `PFMET_{pt,phi}`, `LHE_HT{,Incoming}`,
+  all 25 Run 3 read `HLT_*` flags (removing duplicates), plus the 4 legacy `HLT_PFHT*`
+  flags in `NANORun3::ClearEvent()`.
+- `include/NANOULBase.hh`: reset `L1PreFiringWeight_{Nom,Up,Dn} = 1.f`, `MET_{pt,phi}`,
+  `LHE_HT{,Incoming}`, and all 35 UL read `HLT_*` flags in `NANOULBase::ClearEvent()`.
+- `src/AnalysisBase.cc:5332-5337`: use `PFMET_pt`/`PFMET_phi` in
+  `AnalysisBase<NANORun3>::GetAltMET()` when `m_NanoV15` is true.
+
+**Verification.** `make clean && make cmssw -j 8`: 0 errors, 0 warnings (clean rebuild
+required because `Makefile` does not track `NANORun3.hh` layout dependencies for
+`ReducedNtuple.o`/`NtupleBase.o`). `tests/audit/check_header_vs_file.py`: **0 TYPE / 0
+COUNT mismatches** for `NANORun3.hh` on v12 (`23BPix MC`), v15 (`2024 MC`), and v15
+(`2026 Data`) (`1709` declared branches) and for `NANOULBase.hh` on UL18 MC. Full
+13-slice regression diff vs `A10`: **11/13 files EXACT MATCH** (all UL, v12 MC/signal,
+and Data identical); only `Summer24_130X` (nominal `n=4`) and `Summer25_130X` (nominal
+`n=15`) change, and strictly on `altMET` (`0 -> 189.625`, max `292.6`/`460.5`) and
+`altMET_phi` (`0 -> 2.34668`) across all 7 analysis trees.

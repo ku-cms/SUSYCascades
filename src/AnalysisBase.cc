@@ -5332,7 +5332,10 @@ TVector3 AnalysisBase<NANORun3>::GetMET(){
 template <>
 TVector3 AnalysisBase<NANORun3>::GetAltMET(){
   TVector3 MET;
-  MET.SetPtEtaPhi(MET_pt,0.0,MET_phi);
+  if(m_NanoV15)
+    MET.SetPtEtaPhi(PFMET_pt, 0.0, PFMET_phi);
+  else
+    MET.SetPtEtaPhi(MET_pt, 0.0, MET_phi);
 
   return MET;
 }
