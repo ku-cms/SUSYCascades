@@ -4378,7 +4378,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     // JER inputs for MET propagation
     JecApplication::JerInputs jerIn;
     jerIn.event = static_cast<unsigned long long>(EventNum);
-    const int genIdx = Jet_genJetIdx[j];
+    const int genIdx = m_IsData ? -1 : Jet_genJetIdx[j];
     if (genIdx > -1 && static_cast<UInt_t>(genIdx) < static_cast<UInt_t>(nGenJet)) {
       jerIn.hasGen = true;
       jerIn.genPt  = GenJet_pt[genIdx];
@@ -4471,7 +4471,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     else if (jet.Btag() > m_BtagMediumWP) jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)  jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(Jet_partonFlavour[i]);
+    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
 
     // JER
     if (!m_IsData) {
@@ -5147,7 +5147,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     // JER inputs for MET propagation
     JecApplication::JerInputs jerIn;
     jerIn.event = static_cast<unsigned long long>(EventNum);
-    const int genIdx = Jet_genJetIdx[j];
+    const int genIdx = m_IsData ? -1 : Jet_genJetIdx[j];
     if (genIdx > -1 && static_cast<UInt_t>(genIdx) < static_cast<UInt_t>(nGenJet)) {
       jerIn.hasGen = true;
       jerIn.genPt  = GenJet_pt[genIdx];
@@ -5275,7 +5275,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     else if (jet.Btag() > m_BtagMediumWP)    jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)     jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(Jet_partonFlavour[i]);
+    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
 
     // --- JER: apply per-jet (nominal or up/down) ---
     if (!m_IsData) {

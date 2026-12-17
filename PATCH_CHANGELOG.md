@@ -602,3 +602,24 @@ return `1.` immediately when `IsData()`).
 vs `A3`: **12/13 files EXACT MATCH** (all MC/signal identical); `Run3_23BPix_Data` changes
 on exactly **73/397 branches** (`weight2` + 72 new LepSF weights, all `0 -> 1`; verified
 106/106 weight/SF branches equal `1.0`).
+
+## P1-3 (`A7`): Guard gen-jet index and parton flavour on `m_IsData`
+
+**Root cause.** `src/AnalysisBase.cc` read MC-only branches unconditionally in both jet
+builders: `Jet_genJetIdx[j]` (UL `:4381`, Run 3 `:5150`) to fill the JER gen match, and
+`Jet_partonFlavour[i]` (UL `:4474`, Run 3 `:5279`) for `jet.SetPDGID`. Data NanoAOD has
+neither branch, so these reads return whatever is left in the member arrays.
+
+**Effect.** On Data, `Flavor_jet` and the JER gen-match inputs come from unread memory.
+They are zero today only because the arrays happen to be zero-initialised; nothing
+guarantees it.
+
+**Fix.** `const int genIdx = m_IsData ? -1 : Jet_genJetIdx[j];` and
+`jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);` in both the UL and Run 3 builders.
+`Jet_partonFlavour` stays the flavour source; switching to `Jet_hadronFlavour` is out of
+scope here.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A5`: **13/13 files EXACT MATCH**. `Run3_23BPix_Data`: `Flavor_jet` is `0` for all 6
+jets (it was already `0`, so the only change is that the value no longer depends on
+unread memory).
