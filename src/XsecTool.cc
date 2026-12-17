@@ -1,5 +1,6 @@
 #include "../include/XsecTool.hh"
 #include <math.h>
+#include <stdexcept>
 
 XsecTool::XsecTool(){
 
@@ -95,26 +96,44 @@ double XsecTool::GetXsec_SMS(const std::string& dataset, double MP, bool Run3) c
 
   if(Run3) label += "_Run3";
 
-  if(m_N_SMS.count(label) == 0)
+  return InterpolateXsec_SMS(label, MP, BR);
+}
+
+// Cross section for `label` at mass MP: log-linear interpolation between the two table
+// masses around MP, times the branching fraction BR. 0 if the label has no table or MP is
+// outside the table.
+// The number of points is taken from the tables, never from m_N_SMS. A label whose mass and
+// cross-section tables have different lengths stops the job: one of them has a missing or
+// extra entry, so every value after it would belong to the wrong mass.
+double XsecTool::InterpolateXsec_SMS(const std::string& label, double MP, double BR) {
+  const auto itMass = m_Label2Mass_SMS.find(label);
+  const auto itXsec = m_Label2Xsec_SMS.find(label);
+  if(m_N_SMS.count(label) == 0 || itMass == m_Label2Mass_SMS.end() || itXsec == m_Label2Xsec_SMS.end())
     return 0.;
 
-  int N = m_N_SMS[label];
-  
-  if(MP < m_Label2Mass_SMS[label][0] ||
-     MP > m_Label2Mass_SMS[label][N-1])
+  const std::vector<double>& mass = itMass->second;
+  const std::vector<double>& xsec = itXsec->second;
+  if(mass.size() != xsec.size()){
+    const std::string msg = "XsecTool: table '" + label + "' has " + std::to_string(mass.size()) +
+      " masses and " + std::to_string(xsec.size()) + " cross sections";
+    std::cerr << "FATAL: " << msg << std::endl;
+    throw std::runtime_error(msg);
+  }
+  const int N = mass.size();
+  if(N < 2 || MP < mass[0] || MP > mass[N-1])
     return 0.;
 
   for(int i = 0; i < N-1; i++){
-    if(MP <= m_Label2Mass_SMS[label][i+1]){
-      double x1 = m_Label2Mass_SMS[label][i];
-      double x2 = m_Label2Mass_SMS[label][i+1];
-      double y1 = m_Label2Xsec_SMS[label][i];
-      double y2 = m_Label2Xsec_SMS[label][i+1];
+    if(MP <= mass[i+1]){
+      double x1 = mass[i];
+      double x2 = mass[i+1];
+      double y1 = xsec[i];
+      double y2 = xsec[i+1];
       double beta = log(y1/y2)/(x2-x1);
       return BR*y1*exp(beta*(x1-MP));
     }
   }
-  
+
   return 0.;
 }
 
@@ -141,28 +160,7 @@ double XsecTool::GetXsec_SMS_code(const std::string& dataset, double MP, unsigne
   }
   if(Run3) label += "_Run3";
 
-  if(m_N_SMS.count(label) == 0)
-    return 0.;
-
-  int N = m_N_SMS[label];
-  
-  if(MP < m_Label2Mass_SMS[label][0] ||
-     MP > m_Label2Mass_SMS[label][N-1])
-    return 0.;
-
-  double BR = 1.;
-  for(int i = 0; i < N-1; i++){
-    if(MP <= m_Label2Mass_SMS[label][i+1]){
-      double x1 = m_Label2Mass_SMS[label][i];
-      double x2 = m_Label2Mass_SMS[label][i+1];
-      double y1 = m_Label2Xsec_SMS[label][i];
-      double y2 = m_Label2Xsec_SMS[label][i+1];
-      double beta = log(y1/y2)/(x2-x1);
-      return BR*y1*exp(beta*(x1-MP));
-    }
-  }
-    
-  return 0.;
+  return InterpolateXsec_SMS(label, MP, 1.);
 }
 
 double XsecTool::GetXsec_Cascades(const std::string& dataset, double MP, bool Run3) const {
@@ -780,15 +778,14 @@ std::map<std::string,int> XsecTool::InitMap_N_SMS(){
   N_SMS["N1N2_hino"] = 28;
   N_SMS["SlepSlep_left"] = 31;
   N_SMS["SlepSlep_right"] = 31;
-  N_SMS["StopStop"] = 381;
-  N_SMS["GluinoGluino"] = 499;
+  N_SMS["StopStop"] = 281;
+  N_SMS["GluinoGluino"] = 501;
 
-  N_SMS["Higgsino-N2N1"] = 1;
 
   // Run3
   N_SMS["C1C1_wino_Run3"] = 40;
   N_SMS["C1C1_hino_Run3"] = 38;
-  N_SMS["C1N2_wino_Run3"] = 57;
+  N_SMS["C1N2_wino_Run3"] = 40;
   N_SMS["SlepSlep_left_Run3"] = 22;
   N_SMS["SlepSlep_right_Run3"] = 22;
 
@@ -800,10 +797,10 @@ std::map<std::string,int> XsecTool::InitMap_N_SMS(){
   N_SMS["Cascade_SlepSnu_left_minus_Run3"] = 48;
   N_SMS["Cascade_SlepSnu_right_plus_Run3"] = 48;
   N_SMS["Cascade_SlepSnu_right_minus_Run3"] = 48;
-  N_SMS["Cascade_SnuSnu_left_plus_Run3"] = 49;
-  N_SMS["Cascade_SnuSnu_left_minus_Run3"] = 49;
-  N_SMS["Cascade_SnuSnu_right_plus_Run3"] = 49;
-  N_SMS["Cascade_SnuSnu_right_minus_Run3"] = 49;
+  N_SMS["Cascade_SnuSnu_left_plus_Run3"] = 48;
+  N_SMS["Cascade_SnuSnu_left_minus_Run3"] = 48;
+  N_SMS["Cascade_SnuSnu_right_plus_Run3"] = 48;
+  N_SMS["Cascade_SnuSnu_right_minus_Run3"] = 48;
   
   return N_SMS;
 }
@@ -1572,106 +1569,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Mass_SMS(){
   Label2Mass["StopStop"].push_back(1490.);
   Label2Mass["StopStop"].push_back(1495.);
   Label2Mass["StopStop"].push_back(1500.);
-  Label2Mass["StopStop"].push_back(1505.);
-  Label2Mass["StopStop"].push_back(1510.);
-  Label2Mass["StopStop"].push_back(1515.);
-  Label2Mass["StopStop"].push_back(1520.);
-  Label2Mass["StopStop"].push_back(1525.);
-  Label2Mass["StopStop"].push_back(1530.);
-  Label2Mass["StopStop"].push_back(1535.);
-  Label2Mass["StopStop"].push_back(1540.);
-  Label2Mass["StopStop"].push_back(1545.);
-  Label2Mass["StopStop"].push_back(1550.);
-  Label2Mass["StopStop"].push_back(1555.);
-  Label2Mass["StopStop"].push_back(1560.);
-  Label2Mass["StopStop"].push_back(1565.);
-  Label2Mass["StopStop"].push_back(1570.);
-  Label2Mass["StopStop"].push_back(1575.);
-  Label2Mass["StopStop"].push_back(1580.);
-  Label2Mass["StopStop"].push_back(1585.);
-  Label2Mass["StopStop"].push_back(1590.);
-  Label2Mass["StopStop"].push_back(1595.);
-  Label2Mass["StopStop"].push_back(1600.);
-  Label2Mass["StopStop"].push_back(1605.);
-  Label2Mass["StopStop"].push_back(1610.);
-  Label2Mass["StopStop"].push_back(1615.);
-  Label2Mass["StopStop"].push_back(1620.);
-  Label2Mass["StopStop"].push_back(1625.);
-  Label2Mass["StopStop"].push_back(1630.);
-  Label2Mass["StopStop"].push_back(1635.);
-  Label2Mass["StopStop"].push_back(1640.);
-  Label2Mass["StopStop"].push_back(1645.);
-  Label2Mass["StopStop"].push_back(1650.);
-  Label2Mass["StopStop"].push_back(1655.);
-  Label2Mass["StopStop"].push_back(1660.);
-  Label2Mass["StopStop"].push_back(1665.);
-  Label2Mass["StopStop"].push_back(1670.);
-  Label2Mass["StopStop"].push_back(1675.);
-  Label2Mass["StopStop"].push_back(1680.);
-  Label2Mass["StopStop"].push_back(1685.);
-  Label2Mass["StopStop"].push_back(1690.);
-  Label2Mass["StopStop"].push_back(1695.);
-  Label2Mass["StopStop"].push_back(1700.);
-  Label2Mass["StopStop"].push_back(1705.);
-  Label2Mass["StopStop"].push_back(1710.);
-  Label2Mass["StopStop"].push_back(1715.);
-  Label2Mass["StopStop"].push_back(1720.);
-  Label2Mass["StopStop"].push_back(1725.);
-  Label2Mass["StopStop"].push_back(1730.);
-  Label2Mass["StopStop"].push_back(1735.);
-  Label2Mass["StopStop"].push_back(1740.);
-  Label2Mass["StopStop"].push_back(1745.);
-  Label2Mass["StopStop"].push_back(1750.);
-  Label2Mass["StopStop"].push_back(1755.);
-  Label2Mass["StopStop"].push_back(1760.);
-  Label2Mass["StopStop"].push_back(1765.);
-  Label2Mass["StopStop"].push_back(1770.);
-  Label2Mass["StopStop"].push_back(1775.);
-  Label2Mass["StopStop"].push_back(1780.);
-  Label2Mass["StopStop"].push_back(1785.);
-  Label2Mass["StopStop"].push_back(1790.);
-  Label2Mass["StopStop"].push_back(1795.);
-  Label2Mass["StopStop"].push_back(1800.);
-  Label2Mass["StopStop"].push_back(1805.);
-  Label2Mass["StopStop"].push_back(1810.);
-  Label2Mass["StopStop"].push_back(1815.);
-  Label2Mass["StopStop"].push_back(1820.);
-  Label2Mass["StopStop"].push_back(1825.);
-  Label2Mass["StopStop"].push_back(1830.);
-  Label2Mass["StopStop"].push_back(1835.);
-  Label2Mass["StopStop"].push_back(1840.);
-  Label2Mass["StopStop"].push_back(1845.);
-  Label2Mass["StopStop"].push_back(1850.);
-  Label2Mass["StopStop"].push_back(1855.);
-  Label2Mass["StopStop"].push_back(1860.);
-  Label2Mass["StopStop"].push_back(1865.);
-  Label2Mass["StopStop"].push_back(1870.);
-  Label2Mass["StopStop"].push_back(1875.);
-  Label2Mass["StopStop"].push_back(1880.);
-  Label2Mass["StopStop"].push_back(1885.);
-  Label2Mass["StopStop"].push_back(1890.);
-  Label2Mass["StopStop"].push_back(1895.);
-  Label2Mass["StopStop"].push_back(1900.);
-  Label2Mass["StopStop"].push_back(1905.);
-  Label2Mass["StopStop"].push_back(1910.);
-  Label2Mass["StopStop"].push_back(1915.);
-  Label2Mass["StopStop"].push_back(1920.);
-  Label2Mass["StopStop"].push_back(1925.);
-  Label2Mass["StopStop"].push_back(1930.);
-  Label2Mass["StopStop"].push_back(1935.);
-  Label2Mass["StopStop"].push_back(1940.);
-  Label2Mass["StopStop"].push_back(1945.);
-  Label2Mass["StopStop"].push_back(1950.);
-  Label2Mass["StopStop"].push_back(1955.);
-  Label2Mass["StopStop"].push_back(1960.);
-  Label2Mass["StopStop"].push_back(1965.);
-  Label2Mass["StopStop"].push_back(1970.);
-  Label2Mass["StopStop"].push_back(1975.);
-  Label2Mass["StopStop"].push_back(1980.);
-  Label2Mass["StopStop"].push_back(1985.);
-  Label2Mass["StopStop"].push_back(1990.);
-  Label2Mass["StopStop"].push_back(1995.);
-  Label2Mass["StopStop"].push_back(2000.);
+  // 1505 to 2000 GeV removed: the cross-section table ends at 1500 GeV
 
   Label2Mass["GluinoGluino"].push_back(500.);
   Label2Mass["GluinoGluino"].push_back(505.);
@@ -1818,6 +1716,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Mass_SMS(){
   Label2Mass["GluinoGluino"].push_back(1210.);
   Label2Mass["GluinoGluino"].push_back(1215.);
   Label2Mass["GluinoGluino"].push_back(1220.);
+  Label2Mass["GluinoGluino"].push_back(1225.);
   Label2Mass["GluinoGluino"].push_back(1230.);
   Label2Mass["GluinoGluino"].push_back(1235.);
   Label2Mass["GluinoGluino"].push_back(1240.);
@@ -3844,6 +3743,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(141.54/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(49.02/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(20.86/2.);
+  Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(10.106/2.); // 300 GeV
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(5.346/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(3.018/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(1.7884/2.);
@@ -3870,6 +3770,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(52.04/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(18.29/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(7.858/2.);
+  Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(3.83/2.); // 300 GeV
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(2.036/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(1.1536/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(0.6864/2.);
@@ -3914,6 +3815,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(4.53E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(3.93E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(3.42E+01/2.);
+  Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.99E+01/2.); // 300 GeV
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.62E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.31E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.04E+01/2.);
@@ -3963,6 +3865,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(21.96/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(18.848/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(16.242/2.);
+  Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(14.05/2.); // 300 GeV
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(12.2/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(10.63/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(9.292/2.);
@@ -4163,7 +4066,6 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(6.31800223/2.);
   Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(5.441676546/2.);
   Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(4.708143631/2.);
-  Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(4.188430501/2.);
   Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(4.088430501/2.);
   Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(3.56528761/2.);
   Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(3.119044089/2.);

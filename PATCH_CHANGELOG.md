@@ -1,0 +1,563 @@
+# Patch changelog — audit fixes on `fix/audit-2026-12`
+
+One entry per commit, newest last. Each entry states the problem and its root cause
+(`file:line` on the parent commit), the effect on physics or data, the fix and why it is
+correct, and the exact check that was run.
+
+Base: `origin/master` at `ccb1f3e3` (2026-12-13).
+
+Standalone checks live in `tests/audit/` and need only ROOT:
+
+    tests/audit/run.sh            # builds with -Wall -Wextra, ASan + UBSan, and runs every test
+
+"Output change" below means a change in the reduced ntuple for valid input. Fixes that only
+replace undefined behaviour say so explicitly.
+
+---
+
+## Build and real-event validation
+
+Every commit from entry 8 on, and the state after entry 7, was built in full with the
+production toolchain on CMS Connect (`CMSSW_13_3_1`, RestFrames, LHAPDF, correctionlib;
+`make cmssw`; 0 errors and 0 warnings in each build log) and run on the same 20 bounded
+slices of real NanoAOD, with the production job configuration read in place. A slice is one
+file's first 2k–8k events, run with the production flags for its sample type (`--sys`,
+`--sms`, `--fastsim`, `--slim`, `--data`, … as the production job uses them):
+
+| slices | sample |
+|---|---|
+| UL16APV, UL18, 2023BPix, 2024 (NanoAODv15), 2025 | background MC |
+| UL18, 2023BPix | data |
+| UL17 TChiWZ ×3, 2022EE TChiWW ×3, 2024 TChiWZ ×3, 2024 TSlepSlep ×3 | FastSim signal, different files and mass points |
+| 2023BPix | Cascades signal |
+
+Each build's 20 outputs were compared with the previous build's, tree by tree and branch by
+branch, exactly (no tolerance). Not covered by these slices: 2016 (non-APV), 2017 and 2022
+background, 2023 (pre-BPix), 2026, FullSim signal, private samples, and anything beyond the
+first few thousand events of a file.
+
+| step | slices identical | what differs |
+|---|---|---|
+| unpatched master, run twice | 20 of 20 | nothing: the comparison is reproducible |
+| master → entries 1–7 | 7 of 20 | only `Btag{HF,LF}SFweight{,_up,_down}` (entry 7) |
+| → entry 8 (array capacity) | 19 of 20 | one 2024 TSlepSlep event regained |
+| → entry 9 (NanoAODv15 types) | 13 of 20 | 2024/2025 only: jets, 11 events gained, 3 lost |
+| → entry 10 (UParT score) | 12 of 20 | 2024/2025 only: `Nbjet*`, `Btag*SFweight*` |
+| → entry 11 (cross sections) | 14 of 20 | 2024 signal only: `XSec`, `weight`, `weight2` |
+
+All runs exited 0. CPU time and peak memory did not change (for example UL18 background
+18–20 s and about 790 MB in every build).
+
+The standalone tests (`tests/audit/run.sh`, AddressSanitizer + UndefinedBehaviorSanitizer)
+pass on the last commit: `test_jsontool_block`, `test_nano_array_guard`,
+`test_particle_init`, `test_sortbypt`, `test_xsec_tables`.
+
+### Needs a decision or a follow-up from Zach / Derek
+
+1. **2024/2025 b-tag efficiency maps must be remade** after entry 10. Maps made with
+   `3bcd0bc9`/`ccb1f3e3` have empty numerators; older ones were made with the DeepJet score
+   against UParT working points. Until then the 2024+ b-tag SF weights use an efficiency
+   that does not belong to the tagger.
+2. **Entry 11**, `Cascade_SnuSnu_right_minus_Run3`: confirm which of the two near-identical
+   entries was the extra one.
+3. **Entry 10**: confirm `Jet_btagUParTAK4B` with the `UParTAK4` working points for 2024+.
+4. **Any Run 3 signal ntuple made with current master** has wrong `XSec`/`weight` for
+   TChiWZ (0 or undefined) and for sleptons from 300 GeV up; 2024/2025 ntuples also have
+   `Nbjet = 0` and the jet-ID fault of entry 9.
+
+5. **Overlap with the unmerged remote branch `fix/xsectool-audit`** (`daa943d7`, `6c580d4b`,
+   2026-12-11, based on `540e1c6d`). It makes the same table repairs as entry 11, with the
+   same values, and additionally changes how datasets are routed to tables and some
+   background cross sections. It conflicts with entry 11 in `src/XsecTool.cc`. Take one of
+   the two: entry 11 is the smaller change (bounds and table entries only) and is a single
+   commit that can be left out if the other branch is preferred.
+
+### Found, not fixed here
+
+- NanoAODv15 files have no `MET_pt`/`MET_phi`: `altMET` and `altMET_phi`
+  (`AnalysisBase<NANORun3>::GetAltMET`) are filled from members that are never read.
+- NanoAODv15 files have no `Tau_idDeepTau2017v2p1VS{e,mu,jet}`: `GetTaus` stores unfilled
+  values for the 2p1 IDs in 2024+.
+- A branch that a file lacks leaves its member unfilled without any message (149 declared
+  branches are absent from a 2023BPix file, 307 from a 2024 file, most of them triggers of
+  other years). `tests/audit/check_header_vs_file.py -v` lists them for a file.
+- Each job asks DAS three times at start (`dasgoclient`, `NeventTool.cc:423-470`) and exits
+  1 if the query fails.
+
+
+Re-checked on this branch (line numbers of `src/AnalysisBase.cc` here), not changed:
+
+- **Trigger flags built from a path that is prescaled in data and not in MC.**
+  `DoubleMuontrigger` returns `HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL` alone (`:2982`, `:4092`,
+  `:4861`). Per 100000 MET/JetMET events it fires 2-26 times against 26-345 for
+  `..._DZ` (Run2016H) or `..._DZ_Mass3p8` / `..._DZ_Mass8` (2017C to 2026D).
+  `DoubleElectrontrigger` returns `HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL` alone (`:2972`,
+  `:4086`, `:4855`): prescaled in 2016 from Run2016C on (7-41 against 16-137 for `_DZ`).
+  The 2016 e-mu flags use the `_DZ` paths only, which Run2016B-F data does not have, and
+  the 2016 `TripleMuonLowPTtrigger` uses `HLT_TripleMu_5_3_3_DZ_Mass3p8`, which is in
+  Run2016H data and in no 2016 MC. Measured on one real file per run period.
+- `if(m_year >= 2018) return 1.;` (`:4176`): no prefiring weight for 2018, which drops the
+  2018 muon prefiring correction.
+- Jet flavour for the b-tag SF comes from `Jet_partonFlavour` (`:4474`, `:5279`), not from
+  the hadron flavour.
+- The FastSim event veto cuts on the charged electromagnetic fraction, `Jet_chEmEF > 0.1`
+  (`:1525`), not on the charged hadron fraction.
+- `MakeEventCount_NANO.C:206` reads `GetEntry(0)` of the chain only.
+
+From the independent review of master `540e1c6d` (58 findings); not re-read on this branch,
+and 34 of them were never re-read on master at all: JES/JER and MET systematic treatment
+(unclustered-MET shift added to the full MET vector, JER variation as `sf*(1 +- unc)`),
+the UL jet-ID argument that is ignored, the electron barrel edge `1.442`, the b-tag
+efficiency histograms (uncorrected `Jet_pt`, parton flavour, unweighted fills), the missing
+`"2026"` entry in `JecConfigAK4.json`, and the raw `GenPart_mass` passed to `GetXsec_SMS`.
+The audit numbering used in the entries below (A1, D1, ...) refers to that review.
+
+### Measured, nothing changed: where the time goes
+
+Final build of this branch on the 20 slices: CPU time is about 4 s at start, about 1.5 ms per
+event read and about 107 ms per row written (one row per selected event and systematic
+tree). The per-row cost dominates signal jobs (128 s and 191 s for 2000 TSlepSlep events,
+12-30 s for the other signal slices). Its cause is not identified: no profiler works on the
+Connect login node. Candidates to look at, in this order: the fill path per row; reading
+only the branches the code uses (about 1700 are bound and read per event, peak memory about
+790 MB for background); passing the DAS event count in at submit time instead of querying
+DAS in every job.
+
+---
+
+## 1. `Particle`: initialise nine members the constructor left unset (audit A3, A4)
+
+**Problem and root cause.** `Particle::Particle()` (`src/Particle.cc:4-37`) assigned most
+members but not `m_Index`, `m_GenIndex`, `m_GenMomIndex`, `m_TightCharge`, `m_ProbB`,
+`m_ProbC`, `m_jetID`, `m_ChEmEF`, `m_NeEmEF` (`include/Particle.hh:133-135, 144, 171-176`).
+Reading any of them before a setter ran was undefined behaviour and returned whatever was in
+memory.
+
+**Physics / data impact.**
+- `genMomIndex_lep` (`src/ReducedNtuple.cc:2641`) is filled from `GenMomIndex()`. The gen-lepton
+  getters call `SetGenMomIndex` only inside their mother-walk branches, so a gen lepton that
+  never enters one was written with a garbage index.
+- `L_Cand.hh:85` and `H_Cand.cc:198` compare `GenMomIndex()` of two candidates; two unset
+  values could compare equal or `>= 0` by accident.
+- `PassesJVM` (`src/AnalysisBase.cc:482`) reads `jetID()`, `ChEmEF()`, `NeEmEF()`. On current
+  master every jet reaching it has these set (`GetJetsMET(..., forJVM=true)`), so no output
+  change is expected there; the initialisation removes the dependence on that call order.
+- `TightCharge()` is set for every lepton today; no change expected.
+
+**Fix.** Initialise all nine in the constructor: the three indices to `-1` (the value the
+existing `>= 0` tests already treat as "none"), the rest to `0`. No other code changed.
+
+**Output change.** Only where the old value was undefined: `genMomIndex_lep` entries that were
+garbage become `-1`.
+
+**Verification.** `tests/audit/test_particle_init.cc` constructs a `Particle` in storage
+pre-filled with `0x00`, `0xA5` and `0xFF` and checks each of the nine getters.
+- Parent commit: `test_particle_init: 18 FAILURES` (e.g. `jetID() = -1.5e9`, `ProbB() = nan`).
+- This commit: `test_particle_init: PASS`, ASan + UBSan clean (ROOT 6.38.04, Apple clang 17,
+  `-Wall -Wextra`).
+- Full build and 20-slice before/after comparison: see "Build and real-event validation".
+  No output branch changes on those slices.
+
+## 2. `sortbypt`: use a strict comparison so `std::sort` is well defined (audit A6)
+
+**Problem and root cause.** `sortbypt` (`src/Particle.cc:397-399`) returned
+`p1.Pt() >= p2.Pt()`. `std::sort` requires a strict weak ordering, i.e. `comp(a, a)` must be
+false. With `>=`, two elements of equal pT each compare "before" the other, and the sort may
+read past the ends of the range. It is the comparator of `ParticleList::SortByPt()`
+(`src/ParticleList.cc:94`), called in six places.
+
+**Physics / data impact.** None when all pT values in a list differ. When two or more are
+exactly equal the behaviour was undefined: on the test below the parent commit reads outside
+the vector. In production this would show up as a rare crash or a corrupted object list, not
+as a systematic shift.
+
+**Fix.** `>` instead of `>=`. Descending-pT order is unchanged.
+
+**Output change.** None for distinct pT. The relative order of exactly-equal-pT objects was
+never defined and still is not (`std::sort` is not stable).
+
+**Verification.** `tests/audit/test_sortbypt.cc` checks irreflexivity and asymmetry of the
+comparator and sorts 200 particles that share two pT values.
+- Parent commit: `FAIL irreflexivity`, then
+  `ERROR: AddressSanitizer: container-overflow` inside `SortByPt()` (exit 134).
+- This commit: `test_sortbypt: PASS`, ASan + UBSan clean.
+
+## 3. `block::SetRight`: delete the child being replaced, not the left child (audit A14, F1)
+
+**Problem and root cause.** `block::SetRight` (`src/JSONTool.cc:33-41`) ran `delete m_left`
+when a right child already existed. The left subtree was freed while still linked, and the old
+right subtree was leaked. Copy-paste from `SetLeft`.
+
+**Physics / data impact.** None today: `LumiBST` (`src/JSONTool.cc:76-87`) calls `SetRight`
+exactly once per node, on a node whose right child is still null, so the faulty branch is never
+taken when the golden-JSON tree is built. Any later caller that replaces a right child would
+get a use-after-free in `IsGood` (wrong certified-lumi decisions or a crash).
+
+**Fix.** `delete m_right`.
+
+**Output change.** None.
+
+**Verification.** `tests/audit/test_jsontool_block.cc` sets a left child, sets and then
+replaces a right child, and queries all three lumi ranges.
+- Parent commit: `ERROR: AddressSanitizer: heap-use-after-free` in `block::IsGood` (exit 134).
+- This commit: `test_jsontool_block: PASS`, ASan + UBSan clean, no leak report.
+
+## 4. `NtupleBase::GetChunks`: defined range for an empty input (audit A14)
+
+**Problem and root cause.** `GetChunks` (`src/NtupleBase.cc:29-41`) returned immediately when
+the chain had zero entries, without assigning its output arguments. The caller declared
+`Long64_t N1, N0;` with no initial value (`src/NtupleBase.cc:63`) and then used both in
+`SetCacheEntryRange(N0, N1)`, in the LLP `df.Range`-style call and in the event loop
+`for(i = N0; i < N1 && i < NTOT; i++)`.
+
+**Physics / data impact.** Only for a job whose input chain is empty (missing or zero-event
+file). The loop bound `i < NTOT` protects the common case, but with a negative garbage `N0`
+the loop condition `i < 0` is true and `GetEntry` is called with negative entry numbers; the
+cache range is garbage in every case.
+
+**Fix.** `GetChunks` sets `N0 = N1 = 0` before the early return, and the caller initialises
+both to 0. An empty input now gives the empty range `[0, 0)`.
+
+**Output change.** None for non-empty input (the assignments below the early return are
+unchanged and always overwrite both values).
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/NtupleBase.cc` → 0 errors,
+warning count unchanged (15 before and after, all pre-existing). `tests/audit/syntax_check.sh`
+is added by this commit for files that cannot be linked without RestFrames/LHAPDF. No runtime
+test: the function is a member of a class template that cannot be linked standalone. To be
+exercised in the first full build with a zero-entry input file.
+
+## 5. `ReducedNtuple`: defined `m_cascades_*` values for non-Cascades MC (audit A9)
+
+**Problem and root cause.** The six Cascades truth members (`m_cascades_tree`,
+`m_cascades_prod`, `m_cascades_SlepSneu_{1st,2nd}Decay`, `m_cascades_N2_{1st,2nd}Decay`) were
+assigned only in the Data block (`src/ReducedNtuple.cc:2428-2433`) and inside
+`if(IsCascades())` (`:2697-2706`). They are not reset in `ClearVariables()` or the
+constructor. For any SMS sample that is not a Cascades sample, `m_cascades_prod` was therefore
+never written, yet `:2709` reads it:
+`if(m_cascades_prod > 0 && m_cascades_prod < 5)` chooses whether `MSlepL`/`MSneu` are taken
+from the selectron/e-sneutrino (1000011/1000012) or the smuon/mu-sneutrino (1000013/1000014).
+
+**Physics / data impact.** `MSlepL` and `MSneu` in non-Cascades SMS trees depended on
+uninitialised memory. The `cascades_*` branches themselves are booked only for Cascades
+samples (`:877-883`), so they are not affected.
+
+**Fix.** Before the `IsCascades()` block, set the six members for all MC to the same defaults
+the Data block uses (`tree = 0`, the rest `-1`). Cascades samples overwrite them immediately
+afterwards, as before.
+
+**Output change.** Non-Cascades SMS: `MSlepL`/`MSneu` now always come from 1000013/1000014
+(the `else` branch). That is also what the old code did whenever the unset member happened to
+hold 0 or any value outside 1–4; jobs where it held 1–4 would have used 1000011/1000012.
+No change for Cascades, background or Data.
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/ReducedNtuple.cc` → 0 errors,
+15 warnings before and after. Full build and 20-slice comparison (see "Build and real-event
+validation"): no branch changes, including on the three TSlepSlep slices.
+
+**Not addressed here.** Whether selecting the flavour from `cascades_prod` is right at all
+(the decode of `cascades_tree` has its own problem, audit D10) is a separate change.
+
+## 6. Run 3 nominal JES: read `Rho_fixedGridRhoFastjetAll`, not the absent UL branch (audit A11)
+
+**Problem and root cause.** `AnalysisBase<NANORun3>::GetJetsMET` passed
+`fixedGridRhoFastjetAll` to the nominal `GetJESFactorCLIB` call (`src/AnalysisBase.cc:5197`).
+That member is bound to a branch of the same name (`include/NANORun3.hh:512, 4012`), which
+exists in UL NanoAODv9 but not in Run 3 NanoAOD (v12/v15 call it
+`Rho_fixedGridRhoFastjetAll`). `SetBranchAddress` on a missing branch leaves the member
+untouched, so the value was never filled. The other three rho uses in the same function
+(`:5206`, `:5268`, `:5284`: JES systematic, JER, Type-1 MET) already use the Run 3 branch.
+
+**Physics / data impact.** Measured as zero for 2023BPix: with the
+`Summer23BPixPrompt23_V4` payload, `L1FastJet_AK4PFPuppi` is identically 1 and the
+`L1L2L3Res` compound correction returns bit-identical values for rho = 0 and rho = 35 on
+20,000 random jets (15 < pT < 500, |eta| < 5), for both Data and MC keys. PUPPI jets carry no
+rho-dependent L1 correction. Other Run 3 eras were not evaluated; they are expected to behave
+the same for the same reason. The risk removed is a non-finite or out-of-range garbage value
+reaching the correction evaluator.
+
+**Fix.** Pass `Rho_fixedGridRhoFastjetAll`, as the neighbouring calls do.
+
+**Output change.** None expected (see measurement). Confirmed on the 2022EE, 2023BPix, 2024
+and 2025 slices of the 20-slice comparison: no branch changes.
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/AnalysisBase.cc` → 0 errors,
+78 warnings before and after. Rho-independence measured with `correctionlib` in Python on the
+payload named above.
+
+**Left as is.** The stale `fixedGridRhoFastjetAll` declaration in `NANORun3.hh` stays, because
+shared template code refers to it; with this change nothing on the Run 3 path reads it.
+
+## 7. B-tag SF weights: reset the jet flavour for every jet (audit D1) — **changes output**
+
+**Problem and root cause.** In `AnalysisBase<NANOULBase>::GetBtagSFWeight`
+(`src/AnalysisBase.cc:4175-4233`) and `AnalysisBase<NANORun3>::GetBtagSFWeight`
+(`:4912-4980`), `int iflavor = 0; int flavor = 2;` were declared once, before the jet loop.
+Inside the loop they are set for b jets (`5`, `0`) and c jets (`4`, `1`) but never set back
+for light jets. Every light jet that comes after a b or c jet in the list therefore kept the
+previous heavy flavour.
+
+**Physics / data impact.** For any MC event with a heavy-flavour jet followed by light jets
+(jets are pT ordered, so this is most events containing a b or c jet):
+- `BtagHFSFweight` (and up/down): the later light jets were included in the heavy-flavour
+  product, with the b/c efficiency and the `deepJet_comb` / `UParTAK4_comb` scale factor.
+- `BtagLFSFweight` (and up/down): the same jets were skipped, so the light-flavour weight
+  covered only the light jets ahead of the first heavy-flavour jet.
+- Size, from the independent Python re-implementation (ku-skimmer `PHYSICS_DIFFS.md`,
+  flag `v11_btag_flavor_carry`), which reproduces the C++ exactly with the carry-over on:
+  on a 2023BPix background file 368 of 567 selected events change, `BtagHFSFweight` by up to
+  31.6% and `BtagLFSFweight` by up to 49.3%.
+- Data is unaffected (the function returns 1).
+
+**Fix.** Declare both variables inside the loop so each jet starts as light. Nothing else in
+the two functions changed. The pre-UL `SUSYNANOBase` version already assigns `iflavor` for
+every jet and is untouched.
+
+**Output change.** Yes: the six `Btag{HF,LF}SFweight{,_up,_down}` branches for UL and Run 3
+MC, and `weight` wherever it includes them downstream. No selection, object or RJR change.
+
+**Verification.** Compile-only: `tests/audit/syntax_check.sh src/AnalysisBase.cc` → 0 errors,
+78 warnings before and after. Run on the 20 slices against unpatched master (see "Build and
+real-event validation"): only these six branches differ, in 706 rows; data and the slices
+without an affected event are bit-identical. The new values were reproduced exactly (relative
+difference 0) by the independent Python implementation, event by event, on the UL16APV, UL18
+and 2023BPix background slices (7, 5 and 12 of 16, 14 and 17 matched events change, by up to
+25% in the heavy-flavour and 48% in the light-flavour weight), and on the 2024 slice once
+entry 10 is included (14 of 14 matched events).
+
+## 8. NanoAOD arrays: one capacity for every array, and a per-file check (audit A1) — **can change output**
+
+**Problem and root cause.** `include/NANORun3.hh` and `include/NANOULBase.hh` were generated
+with `TTree::MakeClass`, which sizes each array to the largest count in the one file it was
+run on: `Jet_*[17]`, `Electron_*[6]`, `Muon_*[7]`, `LHEPart_*[11]`, `TrigObj_*[66]`,
+`GenJet_*[19]`, … (497 arrays in the Run 3 header, 464 in the UL header). `TTree::GetEntry`
+copies as many elements as the event has. An event with more objects than the array holds
+writes past its end into the members declared after it. Nothing checked for this.
+`src/MakeEventCount_NANO.C:144-145` had the same pattern with `GenPart_*[400]` and only
+printed a line when `nGenPart > 400`.
+
+**Physics / data impact.** Measured on the 20 bounded test slices (real files, 2k–8k events
+each), counting events in which at least one counter exceeds its array:
+
+| slice | events over | counters (events over, largest value, array size) |
+|---|---|---|
+| 2023BPix background | 1881 of 4367 | `nLHEPart` 1877 (13 vs 11), `nMuon` 3 (8 vs 7), `nSV` 2, `nElectron` 1 (7 vs 6) |
+| 2024 NanoAODv15 background | 599 of 4447 | `nLHEPart` 346 (13 vs 11), `nTrigObj` 332 (132 vs 66), `nJet` 2 (20 vs 17) |
+| 2025 background | 599 of 4447 | same file family as 2024 |
+| 2023BPix data | 10 of 7985 | `nMuon` 8 (12 vs 7), `nElectron` 1, `nTrigObj` 1 |
+| UL18 background / data | 5 of 4510 / 3 of 8012 | `nJet` (20 vs 17); data also `nMuon` 16 vs 11 |
+| UL16APV background | 4 of 4893 | `nJet` (19 vs 17) |
+| UL17 FastSim SMS | 2 of 6343 | `nJet` (24 vs 17) |
+
+Over whole files the counters go higher (`nJet` 24, `nTrigObj` 141, `nElectron` 9).
+What an overflow destroys depends on which members follow the array and on the order in which
+the file's branches are read, so the effect is not the same from one NanoAOD version to the
+next. One case is fully traced, see "Output change".
+
+**Fix.**
+- New `include/NanoArrayGuard.hh`: `kNanoArrayCapacity = 4096` and
+  `CheckNanoArrayCapacity(TTree*)`.
+- Every array in the two headers is now `[kNanoArrayCapacity]` (a mechanical replacement of
+  the 961 literal sizes; no member added, removed, retyped or reordered).
+- `AnalysisBase<Base>::LoadEntry` calls `CheckNanoArrayCapacity` once per input file, before
+  that file's first event is read. The check walks the tree's count leaves (`nJet`, …) and
+  compares the largest value the file records for each (`TLeaf::GetMaximum`) with the
+  capacity. If one is larger, the job prints the counter and stops with an exception. It
+  reads no events. The recorded maximum was compared with the true maximum for every counter
+  of three full files (UL18, 2023BPix, 2024): equal in all cases.
+- `MakeEventCount_NANO.C`: `GenPart_*` arrays use the same capacity and the same check.
+- The pre-UL `SUSYNANOBase` header is unchanged and not checked (`kMaxNanoObjects = 0`).
+
+Memory: the reader object grows by about 8 MB. Measured peak RSS and CPU time are unchanged
+within run-to-run spread (e.g. UL18 background 803 → 807 MB, 20.3 → 20.4 s).
+
+**Output change.** Only where an overflow used to corrupt a value that was then used.
+Before/after on the 20 slices: 19 are bit-identical in every tree and branch. One differs,
+`24_tslepslep_fastsim_f0`: tree `SMS_32500_31000` (and its JER up/down trees) gains one
+event, event number 32627430. Cause, verified on the input file: the event has 4 electrons.
+In NanoAODv15 `Electron_seediEtaOriX` is stored as 16-bit, while the header declares
+`Char_t[6]` (entry 9), so the four values took 8 bytes in a 6-byte array and the last two
+bytes landed in `Electron_convVeto[0..1]`. That branch is read earlier in the file, so the
+overwrite stayed: the second electron (14 GeV) lost its conversion-veto flag, was dropped,
+and the event failed the selection. With the larger array it is kept, with `Nlep = 2`.
+9 of the 1999 events of that slice have 4 or more electrons.
+
+**Verification.**
+- `tests/audit/run.sh test_nano_array_guard`: a file with `nJet` up to 24 passes at the
+  default capacity and is refused at capacity 17 with a message naming the counter; a file
+  with `nJet = 5000` is refused; a two-file chain is checked once per file.
+- Full build with the production toolchain on CMS Connect: 0 errors, 0 warnings in the log.
+- All 20 slices run to completion (exit 0) and were compared with the build of the previous
+  commit, branch by branch, with the result above.
+
+**Left as is / to know.** Regenerating a header with `MakeClass` brings the per-file sizes
+back; the replacement is `sed -E 's/\[[0-9]+\];   \/\/\[n/[kNanoArrayCapacity];   \/\/[n/'`.
+
+## 9. Run 3 header: branch types that differ in NanoAODv15 (audit A2) — **changes 2024/2025 output**
+
+**Problem and root cause.** `include/NANORun3.hh` was generated from a NanoAODv12 file and is
+also used for NanoAODv15 (2024, 2025, 2026). Eight branches have another type in v15. The
+header binds arrays as `SetBranchAddress("X", &X, …)`; for an array member ROOT cannot check
+the type, so the branch is copied byte by byte into the member without any message.
+
+| branch | header (v12) | NanoAODv15 file | used by the skimmer |
+|---|---|---|---|
+| `Jet_chMultiplicity`, `Jet_neMultiplicity` | `Short_t` | `UChar_t` | yes, v15 jet ID (`src/AnalysisBase.cc:5246-5253`) |
+| `Electron_seediEtaOriX`, `Photon_seediEtaOriX` | `Char_t` | 16-bit | no |
+| `Electron_seediPhiOriY`, `Photon_seediPhiOriY` | `Int_t` | 16-bit | no |
+| `BeamSpot_type` | `Char_t` | 16-bit | no |
+| `TrigObj_filterBits` | `Int_t` | 64-bit | no |
+
+Found by comparing every declared member with the leaf type in one real file per slice:
+0 mismatches in UL16APV, UL17, UL18, 2022EE and 2023BPix files, these 8 in 2024/2025 files
+(7 in FastSim, which has no `TrigObj`). The two jet branches do not exist in NanoAODv12.
+
+**Physics / data impact (2024 and later only).**
+- Jet ID. Each `Short_t` element received two of the one-byte values, so
+  `Jet_chMultiplicity[i]` was `ch[2i] + 256·ch[2i+1]`, and elements from index `nJet/2` up
+  were not written at all and kept values from earlier events. The tight jet ID for
+  `|eta| <= 2.6` and `|eta| > 3` uses these numbers, so jets were accepted or rejected on the
+  multiplicities of other jets.
+- Electron conversion veto. `Electron_seediEtaOriX` took `2·nElectron` bytes in a 6-byte
+  array, overwriting `Electron_convVeto` for events with 4 or more electrons (traced in
+  entry 8; contained since entry 8, removed here).
+- `Photon_seediEtaOriX` and `TrigObj_filterBits` overflowed in the same way into
+  `Photon_cutBased` and `TrigObj_pt/eta/phi`, which the skimmer does not use.
+
+**Fix.**
+- `Jet_chMultiplicity`, `Jet_neMultiplicity`: declared `UChar_t`.
+- The six unused branches are no longer declared or bound (member, `TBranch*` and
+  `SetBranchAddress` line removed; a comment in the header says why). Their types differ
+  between the two NanoAOD versions the header serves, and nothing reads them.
+- New `tests/audit/check_header_vs_file.py <header> <file>…`: lists type mismatches and
+  counters above the capacity for a real file, from the file's metadata only. Run it on one
+  file of each NanoAOD version before a production; it exits 1 if it finds any.
+
+**Output change.** Before/after on the 20 slices: the 13 slices of UL16APV, UL17, UL18,
+2022EE and 2023BPix are bit-identical. The 7 slices of 2024/2025 (one 2024 FastSim slice is
+identical) change. Matching events by number in the nominal trees: 476 selected before, 484
+after; 11 gained, 3 lost; of the 473 in both, 47 (10%) change `Njet`, and with it `PTISR`,
+`RISR` and the other jet-derived quantities. `Nlep`, `MET` and `Nbjet` are the same for all
+473 (`Nbjet` is 0 everywhere in 2024/2025 before entry 10).
+
+**Verification.** Full build on CMS Connect: 0 errors, 0 warnings. All 20 slices exit 0.
+`check_header_vs_file.py` on the 2024 file: 8 mismatches before, 0 after.
+
+**Not covered.** The jet-ID thresholds themselves are unchanged; the code comment
+("Need to eventually update to use correction lib") still applies.
+
+## 10. 2024 and later: read the UParT b-tag score from the branch that exists — **changes 2024/2025 output**
+
+**Problem and root cause.** For `m_year >= 2024` the jet b-tag score was taken from
+`Jet_btagRobustParTAK4B` (`src/AnalysisBase.cc:5268`, and `:895` for the efficiency
+histograms; introduced in `3bcd0bc9`). NanoAODv15 has no such branch: the UParT score is
+`Jet_btagUParTAK4B` (checked in the 2024 and 2025 test files; `Jet_btagRobustParTAK4B` exists
+only in NanoAODv12). A member whose branch is missing is never filled, so every jet got
+whatever the array held, in practice 0. The working points (`UParTAK4_wp_values`) and scale
+factors (`UParTAK4_comb`, `UParTAK4_light`) were already the UParT ones.
+
+**Physics / data impact (2024, 2025, 2026).**
+- No jet passed any b-tag working point: `Nbjet`, `Nbjet_ISR`, `Nbjet_S`, `Nbjet_a`,
+  `Nbjet_b` were 0 in every event of every 2024/2025 test slice, including the ttbar-like
+  background slices.
+- `BtagHFSFweight` / `BtagLFSFweight` were computed with every jet treated as untagged.
+- `BuildHistograms` filled the b-tag efficiency numerators from the same array. Efficiency
+  histograms for 2024 and later made with `3bcd0bc9` or `ccb1f3e3` have empty numerators
+  and must be remade after this fix.
+
+**Fix.** `Jet_btagUParTAK4B` is declared and bound in `NANORun3.hh`, and the two places above
+read it. The UL and pre-UL headers get the same member only because shared template code
+names it; no UL file has the branch and no UL code path reads it.
+`Jet_btagRobustParTAK4B` stays declared (unused).
+
+**Output change.** Before/after on the 20 slices: the 12 slices of UL16APV, UL17, UL18,
+2022EE and 2023BPix are bit-identical. In the 8 slices of 2024/2025 the same events are
+selected (640 of 640 matched over all slices) and only the `Nbjet*` and
+`Btag{HF,LF}SFweight*` branches change: `Nbjet` changes in 80 of 484 selected 2024/2025
+events, in 14 of 15 for the 2024 background slice. No other branch changes. (`XSec` and
+`weight` of one mass point in `24_sms_fastsim_f1` also differ between the two runs; that is
+the separate fault of entry 11, not an effect of this commit.)
+
+**Verification.** Full build on CMS Connect: 0 errors, 0 warnings. All 20 slices exit 0.
+
+**For Zach / Derek to confirm.** That `Jet_btagUParTAK4B` with the `UParTAK4` working points
+is the intended 2024+ tagger. The stored 2024/2025 efficiency maps should be checked against
+the commit they were made with.
+
+## 11. Signal cross sections: lookup reads past the tables, and five tables have a missing or extra entry — **changes Run 3 signal `XSec` and `weight`**
+
+**Problem and root cause.** `XsecTool::GetXsec_SMS` and `GetXsec_SMS_code`
+(`src/XsecTool.cc:98-118, 144-165`) took the number of table points from a hand-written
+count, `m_N_SMS[label]` (`:770-809`), not from the tables. For 16 of the 30 labels the count,
+the mass table and the cross-section table did not have the same length
+(`tests/audit/test_xsec_tables.cc`, run on the parent commit, lists all 16 and
+AddressSanitizer reports a `container-overflow`):
+
+| label(s) | count | masses | cross sections | what was wrong |
+|---|---|---|---|---|
+| `C1N2_wino_Run3` | 57 | 40 | 40 | count copied from the 13 TeV table |
+| `Cascade_SnuSnu_left_{plus,minus}_Run3` | 49 | 48 | 48 | count |
+| `Cascade_SnuSnu_right_{plus,minus}_Run3` | 49 | 48 | 49 | count, and one extra cross section |
+| `SlepSlep_{left,right}_Run3`, `Cascade_SlepSlep_{left,right}_{plus,minus}_Run3` | 22 | 22 | 21 | 300 GeV cross section missing |
+| `Cascade_SlepSnu_left_{plus,minus}_Run3` | 48 | 48 | 47 | 300 GeV cross section missing |
+| `GluinoGluino` | 499 | 500 | 501 | mass 1225 GeV missing |
+| `StopStop` | 381 | 381 | 281 | cross sections end at 1500 GeV, masses go to 2000 |
+| `Higgsino-N2N1` | 1 | 0 | 0 | no table at all |
+
+**Physics / data impact.**
+- `C1N2_wino_Run3` (all Run 3 TChiWZ / TChiWG): the range test `MP > mass[N-1]` read element
+  56 of a 40-element vector. The result depended on what the heap held there. In the test
+  runs, all 12 mass points of the three 2024 TChiWZ slices were written with `XSec = 0` and
+  `weight = 0`; in one of six otherwise unrelated builds one mass point got its correct value.
+- Run 3 sleptons (`TSlepSlep`, and Cascades through `GetXsec_Cascades`): with the 300 GeV
+  value missing, every mass from 300 GeV up got the cross section of the next table mass:
+  2.673 fb instead of 5.053 fb at 300 GeV (−47%), 0.894 instead of 1.509 fb at 400 GeV
+  (−41%), 0.350 instead of 0.551 fb at 500 GeV (−36%). 1000 GeV read past the table.
+- Run 3 left-handed slepton–sneutrino: the same shift from 300 GeV up (−12% at 300 GeV,
+  −40% at 400 GeV, where the table step changes).
+- Run 3 right-handed sneutrino pairs: one extra entry after 280 GeV shifted every later
+  value the other way (+2% at 290 GeV, about +15% from 300 GeV up); and all four `SnuSnu`
+  labels read one element past the mass table in the range test, as for `C1N2_wino_Run3`.
+- `GluinoGluino`: every mass from 1230 GeV up had the cross section of the mass 5 GeV below.
+- `StopStop`: masses above 1500 GeV read past the cross-section table.
+
+**Fix.**
+- Both functions now call one helper, `InterpolateXsec_SMS(label, MP, BR)`, which takes the
+  number of points from the tables. If the mass and cross-section tables of the label in use
+  differ in length, the job stops with a message naming the label and both lengths: a
+  missing or extra entry means every later value belongs to the wrong mass. The
+  interpolation formula and the "0 outside the table" behaviour are unchanged.
+- Counts corrected: `C1N2_wino_Run3` 40, `Cascade_SnuSnu_*_Run3` 48, `GluinoGluino` 501,
+  `StopStop` 281. `Higgsino-N2N1` removed from the count map (it never had a table; Higgsino
+  cross sections come from `GetXsec_Higgsino`).
+- Table entries, each checked against the LHC SUSY Cross Section WG 13.6 TeV pages
+  (`SUSYCrossSections13x6TeVslepslep`, `…13x6TeVsneutrino`), whose neighbouring rows match
+  the code's existing values exactly:
+  - `Cascade_SlepSlep_left_minus_Run3`: 300 GeV `10.106/2.` (table: 5.053 fb)
+  - `Cascade_SlepSlep_right_minus_Run3`: 300 GeV `3.83/2.` (table: 1.915 fb)
+  - `Cascade_SlepSnu_left_plus_Run3`: 300 GeV `2.99E+01/2.` (table: 14.95 fb)
+  - `Cascade_SlepSnu_left_minus_Run3`: 300 GeV `14.05/2.` (table: 7.025 fb)
+  - `GluinoGluino`: mass `1225.` inserted (the grid is in steps of 5 GeV).
+  - `StopStop`: the 100 masses 1505–2000 GeV removed; they had no cross sections, so a
+    lookup there now returns 0, as for any mass outside a table.
+  - `Cascade_SnuSnu_right_minus_Run3`: entry `4.188430501/2.` removed. It sits next to
+    `4.088430501/2.` and differs in one digit; only the latter continues the fall-off of its
+    neighbours (step ratios 0.865, 0.868, 0.872 with it; 0.890, 0.851 with the other).
+    There is no public right-handed sneutrino table to check this against. **To confirm.**
+
+**Output change.** Before/after on the 20 slices: 14 are bit-identical (all UL, 2022EE,
+2023BPix including Cascades, 2024/2025 background, data). In the six 2024 signal slices only
+`XSec`, `weight` and `weight2` change:
+- TChiWZ: all 12 mass points go from 0 to the table value (100 GeV: 24915 fb; 200 GeV:
+  2015.7 fb; 500 GeV: 53.24 fb).
+- TSlepSlep: the 8 mass points below 300 GeV are unchanged; the 9 from 300 GeV up rise by
+  a factor 1.57–1.89 (300 GeV: 2.673 → 5.053 fb).
+
+**Verification.** `tests/audit/run.sh test_xsec_tables` (ASan + UBSan): fails with the 16
+mismatches and a container overflow before, passes after; it also checks that masses
+increase and that lookups are reproducible. Full build on CMS Connect: 0 errors, 0 warnings.
+All 20 slices exit 0.
+
+**Not covered.** Which production a signal sample is normalised to (for example
+`TSlepSlep` uses the left-handed, single-flavour table) is unchanged and is a physics choice.
+A parent mass outside its table still gives `XSec = 0` without an error.

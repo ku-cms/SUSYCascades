@@ -2694,6 +2694,17 @@ for(int r = 0; r < m_Ntau; r++){
     }
   }
 
+  if(!AnalysisBase<Base>::IsData()){
+    // defaults for MC that is not a Cascades sample (same values as the Data block above);
+    // m_cascades_prod is read below for every SMS sample
+    m_cascades_tree = 0;
+    m_cascades_prod = -1;
+    m_cascades_SlepSneu_1stDecay = -1;
+    m_cascades_SlepSneu_2ndDecay = -1;
+    m_cascades_N2_1stDecay = -1;
+    m_cascades_N2_2ndDecay = -1;
+  }
+
   if(AnalysisBase<Base>::IsCascades()){
     m_cascades_tree = AnalysisBase<Base>::GetGenCascadesTree();
     std::tie(

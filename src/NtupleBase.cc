@@ -27,6 +27,9 @@ NtupleBase<Base>::~NtupleBase(){
 
 template <class Base>
 void NtupleBase<Base>::GetChunks(const Long64_t& u_NTOT, Long64_t& N0, Long64_t& N1, int ichunk, int nchunk){
+    // empty input: give the caller a defined, empty range instead of leaving N0/N1 unset
+    N0 = 0;
+    N1 = 0;
     if(u_NTOT == 0) return;
     Long64_t base = u_NTOT / nchunk;
     Long64_t rem  = u_NTOT % nchunk;
@@ -60,7 +63,7 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
   Long64_t NTOT = Base::fChain->GetEntries();
   gErrorIgnoreLevel = 0;
   cout << "NTOT: " << NTOT << endl;
-  Long64_t N1, N0;
+  Long64_t N1 = 0, N0 = 0;
   GetChunks(NTOT, N0, N1, ichunk, nchunk);
   string dataset = string(AnalysisBase<Base>::GetDataSet());
   string filetag = string(AnalysisBase<Base>::GetFileTag());

@@ -295,6 +295,7 @@ private:
   SMSFlagTool         m_SMSFlagTool;
   SMSGenModelReader   m_SMSGenModelReader;
   bool                m_SMSGenModelInit = false;
+  int                 m_ArrayCheckedTree = -1; // tree number last passed through CheckNanoArrayCapacity
   bool                m_HasGenModelMass = false;
   int                 m_GenModel_Q_MP = 0;
   int                 m_GenModel_Q_MC = 0;

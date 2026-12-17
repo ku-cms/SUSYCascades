@@ -16,6 +16,8 @@
 
 class SUSYNANOBase {
 public :
+   // 0: arrays keep their generated sizes and are not checked (pre-UL NanoAOD, retired)
+   static constexpr int kMaxNanoObjects = 0;
   TTree          *fChain;   //!pointer to the analyzed TTree or TChain
   Int_t           fCurrent; //!current Tree number in a TChain
   bool            m_Run3;
@@ -257,6 +259,8 @@ public :
   Float_t         Jet_btagDeepC[80];   //[nJet]
   Float_t         Jet_btagDeepFlavB[80];   //[nJet]
   Float_t         Jet_btagRobustParTAK4B[17];   //[nJet]
+  // not in these files; declared because shared template code names it
+  Float_t         Jet_btagUParTAK4B[17];   //[nJet]
   Float_t         Jet_chEmEF[80];   //[nJet]
   Float_t         Jet_chHEF[80];   //[nJet]
   Float_t         Jet_chHadMult[80];   //[nJet]
@@ -1478,6 +1482,7 @@ public :
   TBranch        *b_Jet_btagDeepC;   //!
   TBranch        *b_Jet_btagDeepFlavB;   //!
   TBranch        *b_Jet_btagRobustParTAK4B;   //!
+  TBranch        *b_Jet_btagUParTAK4B;   //!
   TBranch        *b_Jet_chEmEF;   //!
   TBranch        *b_Jet_chHEF;   //!
   TBranch        *b_Jet_chHadMult;   //!
@@ -2758,6 +2763,7 @@ inline void SUSYNANOBase::Init(TTree *tree)
   fChain->SetBranchAddress("Jet_btagDeepC", Jet_btagDeepC, &b_Jet_btagDeepC);
   fChain->SetBranchAddress("Jet_btagDeepFlavB", Jet_btagDeepFlavB, &b_Jet_btagDeepFlavB);
   fChain->SetBranchAddress("Jet_btagRobustParTAK4B", &Jet_btagRobustParTAK4B, &b_Jet_btagRobustParTAK4B);
+  fChain->SetBranchAddress("Jet_btagUParTAK4B", &Jet_btagUParTAK4B, &b_Jet_btagUParTAK4B);
   fChain->SetBranchAddress("Jet_chEmEF", Jet_chEmEF, &b_Jet_chEmEF);
   fChain->SetBranchAddress("Jet_chHEF", Jet_chHEF, &b_Jet_chHEF);
   fChain->SetBranchAddress("Jet_chHadMult", Jet_chHadMult, &b_Jet_chHadMult);

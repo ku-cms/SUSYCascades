@@ -20,6 +20,7 @@
 
 #include "NeventTool.hh"
 #include "SMSFlagTool.hh"
+#include "NanoArrayGuard.hh"
 
 using namespace std;
 using std::vector;
@@ -142,8 +143,8 @@ int main(int argc, char* argv[]) {
 
   Int_t   nGenPart_Run3;
   UInt_t  nGenPart_Run2;
-  Float_t GenPart_mass[400];  
-  Int_t   GenPart_pdgId[400];
+  Float_t GenPart_mass[kNanoArrayCapacity];
+  Int_t   GenPart_pdgId[kNanoArrayCapacity];
   TBranch *b_nGenPart;
   TBranch *b_GenPart_mass;
   TBranch *b_GenPart_pdgId;
@@ -270,11 +271,19 @@ int main(int argc, char* argv[]) {
       genModelReader.Init(chain);
     }
 
+    int checkedTree = -1;
     for(int e = 0; e < NEVENT; e++){
       int mymod = NEVENT/10;
       if(mymod < 1)
         mymod = 1;
 
+      // On every new file, before its first event is read: stop if nGenPart of the file can
+      // exceed the GenPart arrays.
+      chain->LoadTree(e);
+      if(chain->GetTreeNumber() != checkedTree){
+        CheckNanoArrayCapacity(chain->GetTree());
+        checkedTree = chain->GetTreeNumber();
+      }
       chain->GetEntry(e);
       if(e%mymod == 0)
         cout << " event = " << e << " : " << NEVENT << endl;

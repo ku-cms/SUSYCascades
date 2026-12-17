@@ -127,6 +127,15 @@ string AnalysisBase<Base>::LoadEntry(Long64_t entry){
   if (!Base::fChain) return {};
 
   Base::ClearEvent();
+  // On every new file, before its first event is read: stop if an object count of the file
+  // can exceed the fixed arrays the branches are read into.
+  if(Base::kMaxNanoObjects > 0){
+    Base::fChain->LoadTree(entry);
+    if(Base::fChain->GetTreeNumber() != m_ArrayCheckedTree){
+      CheckNanoArrayCapacity(Base::fChain->GetTree(), Base::kMaxNanoObjects);
+      m_ArrayCheckedTree = Base::fChain->GetTreeNumber();
+    }
+  }
   Base::fChain->GetEntry(entry);
   m_HasGenModelMass = false;
   if ((m_IsSMS || m_IsLLP) && (m_IsRun3 || m_IsUL)) {
@@ -883,7 +892,7 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       const int flavor = absFlavor == 5 ? 0 : absFlavor == 4 ? 1 : 2;
       hs.btag_den[flavor]->Fill(pt, eta);
       if (m_year >= 2024) {
-        if (this->Jet_btagRobustParTAK4B[jet] > m_BtagMediumWP)
+        if (this->Jet_btagUParTAK4B[jet] > m_BtagMediumWP)
           hs.btag_num[flavor]->Fill(pt, eta);
       } else {
         if (this->Jet_btagDeepFlavB[jet] > m_BtagMediumWP)
@@ -4178,8 +4187,6 @@ double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool 
 
   bool FastSim = IsFastSim();
   int Njet = jets.size();
-  int iflavor = 0;
-  int flavor = 2;
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
@@ -4189,6 +4196,10 @@ double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool 
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
 
   for (int i = 0; i < Njet; i++) {
+    // per-jet flavour: must start from "light" for every jet, otherwise a light jet
+    // after a b/c jet inherits that jet's flavour
+    int iflavor = 0; // BTV flavour code: 0 light, 4 c, 5 b
+    int flavor = 2;  // efficiency-map index: 0 b, 1 c, 2 light
     if(abs(jets[i].PDGID()) == 5) {
       iflavor = 5;
       flavor = 0;
@@ -4915,8 +4926,6 @@ double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HF
 
   bool FastSim = IsFastSim();
   int Njet = jets.size();
-  int iflavor = 0;
-  int flavor = 2;
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
@@ -4926,6 +4935,10 @@ double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HF
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
   
   for (int i = 0; i < Njet; i++) {
+      // per-jet flavour: must start from "light" for every jet, otherwise a light jet
+      // after a b/c jet inherits that jet's flavour
+      int iflavor = 0; // BTV flavour code: 0 light, 4 c, 5 b
+      int flavor = 2;  // efficiency-map index: 0 b, 1 c, 2 light
       if(abs(jets[i].PDGID()) == 5) {
         iflavor = 5;
         flavor = 0;
@@ -5194,7 +5207,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     // --- Nominal JES ---
     const double jesNominal = m_JMETool.GetJESFactorCLIB(
       m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
-      Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, Jet_rawFactor[i]
+      Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, Jet_rawFactor[i] // Run 3 NanoAOD rho branch
     );
     jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass);
 
@@ -5251,8 +5264,10 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       jet.SetjetID(6);
 
     // --- B-tagging ---
+    // 2024 and later (NanoAODv15): the working points and scale factors are the UParTAK4 ones,
+    // and the score is Jet_btagUParTAK4B. Jet_btagRobustParTAK4B exists only in NanoAODv12.
     if (m_year >= 2024)
-      jet.SetBtag(Jet_btagRobustParTAK4B[i]);
+      jet.SetBtag(Jet_btagUParTAK4B[i]);
     else
       jet.SetBtag(Jet_btagDeepFlavB[i]);
     if (jet.Btag() > m_BtagVeryVeryTightWP)  jet.SetBtagID(kVeryVeryTight);

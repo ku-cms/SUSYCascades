@@ -6,6 +6,10 @@ Particle::Particle() : TLorentzVector() {
   m_PDGID = 0;
   m_MomPDGID = 0;
   m_SourceID = 0;
+  // -1 = "no index / no gen match"; consumers test >= 0 (e.g. L_Cand.hh)
+  m_Index = -1;
+  m_GenIndex = -1;
+  m_GenMomIndex = -1;
   m_ParticleID = kNothing;
 
   m_RelIso = 0.;
@@ -30,10 +34,18 @@ Particle::Particle() : TLorentzVector() {
   m_D3dSig = 0.;
   m_CosTheta = 0.;
   m_Ndof = 0.;
+  m_ProbB = 0.;
+  m_ProbC = 0.;
   m_Btag = 0.;
   m_BtagID = kNothing;
   m_LepQual = kGold;
   m_IsLowPt = false;
+  m_TightCharge = 0;
+
+  // jet quantities read by PassesJVM(); 0 = "no jet ID bits set"
+  m_jetID = 0;
+  m_ChEmEF = 0.;
+  m_NeEmEF = 0.;
 }
     
 Particle::~Particle() {}
@@ -383,5 +395,6 @@ ParticleList Particle::operator + (const ParticleList& parts) const {
 }
 
 bool sortbypt(const Particle& p1, const Particle& p2){
-  return (p1.Pt() >= p2.Pt());
+  // strict '>' : std::sort requires comp(a,a) == false
+  return (p1.Pt() > p2.Pt());
 }
