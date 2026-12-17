@@ -561,3 +561,26 @@ All 20 slices exit 0.
 **Not covered.** Which production a signal sample is normalised to (for example
 `TSlepSlep` uses the left-handed, single-flavour table) is unchanged and is a physics choice.
 A parent mass outside its table still gives `XSec = 0` without an error.
+
+---
+
+# Phase 1 — UB, Run 3 & 2026 fixes (`fix/p1-ub-run3-2026_A3-A5-A7-A8-D8-A10-A12-A14-A15-F1-F2-F5`)
+
+Base: `master` at `9745bce3`.
+
+## P1-1 (`A3`): Populate Run 3 `jetID` bitmask unconditionally
+
+**Root cause.** `src/AnalysisBase.cc:5263-5264` (`AnalysisBase<NANORun3>::GetJetsMET`) only
+called `jet.SetjetID(6)` when `forJVM` was true, leaving `jetID` unset for non-JVM Run 3
+jets.
+
+**Effect.** Non-JVM Run 3 jets did not record the reconstructed Tight (`2`) / TightLepVeto
+(`4`) bitmask in `Particle::jetID()`.
+
+**Fix.** Always call
+`jet.SetjetID((Jet_passJetIdTight ? 2 : 0) | (Jet_passJetIdTightLepVeto ? 4 : 0));`
+for all Run 3 jets while leaving the ID filter cuts at `:5260-5261` unchanged.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice `era_test.sh`
+regression diff vs `master@9745bce3`: **13/13 files EXACT MATCH** (0 diffs across UL,
+2022, 2023BPix, 2024, 2025, 2026).

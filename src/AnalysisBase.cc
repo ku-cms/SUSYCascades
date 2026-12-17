@@ -5260,8 +5260,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     if (id >= 3 && !Jet_passJetIdTightLepVeto) continue;
     else if (id < 3 && id > 0 && !Jet_passJetIdTight) continue;
 
-    if (forJVM)
-      jet.SetjetID(6);
+    jet.SetjetID((Jet_passJetIdTight ? 2 : 0) | (Jet_passJetIdTightLepVeto ? 4 : 0));
 
     // --- B-tagging ---
     // 2024 and later (NanoAODv15): the working points and scale factors are the UParTAK4 ones,
