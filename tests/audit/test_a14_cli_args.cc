@@ -1,0 +1,92 @@
+// SOURCES:
+// Audit harness (A14): CLI argument and list parsing must handle >400-char paths
+// and >2000-char list entries without fixed-size stack buffer overflows.
+#include "MakeReducedNtupleCLI.hh"
+#include <cstdio>
+#include <fstream>
+#include <string>
+#include <vector>
+
+int main() {
+  int fail = 0;
+
+  const std::string longIfile = "/store/mc/" + std::string(600, 'a') + "/input.root";
+  const std::string longOfile = "/ospool/out/" + std::string(550, 'b') + "/output.root";
+  const std::string longJson  = "/cvmfs/cfg/" + std::string(520, 'c') + "/GRL_JSON.json";
+  const std::string longDs    = "SMS_" + std::string(480, 'd');
+
+  std::string a0 = "./MakeReducedNtuple_NANO.x";
+  std::string a1 = "-ifile=" + longIfile;
+  std::string a2 = "-ofile=" + longOfile;
+  std::string a3 = "-json=" + longJson;
+  std::string a4 = "-dataset=" + longDs;
+  std::string a5 = "-tree=Events";
+  std::string a6 = "-split=3,25";
+  std::string a7 = "--privateMC";
+  std::string a8 = "--sys";
+  std::string a9 = "--slim";
+  std::string a10 = "-pu=/cvmfs/pu/";
+  std::string a11 = "-push=ignored";
+
+  std::vector<char*> argv = {
+    a0.data(), a1.data(), a2.data(), a3.data(), a4.data(), a5.data(),
+    a6.data(), a7.data(), a8.data(), a9.data(), a10.data(), a11.data()
+  };
+
+  MakeReducedNtupleArgs opts;
+  ParseMakeReducedNtupleArgs(static_cast<int>(argv.size()), argv.data(), opts);
+
+  if (!opts.DO_FILE || opts.inputFileName != longIfile) {
+    std::printf("FAIL -ifile mismatch (len=%zu)\n", opts.inputFileName.size());
+    fail++;
+  }
+  if (opts.outputFileName != longOfile) {
+    std::printf("FAIL -ofile mismatch (len=%zu)\n", opts.outputFileName.size());
+    fail++;
+  }
+  if (!opts.DO_JSON || opts.JSONFile != longJson) {
+    std::printf("FAIL -json mismatch (len=%zu)\n", opts.JSONFile.size());
+    fail++;
+  }
+  if (opts.DataSet != longDs) {
+    std::printf("FAIL -dataset mismatch (len=%zu)\n", opts.DataSet.size());
+    fail++;
+  }
+  if (!opts.DO_TREE || opts.TreeName != "Events") {
+    std::printf("FAIL -tree mismatch\n");
+    fail++;
+  }
+  if (opts.ICHUNK != 3 || opts.NCHUNK != 25) {
+    std::printf("FAIL -split mismatch (%d,%d)\n", opts.ICHUNK, opts.NCHUNK);
+    fail++;
+  }
+  if (!opts.DO_PRIVATEMC || !opts.DO_SYS || !opts.DO_slim) {
+    std::printf("FAIL boolean flags mismatch\n");
+    fail++;
+  }
+  if (opts.PUFOLD != "/cvmfs/pu/") {
+    std::printf("FAIL -pu overwritten by -push (%s)\n", opts.PUFOLD.c_str());
+    fail++;
+  }
+
+  // Long list entries (>500 and >2000 chars) + comments + blank lines
+  const std::string listPath = "/tmp/test_a14_long.list";
+  const std::string longLine = "root://cmsxrootd.fnal.gov//store/" + std::string(2400, 'x') + ".root";
+  {
+    std::ofstream out(listPath);
+    out << "# comment line\n";
+    out << "   \n";
+    out << "  " << longLine << "   \n";
+    out << "short.root\n";
+  }
+  std::vector<std::string> files;
+  ReadFileList(listPath, files);
+  std::remove(listPath.c_str());
+  if (files.size() != 2 || files[0] != longLine || files[1] != "short.root") {
+    std::printf("FAIL ReadFileList mismatch (size=%zu)\n", files.size());
+    fail++;
+  }
+
+  std::printf(fail ? "test_a14_cli_args: %d FAILURES\n" : "test_a14_cli_args: PASS\n", fail);
+  return fail ? 1 : 0;
+}

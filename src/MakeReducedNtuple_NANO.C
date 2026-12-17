@@ -23,6 +23,7 @@
 #include "SUSYNANOBase.hh"
 #include "NANOULBase.hh"
 #include "NANORun3.hh"
+#include "MakeReducedNtupleCLI.hh"
 
 using namespace std;
 using std::vector;
@@ -33,55 +34,6 @@ int main(int argc, char* argv[]) {
 
   /// Gets the list of input files and chains
   /// them into a single TChain
-  char inputFileName[400];
-  char inputListName[400];
-  char inputFolderName[400];
-  char outputFileName[400];
-  char TreeName[400];
-  char DataSet[400];
-  char FileTag[400];
-  char EventCount[400];
-  char FilterEff[400];
-  char JSONFile[400];
-  char SMSFlagFile[400];
-  char PUFOLD[400];
-  char BTAGFOLD[400];
-  char LEPFOLD[400];
-  char JMEFOLD[400];
-  char JECFILE[400];
-  char JVMFILE[400];
-  char METTRIGFILE[400];
-  char PREFIREFILE[400];
-  char XSJSONFILE[400];
-  char XSCSVFILE[400];
-
-  bool DO_FILE = false;
-  bool DO_LIST = false;
-  bool DO_FOLDER = false;
-  bool DO_TREE = false;
-  bool DO_SMS = false;
-  bool DO_LLP = false;
-  bool DO_CASCADES = false;
-  bool DO_PRIVATEMC = false;
-  bool DO_JSON = false;
-  bool DO_SMSFLAG = false;
-  bool IS_DATA = false;
-  bool IS_FASTSIM = false;
-
-  bool DO_SYS = false;
-  bool DO_SYS_JES = false;
-  bool DO_SYS_JER = false;
-  bool DO_SYS_MET = false;
-  bool DO_SYS_MMS = false;
-  bool DO_SYS_EES = false;
-
-  bool DO_slim = false;
-
-  bool DO_HISTS = false;
-  
-  int ICHUNK = 1;
-  int NCHUNK = 1;
-
   if ( argc < 2 ){
     cout << "Error at Input: please specify an input file name, a list of input ROOT files and/or a folder path"; 
     cout << " and an output filename:" << endl; 
@@ -91,81 +43,66 @@ int main(int argc, char* argv[]) {
     
     return 1;
   }
-  for (int i=0;i<argc;i++){
-    if (strncmp(argv[i],"-ifile",6)==0){
-      sscanf(argv[i],"-ifile=%s",  inputFileName);
-      DO_FILE = true;
-    }
-    if (strncmp(argv[i],"-ilist",6)==0){
-      sscanf(argv[i],"-ilist=%s",  inputListName);
-      DO_LIST = true;
-    }
-    if (strncmp(argv[i],"-ifold",6)==0){
-      sscanf(argv[i],"-ifold=%s",  inputFolderName);
-      DO_FOLDER = true;
-    }
-    if (strncmp(argv[i],"-tree",5)==0){
-      sscanf(argv[i],"-tree=%s",  TreeName);
-      DO_TREE = true;
-    }
-    if (strncmp(argv[i],"-json",5)==0){
-      sscanf(argv[i],"-json=%s",  JSONFile);
-      DO_JSON = true;
-    }
-    if (strncmp(argv[i],"-smsflag",8)==0){
-      sscanf(argv[i],"-smsflag=%s",  SMSFlagFile);
-      DO_SMSFLAG = true;
-    }
-    if (strncmp(argv[i],"-ofile",6)==0) sscanf(argv[i],"-ofile=%s", outputFileName);
-    
-    if (strncmp(argv[i],"-dataset",8)==0)   sscanf(argv[i],"-dataset=%s", DataSet);
-    if (strncmp(argv[i],"-filetag",8)==0)   sscanf(argv[i],"-filetag=%s", FileTag);
-    if (strncmp(argv[i],"-eventcount",11)==0)   sscanf(argv[i],"-eventcount=%s", EventCount);
-    if (strncmp(argv[i],"-filtereff",10)==0)   sscanf(argv[i],"-filtereff=%s", FilterEff);
-    if (strncmp(argv[i],"-pu",3)==0)   sscanf(argv[i],"-pu=%s", PUFOLD);
-    if (strncmp(argv[i],"-btag",5)==0)   sscanf(argv[i],"-btag=%s", BTAGFOLD);
-    if (strncmp(argv[i],"-lep",4)==0)   sscanf(argv[i],"-lep=%s", LEPFOLD);
-    if (strncmp(argv[i],"-jme",4)==0)   sscanf(argv[i],"-jme=%s", JMEFOLD);
-    if (strncmp(argv[i],"-jec",4)==0)   sscanf(argv[i],"-jec=%s", JECFILE);
-    if (strncmp(argv[i],"-jvm",4)==0)   sscanf(argv[i],"-jvm=%s", JVMFILE);
-    if (strncmp(argv[i],"-metfile",8)==0)   sscanf(argv[i],"-metfile=%s", METTRIGFILE);
-    if (strncmp(argv[i],"-prefirefile",12)==0)   sscanf(argv[i],"-prefirefile=%s", PREFIREFILE);
-    if (strncmp(argv[i],"-xsjsonfile",11)==0)   sscanf(argv[i],"-xsjsonfile=%s", XSJSONFILE);
-    if (strncmp(argv[i],"-xscsvfile",10)==0)   sscanf(argv[i],"-xscsvfile=%s", XSCSVFILE);
-    
-    if (strncmp(argv[i],"--sms",5)==0)  DO_SMS = true;
-    if (strncmp(argv[i],"--llp",5)==0)  DO_LLP = true;
-    if (strncmp(argv[i],"--data",6)==0)  IS_DATA = true;
-    if (strncmp(argv[i],"--fastsim",9)==0)  IS_FASTSIM = true;
-    if (strncmp(argv[i],"--cascades",10)==0)  DO_CASCADES = true;
-    if (strncmp(argv[i],"--privatemc",11)==0)  DO_PRIVATEMC = true;
-    if (strncmp(argv[i],"--private",9)==0)  DO_PRIVATEMC = true;
 
-    if (strncmp(argv[i],"--slim",6)==0) DO_slim = true;
-    
-    if (strncmp(argv[i],"--hists",7)==0) DO_HISTS = true;
+  MakeReducedNtupleArgs opts;
+  ParseMakeReducedNtupleArgs(argc, argv, opts);
 
-    if (strncmp(argv[i],"--sys",5)==0)  DO_SYS = true;
-    if (strncmp(argv[i],"--sysJES",8)==0)  DO_SYS_JES = true;
-    if (strncmp(argv[i],"--sysJER",8)==0)  DO_SYS_JER = true;
-    if (strncmp(argv[i],"--sysMET",8)==0)  DO_SYS_MET = true;
-    if (strncmp(argv[i],"--sysMMS",8)==0)  DO_SYS_MMS = true;
-    if (strncmp(argv[i],"--sysEES",8)==0)  DO_SYS_EES = true;
+  const std::string& inputFileName   = opts.inputFileName;
+  const std::string& inputListName   = opts.inputListName;
+  const std::string& inputFolderName = opts.inputFolderName;
+  const std::string& outputFileName  = opts.outputFileName;
+  const std::string& TreeName        = opts.TreeName;
+  const std::string& DataSet         = opts.DataSet;
+  const std::string& FileTag         = opts.FileTag;
+  const std::string& EventCount      = opts.EventCount;
+  const std::string& FilterEff       = opts.FilterEff;
+  const std::string& JSONFile        = opts.JSONFile;
+  const std::string& SMSFlagFile     = opts.SMSFlagFile;
+  const std::string& PUFOLD          = opts.PUFOLD;
+  const std::string& BTAGFOLD        = opts.BTAGFOLD;
+  const std::string& LEPFOLD         = opts.LEPFOLD;
+  const std::string& JMEFOLD         = opts.JMEFOLD;
+  const std::string& JECFILE         = opts.JECFILE;
+  const std::string& JVMFILE         = opts.JVMFILE;
+  const std::string& METTRIGFILE     = opts.METTRIGFILE;
+  const std::string& PREFIREFILE     = opts.PREFIREFILE;
+  const std::string& XSJSONFILE      = opts.XSJSONFILE;
+  const std::string& XSCSVFILE       = opts.XSCSVFILE;
 
-    if (strncmp(argv[i],"-split",6)==0)  sscanf(argv[i],"-split=%d,%d", &ICHUNK, &NCHUNK);
-  }
+  bool DO_FILE      = opts.DO_FILE;
+  bool DO_LIST      = opts.DO_LIST;
+  bool DO_FOLDER    = opts.DO_FOLDER;
+  bool DO_TREE      = opts.DO_TREE;
+  bool DO_SMS       = opts.DO_SMS;
+  bool DO_LLP       = opts.DO_LLP;
+  bool DO_CASCADES  = opts.DO_CASCADES;
+  bool DO_PRIVATEMC = opts.DO_PRIVATEMC;
+  bool DO_JSON      = opts.DO_JSON;
+  bool DO_SMSFLAG   = opts.DO_SMSFLAG;
+  bool IS_DATA      = opts.IS_DATA;
+  bool IS_FASTSIM   = opts.IS_FASTSIM;
+
+  bool DO_SYS     = opts.DO_SYS;
+  bool DO_SYS_JES = opts.DO_SYS_JES;
+  bool DO_SYS_JER = opts.DO_SYS_JER;
+  bool DO_SYS_MET = opts.DO_SYS_MET;
+  bool DO_SYS_MMS = opts.DO_SYS_MMS;
+  bool DO_SYS_EES = opts.DO_SYS_EES;
+
+  bool DO_slim  = opts.DO_slim;
+  bool DO_HISTS = opts.DO_HISTS;
+
+  int ICHUNK = opts.ICHUNK;
+  int NCHUNK = opts.NCHUNK;
 
   gROOT->ProcessLine("#include <vector>");
 
   vector<string> filenames;
 
-  char Buffer[500];
-  char MyRootFile[2000];  
-
   if(DO_FOLDER){
     DIR *dpdf;
     struct dirent *epdf;
-    dpdf = opendir(inputFolderName);
+    dpdf = opendir(inputFolderName.c_str());
     if(dpdf == NULL){
       cout << "ERROR: " << inputFolderName << " is not a directory" << endl;
       return 1;
@@ -180,16 +117,7 @@ int main(int argc, char* argv[]) {
   }
 
   if(DO_LIST){
-    ifstream *inputFile = new ifstream(inputListName);
-    while( !(inputFile->eof()) ){
-      inputFile->getline(Buffer,500);
-      if (!strstr(Buffer,"#") && !(strspn(Buffer," ") == strlen(Buffer))){
-	sscanf(Buffer,"%s",MyRootFile);
-	filenames.push_back(MyRootFile);
-      }
-    }
-    inputFile->close();
-    delete inputFile;
+    ReadFileList(inputListName, filenames);
   }
 
   if(DO_FILE){
@@ -198,7 +126,7 @@ int main(int argc, char* argv[]) {
 
   TChain* chain;
   if(DO_TREE)
-    chain = (TChain*) new TChain(TreeName);
+    chain = (TChain*) new TChain(TreeName.c_str());
   else
     chain = (TChain*) new TChain("Events");
   
@@ -253,7 +181,7 @@ int main(int argc, char* argv[]) {
               delete chain;
               chain = nullptr;
           }
-          chain = buildChain(filenames, srcPrefix, redirectors[attempt], TreeName, DO_TREE);
+          chain = buildChain(filenames, srcPrefix, redirectors[attempt], TreeName.c_str(), DO_TREE);
       }
   
       // try GetEntries with timeout

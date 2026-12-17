@@ -704,3 +704,28 @@ COUNT mismatches** for `NANORun3.hh` on v12 (`23BPix MC`), v15 (`2024 MC`), and 
 and Data identical); only `Summer24_130X` (nominal `n=4`) and `Summer25_130X` (nominal
 `n=15`) change, and strictly on `altMET` (`0 -> 189.625`, max `292.6`/`460.5`) and
 `altMET_phi` (`0 -> 2.34668`) across all 7 analysis trees.
+
+## P1-7 (`A14`): Replace fixed-size CLI/list `char[]` buffers with `std::string` + `GetArg`
+
+**Root cause.** `src/MakeReducedNtuple_NANO.C:36-56` and `:95-134` parsed 21 CLI arguments
+into fixed `char[400]` stack arrays using unbounded `sscanf(..., "%s", ...)`, and
+`:162-194` read `-ilist` entries via `char Buffer[500]` / `char MyRootFile[2000]`.
+
+**Effect.** Any CLI argument >= 400 characters (e.g. long XRootD/EOS paths or dataset
+names) or list line >= 500 characters caused stack buffer overflow (UB / crash).
+
+**Fix.** Extract `GetArg`, `ParseMakeReducedNtupleArgs`, and `ReadFileList` into
+`include/MakeReducedNtupleCLI.hh` using `std::string`, `std::getline`, and
+`std::istringstream`; update `src/MakeReducedNtuple_NANO.C` to use them and pass `.c_str()`
+at `opendir`, `new TChain`, and `buildChain` call sites. Add standalone ASan+UBSan unit
+test `tests/audit/test_a14_cli_args.cc`.
+
+**Verification.**
+- Red -> Green ASan+UBSan on `MakeReducedNtuple_NANO.C` with a 460-char `-ifile=`:
+  unpatched fails with `AddressSanitizer: stack-buffer-overflow (WRITE of size 461 in
+  __interceptor_sscanf)`; patched runs with 0 sanitizer errors.
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_a14_cli_args`: `PASS`
+  (verifies >400-char `-ifile`/`-ofile`/`-json`/`-dataset`, >2000-char `-ilist` line,
+  exact `key=` prefix matching, and flag handling).
+- `make cmssw -j 8`: 0 errors, 0 warnings.
+- Full 13-slice regression diff vs `A12`: **13/13 files EXACT MATCH**.
