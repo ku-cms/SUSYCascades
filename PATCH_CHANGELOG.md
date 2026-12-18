@@ -991,3 +991,29 @@ FastSim per CMS MET filter recommendations.
 Data and FullSim have zero diff.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C9 — Switch UL and Run 3 dilepton/trilepton triggers to unprescaled HLT paths
+
+**Root cause.** Several trigger getters in `NANOULBase` and `NANORun3` used prescaled HLT
+paths (`HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL` in 2016, `HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL`
+in 2016H/2017/2018/Run 3), omitted the 2016B–G non-`_DZ` `e-mu` paths, returned `true`
+unconditionally for `GetDiMuEleLowPTtrigger` in 2016–2017, or used
+`HLT_TripleMu_5_3_3_DZ_Mass3p8` in 2016 (absent in 2016 MC and 2016B–G data).
+
+**Fix.**
+- `NANOULBase::GetDoubleElectrontrigger`: use `_DZ` only in 2016; non-`_DZ` in 2017/2018.
+- `NANOULBase::GetDoubleMuontrigger`: run-gate non-`_DZ` to `GetRunNum() < 280919` in 2016
+  Data (`|| _DZ`); run-gate plain `_DZ` to `GetRunNum() < 299368` in 2017 Data
+  (`|| _DZ_Mass8 || _DZ_Mass3p8`); use `_DZ_Mass3p8` in 2018.
+- `NANOULBase::GetDiMuEleLowPTtrigger`: `return (m_year == 2018) && HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8;`.
+- `NANOULBase::GetEMu{,Mu,E}trigger`: in 2016, run-gate non-`_DZ` to `GetRunNum() < 280919`
+  on Data (`|| _DZ`); keep `_DZ` only in 2017/2018.
+- `NANOULBase::GetTripleMuonLowPTtrigger`: return `false` for `m_year == 2016` (no
+  unprescaled low-pT TripleMuon path existed in 2016 MC or 2016B–G data).
+- `NANORun3::GetDoubleMuontrigger`: `HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8 || HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass8`.
+
+**Expected output delta.** Prescaled dilepton triggers no longer fire; 2016B–G `e-mu` and
+2017B `DoubleMuon` efficiencies are recovered; 2016–2017 `DiMuEleLowPT` and 2016
+`TripleMuonLowPT` no longer spuriously pass.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).

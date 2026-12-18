@@ -4094,13 +4094,24 @@ bool AnalysisBase<NANOULBase>::GetSingleMuontrigger(){
 template <>
 bool AnalysisBase<NANOULBase>::GetDoubleElectrontrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL;
 }
 
 template <>
 bool AnalysisBase<NANOULBase>::GetDoubleMuontrigger(){
   if(IsFastSim()) return true;
-  return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) && HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL) ||
+           HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ;
+  if(m_year == 2017)
+    return ((!m_IsData || GetRunNum() < 299368) && HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ) ||
+           HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass8 ||
+           HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8;
+  if(m_year == 2018)
+    return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8;
+  return false;
 }
 
 template <>
@@ -4113,7 +4124,7 @@ template <>
 bool AnalysisBase<NANOULBase>::GetTripleMuonLowPTtrigger(){
   if(IsFastSim()) return true;
   if(m_year == 2016)
-    return HLT_TripleMu_5_3_3_DZ_Mass3p8;
+    return false;
   else if(m_year == 2017)
     return (HLT_TripleMu_5_3_3_Mass3p8to60_DZ ||
             HLT_TripleMu_5_3_3_Mass3p8to60_DCA
@@ -4146,8 +4157,7 @@ bool AnalysisBase<NANOULBase>::GetTripleMuonHighPTtrigger(){
 template <>
 bool AnalysisBase<NANOULBase>::GetDiMuEleLowPTtrigger(){
   if(IsFastSim()) return true;
-  if(m_year == 2018) return HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8;
-  else return true;
+  return (m_year == 2018) && HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8;
 }
 
 template <>
@@ -4167,18 +4177,28 @@ bool AnalysisBase<NANOULBase>::GetDiEleMutrigger(){
 template <>
 bool AnalysisBase<NANOULBase>::GetEMutrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) &&
+            (HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL || HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL)) ||
+           HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ || HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ || HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
 }
 
 template <>
 bool AnalysisBase<NANOULBase>::GetEMuMutrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) && HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL) ||
+           HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ;
 }
 
 template <>
 bool AnalysisBase<NANOULBase>::GetEMuEtrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) && HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL) ||
+           HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
 }
 
@@ -4872,7 +4892,7 @@ bool AnalysisBase<NANORun3>::GetDoubleElectrontrigger(){
 template <>
 bool AnalysisBase<NANORun3>::GetDoubleMuontrigger(){
   if(IsFastSim()) return true;
-  return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL;
+  return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8 || HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass8;
 }
 
 template <>
