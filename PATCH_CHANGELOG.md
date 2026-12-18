@@ -961,3 +961,19 @@ muon quality, including `Bronze` muons).
 and histograms.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C7a — Fix FastSim MET trigger efficiency (`eff_data^2/eff_bkg` -> `eff_data` with MC band)
+
+**Root cause.** `NANOULBase::GetMETTriggerSFWeight` and `NANORun3::GetMETTriggerSFWeight`
+multiplied `Get_EFF_JSON(...) * Get_SF_JSON(...)` for FastSim, yielding `eff_data^2 / eff_bkg`
+instead of `eff_data`. Because data curves in `Fit_Parameters.json` carry no `"bands"`,
+`Get_EFF_JSON(..., updown)` alone would also have zero uncertainty.
+
+**Fix.** For FastSim, return `std::min(1., Get_EFF_JSON(..., 0) * rel)` where
+`rel = (sf0 > 0.) ? Get_SF_JSON(..., updown) / sf0 : 1.` preserves the relative MC band
+while evaluating nominal at `eff_data` and capping variations at `1.0`.
+
+**Expected output delta.** FullSim zero diff; FastSim nominal equals `eff_data`, with
+non-zero `_up`/`_down` variations capped at `1.0`.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).

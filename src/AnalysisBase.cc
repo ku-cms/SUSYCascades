@@ -4256,11 +4256,12 @@ template <>
 double AnalysisBase<NANOULBase>::GetMETTriggerSFWeight(double MET, double HT, int Nele, int Nmu, int updown){
   if(IsData()) return 1.;
   if(Nele > 2) Nele = 2;
-  if(IsFastSim())
-    return m_METTriggerTool.Get_EFF_JSON(MET, m_year, Nele, updown)*
-      m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown);
-  else
-    return m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown);
+  if(IsFastSim()){
+    const double sf0 = m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, 0);
+    const double rel = (sf0 > 0.) ? (m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown) / sf0) : 1.;
+    return std::min(1., m_METTriggerTool.Get_EFF_JSON(MET, m_year, Nele, 0) * rel);
+  }
+  return m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown);
 }
 
 template <>
@@ -5007,11 +5008,12 @@ double AnalysisBase<NANORun3>::GetMETTriggerSFWeight(double MET, double HT, int 
   if(Nele > 2) Nele = 2;
   int year = m_year;
   if(m_year > 2025) year = 2025;  // hack until 2025 SFs ready
-  if(IsFastSim())
-    return m_METTriggerTool.Get_EFF_JSON(MET, year, Nele, updown)*
-      m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown);
-  else
-    return m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown);
+  if(IsFastSim()){
+    const double sf0 = m_METTriggerTool.Get_SF_JSON(MET, year, Nele, 0);
+    const double rel = (sf0 > 0.) ? (m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown) / sf0) : 1.;
+    return std::min(1., m_METTriggerTool.Get_EFF_JSON(MET, year, Nele, 0) * rel);
+  }
+  return m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown);
 }
 
 template <>
