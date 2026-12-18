@@ -984,3 +984,18 @@ horn rule); Data unchanged except rare jets crossing 15 GeV after JEC (`B8`).
 `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b2_b4_jer` (Red 7 failures ->
 Green PASS); external Python `correctionlib 2.2.2` parity check across all 10 MC eras
 (`2016Pre`–`2025`, 330 evaluations, `< 1e-12`).
+
+## P2A-4 (`B5`): Scale jet mass by nominal and systematic JES factors
+
+**Root cause.** `NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET` (`src/AnalysisBase.cc`)
+scaled jet `pT` by `jesNominal` and `jesSystFactor` while leaving jet mass unscaled,
+distorting `M / pT` relative to NanoAOD.
+
+**Fix.** Scale `mass` by `jesNominal` and `jet.M()` by `jesSystFactor` in both
+`NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET` (matching JER, which already scales
+`jet.M() * sJer`).
+
+**Expected output delta.** Small shifts in RJR mass variables in Data and MC across all
+eras; isolated in its own commit so it never masks other diffs.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).

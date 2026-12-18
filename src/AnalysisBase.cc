@@ -4450,7 +4450,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
       m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
       Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, Jet_rawFactor[i]
     );
-    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass);
+    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass * jesNominal);
 
     // JES syst (per-jet multiplicative)
     if (DO_JES && !m_IsData && !systOpts.jesSystVar.empty()) {
@@ -4458,7 +4458,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
       double jesSystFactor = m_JMETool.GetJESFactorSystCLIB(
         m_jmeYearKey, jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i],
         fixedGridRhoFastjetAll, clibKey, m_IsData, m_JMEera, var);
-      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), mass);
+      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), jet.M() * jesSystFactor);
     }
 
     // JER (B3: compute before any continue so MET reuses the exact same draw)
@@ -5221,7 +5221,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
       Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, Jet_rawFactor[i] // Run 3 NanoAOD rho branch
     );
-    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass);
+    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass * jesNominal);
 
     // --- JES syst (per-jet multiplicative) ---
     if (DO_JES && !m_IsData && !systOpts.jesSystVar.empty()) {
@@ -5229,7 +5229,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       double jesSystFactor = m_JMETool.GetJESFactorSystCLIB(
         m_jmeYearKey, jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i],
         Rho_fixedGridRhoFastjetAll, clibKey, m_IsData, m_JMEera, var);
-      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), mass);
+      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), jet.M() * jesSystFactor);
     }
 
     // --- JER: apply per-jet before any continue so MET reuses the exact same draw (B3) ---
