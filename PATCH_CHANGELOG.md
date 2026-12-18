@@ -999,3 +999,19 @@ distorting `M / pT` relative to NanoAOD.
 eras; isolated in its own commit so it never masks other diffs.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-5 (`B6`): Remove 32-bit `static_cast<int>` truncation of `RunNum` and `EventNum` in `GetJetsMET`
+
+**Root cause.** `NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET` (`src/AnalysisBase.cc`)
+truncated `GetRunNum()` and `GetEventNum()` via `static_cast<int>(...)` before storing into
+`long long` locals.
+
+**Fix.** Remove `static_cast<int>` so `RunNum` and `EventNum` preserve 64-bit values in
+both `GetJetsMET` overloads. `JecApplication.cc:217` intentionally keeps
+`static_cast<int>(jer.event)` because CMSSW `correctionlib 2.2.2` `correction::Variable::Type`
+is `std::variant<int, double, std::string>` (no `int64_t` alternative), preserving exact
+JER RNG seed bit-pattern.
+
+**Expected output delta.** Strict zero diff across all slices.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).

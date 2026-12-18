@@ -4371,8 +4371,8 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
   std::vector<JecApplication::JerInputs> jersForMet;
   jetsForMet.reserve(static_cast<size_t>(nAk4Jets));
   jersForMet.reserve(static_cast<size_t>(nAk4Jets));
-  long long RunNum = static_cast<int>(GetRunNum());
-  long long EventNum = static_cast<int>(GetEventNum());
+  long long RunNum = GetRunNum();
+  long long EventNum = GetEventNum();
 
   for (int j = 0; j < nAk4Jets; ++j) {
     JecApplication::JetForMet v;
@@ -5142,8 +5142,8 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
   std::vector<JecApplication::JerInputs> jersForMet;
   jetsForMet.reserve(static_cast<size_t>(nAk4Jets));
   jersForMet.reserve(static_cast<size_t>(nAk4Jets));
-  long long RunNum = static_cast<int>(GetRunNum());
-  long long EventNum = static_cast<int>(GetEventNum());
+  long long RunNum = GetRunNum();
+  long long EventNum = GetEventNum();
 
   for (int j = 0; j < nAk4Jets; ++j) {
     JecApplication::JetForMet v;
