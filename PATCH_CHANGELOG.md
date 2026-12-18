@@ -952,3 +952,35 @@ exception overhead). Only `JERUncer_*` up/down systematic trees change.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 warnings); `tests/audit/syntax_check.sh src/JecApplication.cc`
 (0 errors); `test_b2_b4_jer` B2 assertions transition Red -> Green.
+
+## P2A-3 (`B3+B4+B8`): Single shared JER draw, EE horn protection, and post-JEC/JER pT cut
+
+**Root cause.**
+- `B3`: `GetJetsMET` and `JecApplication::Applier::correctedMet` drew independent JER
+  factors (and jets failing ID/eta cuts skipped the jet-loop draw), breaking jet-MET
+  coherence.
+- `B4`: Unmatched low-pT jets in the EE horn (`2.5 < |eta| < 3.0`, `pT < 50 GeV`) were
+  stochastically smeared, inflating Type-1 MET tails up to `|eta| < 5`.
+- `B8`: `NANOULBase::GetJetsMET` (`src/AnalysisBase.cc:4465`) and `!forJVM` in
+  `NANORun3::GetJetsMET` (`src/AnalysisBase.cc:5233`) applied the `15 GeV` cut on
+  pre-correction `Jet_pt[i]` instead of post-JEC/JER `jet.Pt()`.
+
+**Fix.**
+- `include/JecApplication.hh` & `src/JecApplication.cc`: add `double jerFactor{-1.0}` to
+  `JetForMet`, reuse `v.jerFactor` when `> 0` in `Applier::correctedMet`, and return `1.0`
+  in `Applier::jerFactor` for `!matched && jAfterJes.pt < 50.0 && absEta > 2.5 && absEta < 3.0`.
+- `src/AnalysisBase.cc`: in both `NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET`,
+  compute `sJer` right after JES systematic and before any `continue`, store it in
+  `jetsForMet[i].jerFactor`, and move the `jet.Pt() < 15.` cut post-JEC/JER.
+- `tests/audit/run.sh` & `tests/audit/test_b2_b4_jer.cc`: add `// NEEDS: correctionlib`
+  support and ASan+UBSan regression coverage for `B2`, `B3`, `B4`, `B6`.
+
+**Expected output delta.** MET changes in every MC tree (single consistent JER draw + EE
+horn rule); Data unchanged except rare jets crossing 15 GeV after JEC (`B8`).
+
+**Verification.** Clean build `make clean && make cmssw -j 8` (required due to
+`include/JecApplication.hh` layout change; 0 errors, 0 new warnings);
+`tests/audit/syntax_check.sh src/JecApplication.cc src/JMETool.cc src/AnalysisBase.cc`;
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b2_b4_jer` (Red 7 failures ->
+Green PASS); external Python `correctionlib 2.2.2` parity check across all 10 MC eras
+(`2016Pre`–`2025`, 330 evaluations, `< 1e-12`).

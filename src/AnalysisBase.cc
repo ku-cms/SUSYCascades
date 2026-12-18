@@ -4461,8 +4461,17 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
       jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), mass);
     }
 
-    // Selection (Run-3-style ID)
-    if (Jet_pt[i] < 15. || fabs(Jet_eta[i]) > 5.) continue;
+    // JER (B3: compute before any continue so MET reuses the exact same draw)
+    if (!m_IsData) {
+      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, 0.0};
+      const std::string jerVar = (DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
+      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], jerVar, m_IsData, m_JMEera);
+      jetsForMet[i].jerFactor = sJer;
+      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
+    }
+
+    // Selection (B8: post-JEC/JER pT cut; Run-3-style ID)
+    if (jet.Pt() < 15. || fabs(Jet_eta[i]) > 5.) continue;
     if (!(Jet_jetId[i] & (1 << 1)) || Jet_muEF[i] >= 0.8 || Jet_chEmEF[i] >= 0.8)
       continue;
 
@@ -4482,13 +4491,6 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     else if (jet.Btag() > m_BtagLooseWP)  jet.SetBtagID(kLoose);
 
     jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
-
-    // JER
-    if (!m_IsData) {
-      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, 0.0};
-      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], (DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom"), m_IsData, m_JMEera);
-      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
-    }
 
     list.push_back(jet);
   } // end jet loop
@@ -5230,7 +5232,17 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), mass);
     }
 
-    if ((!forJVM && Jet_pt[i] < 15.) ||
+    // --- JER: apply per-jet before any continue so MET reuses the exact same draw (B3) ---
+    if (!m_IsData) {
+      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, 0.0};
+      const std::string jerVar = (!forJVM && DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
+      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], jerVar, m_IsData, m_JMEera);
+      jetsForMet[i].jerFactor = sJer;
+      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
+    }
+
+    // --- Post-JEC/JER pT and eta cut (B8) ---
+    if (jet.Pt() < 15. ||
         fabs(Jet_eta[i]) > (forJVM ? 5.191 : 5.))
       continue;
     jet.SetChEmEF(Jet_chEmEF[i]);
@@ -5286,18 +5298,6 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     else if (jet.Btag() > m_BtagLooseWP)     jet.SetBtagID(kLoose);
 
     jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
-
-    // --- JER: apply per-jet (nominal or up/down) ---
-    if (!m_IsData) {
-      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, 0.0};
-      std::string jerVar = (!forJVM && DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
-      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], jerVar, m_IsData, m_JMEera);
-
-      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
-      // jet meta already set above
-    }
-
-    if (forJVM && jet.Pt() < 15.) continue;
 
     list.push_back(jet);
   } // end jet loop
