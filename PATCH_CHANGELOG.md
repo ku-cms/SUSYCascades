@@ -1118,3 +1118,21 @@ all 32 LepSF getters in `AnalysisBase.cc` skipped `SourceID() > 0` (which would 
 leptons (`SourceID > 1`) no longer receive prompt LepSFs.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### D6 — Floor FastSim (and FullSim) LepSF Down-Variations at `0.0`
+
+**Root cause.** In low-statistics FastSim bins where `err > SF`, `SF += updown * err`
+produced negative `*_fs_weight_down` event weights.
+
+**Fix.**
+- `src/AnalysisBase.cc`: replace `SF += updown * ...;` with `SF = std::max(0., SF + updown * ...);`
+  across all 12 FastSim and 12 FullSim Cascades LepSF getters (no upper caps added; 5-era
+  FastSim table cloning unchanged).
+- `tests/audit/run.sh`: add `// NEEDS: correctionlib` support.
+
+**Expected output delta.** Zero negative `*_fs_weight_down` (or FullSim down) weights;
+nominal and up variations are unchanged.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d6_lepsf_floor` (PASS);
+`bash tests/audit/syntax_check.sh`.

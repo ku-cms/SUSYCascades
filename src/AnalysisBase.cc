@@ -2427,7 +2427,7 @@ double AnalysisBase<Base>::Get_El_BLP_over_COL(const ParticleList& els, int updo
     double SF = m_LepSFToolCascades.get_BLP_COL_SF(els[i].Pt(), els[i].Eta(), pdg, qual);
 
     if(updown != 0)
-      SF += updown * (m_LepSFToolCascades.get_BLP_COL_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolCascades.get_BLP_COL_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2450,7 +2450,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP(const ParticleList& els, int updow
 
     if(updown != 0)
       //ID_over_BLP_err should return 0.0 for bronze
-      SF += updown * (m_LepSFToolCascades.get_ID_BLP_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolCascades.get_ID_BLP_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2470,7 +2470,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID(const ParticleList& els, int updow
     
     if(updown != 0)
       // ISO_over_ID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolCascades.get_ISO_ID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_ISO_ID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2490,7 +2490,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID(const ParticleList& els, int updo
     if(updown != 0)
 
       //Prompt_over_ISOID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2510,7 +2510,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(const ParticleList& els, int 
     if(updown != 0)
 
       //should return 0 for gold or bronze
-      SF += updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2530,7 +2530,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(const ParticleList& els, int up
     if(updown != 0)
 
       //should return 0 for gold or silver
-      SF += updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2548,7 +2548,7 @@ double AnalysisBase<Base>::Get_Mu_BLP_over_COL(const ParticleList& mus, int updo
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_BLP_COL_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_BLP_COL_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_BLP_COL_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2564,7 +2564,7 @@ double AnalysisBase<Base>::Get_Mu_ID_over_BLP(const ParticleList& mus, int updow
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_ID_BLP_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_ID_BLP_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_ID_BLP_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2580,7 +2580,7 @@ double AnalysisBase<Base>::Get_Mu_ISO_over_ID(const ParticleList& mus, int updow
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_ISO_ID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_ISO_ID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_ISO_ID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2596,7 +2596,7 @@ double AnalysisBase<Base>::Get_Mu_Prompt_ISOID(const ParticleList& mus, int updo
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_Prompt_ISOID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2612,7 +2612,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(const ParticleList& mus, int 
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2628,7 +2628,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(const ParticleList& mus, int up
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2652,7 +2652,7 @@ double AnalysisBase<Base>::Get_El_BLP_over_COL_fs(const ParticleList& els, int u
     double SF = m_LepSFToolFastSim.get_BLP_COL_SF_fs(els[i].Pt(), els[i].Eta(), pdg, qual);
 
     if(updown != 0)
-      SF += updown * (m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2675,7 +2675,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP_fs(const ParticleList& els, int up
 
     if(updown != 0)
       //ID_over_BLP_err should return 0.0 for bronze
-      SF += updown * (m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2695,7 +2695,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID_fs(const ParticleList& els, int up
     
     if(updown != 0)
       // ISO_over_ID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2715,7 +2715,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(const ParticleList& els, int u
     if(updown != 0)
 
       //Prompt_over_ISOID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2735,7 +2735,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(const ParticleList& els, i
     if(updown != 0)
 
       //should return 0 for gold or bronze
-      SF += updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2755,7 +2755,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(const ParticleList& els, int
     if(updown != 0)
 
       //should return 0 for gold or silver
-      SF += updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2773,7 +2773,7 @@ double AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(const ParticleList& mus, int u
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_BLP_COL_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2789,7 +2789,7 @@ double AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(const ParticleList& mus, int up
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_ID_BLP_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2805,7 +2805,7 @@ double AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(const ParticleList& mus, int up
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_ISO_ID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2821,7 +2821,7 @@ double AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(const ParticleList& mus, int u
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2837,7 +2837,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(const ParticleList& mus, i
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2853,7 +2853,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(const ParticleList& mus, int
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;

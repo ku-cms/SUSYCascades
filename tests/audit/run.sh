@@ -19,13 +19,27 @@ rc=0
 sources_for(){
   sed -n 's|^// *SOURCES: *||p' "$H/$1.cc"
 }
+needs_for(){
+  sed -n 's|^// *NEEDS: *||p' "$H/$1.cc"
+}
 
 for t in "$H"/test_*.cc; do
   name="$(basename "$t" .cc)"
   [ -n "$1" ] && [ "$1" != "$name" ] && continue
   srcs=""
   for s in $(sources_for "$name"); do srcs="$srcs $SRC/$s"; done
-  if ! $CXX $FLAGS "$t" $srcs $LIBS -o "$OUT/$name" 2> "$OUT/$name.build.log"; then
+  extra_flags=""
+  for need in $(needs_for "$name"); do
+    if [ "$need" = "correctionlib" ]; then
+      if command -v correction >/dev/null 2>&1; then
+        extra_flags="$extra_flags $(correction config --cflags --ldflags --rpath)"
+      else
+        echo "[$name] SKIP (correctionlib not found)"
+        continue 2
+      fi
+    fi
+  done
+  if ! $CXX $FLAGS "$t" $srcs $LIBS $extra_flags -o "$OUT/$name" 2> "$OUT/$name.build.log"; then
     echo "[$name] BUILD FAILED"; tail -5 "$OUT/$name.build.log"; rc=1; continue
   fi
   "$OUT/$name" > "$OUT/$name.run.log" 2>&1; st=$?
