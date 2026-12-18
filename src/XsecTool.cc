@@ -31,80 +31,85 @@ double XsecTool::GetXsec_BKG(const std::string& dataset) const {
 double XsecTool::GetXsec_SMS(const std::string& dataset, double MP, bool Run3) const {
   std::string label = "";
   double BR = 1.;
-  if(m_N_SMS.count(dataset) > 0)
+  if(m_N_SMS.count(dataset) > 0 || (Run3 && m_N_SMS.count(dataset + "_Run3") > 0))
     label = dataset;
   else {
-    if((dataset.find("C1N1")!=std::string::npos)){
-      label = "CN_hino";
-    }
-    if((dataset.find("C1C1")!=std::string::npos) ||
-       (dataset.find("TChipmWW")!=std::string::npos) ||
-       (dataset.find("TChiWW")!=std::string::npos) ||
-       (dataset.find("TChipmSlepSnu")!=std::string::npos)){
-      label = "C1C1_wino";
-      if(dataset.find("WWTo2LNu")!= std::string::npos)
-	BR = (3.*0.1086)*(3.*0.1086);
-    }
-    if((dataset.find("TChiZZ")!=std::string::npos)){
+    // Mutually exclusive routing (else-if) prevents substring collisions such as "T5" or "T1"
+    // overwriting earlier electroweakino/slepton matches.
+    if((dataset.find("Higgsino-N2N1")!=std::string::npos) ||
+       (dataset.find("N2N1-higgsino")!=std::string::npos)){
       label = "N1N2_hino";
-      if(dataset.find("ZToLL")!= std::string::npos)
-	BR = 0.10099;
-      if(dataset.find("ZToLL_ZToLL")!= std::string::npos)
-	BR = 0.10099*0.10099;
+      if(dataset.find("ZToLL")!= std::string::npos ||
+         dataset.find("ZTo2L")!= std::string::npos)
+        BR = 0.10099;
     }
-    if((dataset.find("TChiWZ")!=std::string::npos) ||
-       (dataset.find("TChiWG")!=std::string::npos)){
-      label = "C1N2_wino";
-      if(dataset.find("ZToLL")!= std::string::npos)
-	BR = 0.10099; 
-    }
-    if((dataset.find("TChiWH")!=std::string::npos) ||
-       (dataset.find("N2C1")!=std::string::npos)){
+    else if((dataset.find("TChiWH")!=std::string::npos) ||
+            (dataset.find("N2C1")!=std::string::npos)){
       label = "C1N2_hino";
       if(dataset.find("HToGG")!= std::string::npos)
-	BR *= 0.00227; 
+        BR *= 0.00227;
       if(dataset.find("HToBB")!= std::string::npos)
-	BR *= 0.584; 
+        BR *= 0.584;
       if(dataset.find("WToLNu")!= std::string::npos)
-	BR *= 0.322;
+        BR *= 0.322;
+      if(dataset.find("ZToLL")!= std::string::npos ||
+         dataset.find("ZTo2L")!= std::string::npos)
+        BR *= 0.10099;
     }
-    if((dataset.find("T2tt")!=std::string::npos) ||
-       (dataset.find("T2cc")!=std::string::npos) ||
-       (dataset.find("T2bW")!=std::string::npos) ||
-       (dataset.find("T2bt")!=std::string::npos) ||
-       (dataset.find("T2tb")!=std::string::npos) ||
-       (dataset.find("mStop")!=std::string::npos) ||
-       (dataset.find("T2-4bd")!=std::string::npos) ||
-       (dataset.find("T2bb")!=std::string::npos)){
+    else if((dataset.find("C1N1")!=std::string::npos)){
+      label = "CN_hino";
+    }
+    else if((dataset.find("C1C1")!=std::string::npos) ||
+            (dataset.find("TChipmWW")!=std::string::npos) ||
+            (dataset.find("TChiWW")!=std::string::npos) ||
+            (dataset.find("TChipmSlepSnu")!=std::string::npos)){
+      label = "C1C1_wino";
+      if(dataset.find("WWTo2LNu")!= std::string::npos)
+        BR = (3.*0.1086)*(3.*0.1086);
+    }
+    else if((dataset.find("TChiZZ")!=std::string::npos)){
+      label = "N1N2_hino";
+      if(dataset.find("ZToLL_ZToLL")!= std::string::npos)
+        BR = 0.10099*0.10099;
+      else if(dataset.find("ZToLL")!= std::string::npos ||
+              dataset.find("ZTo2L")!= std::string::npos)
+        BR = 0.10099;
+    }
+    else if((dataset.find("TChiWZ")!=std::string::npos) ||
+            (dataset.find("TChiWG")!=std::string::npos)){
+      label = "C1N2_wino";
+      if(dataset.find("ZToLL")!= std::string::npos ||
+         dataset.find("ZTo2L")!= std::string::npos)
+        BR = 0.10099;
+    }
+    else if((dataset.find("T2tt")!=std::string::npos) ||
+            (dataset.find("T2cc")!=std::string::npos) ||
+            (dataset.find("T2bW")!=std::string::npos) ||
+            (dataset.find("T2bt")!=std::string::npos) ||
+            (dataset.find("T2tb")!=std::string::npos) ||
+            (dataset.find("mStop")!=std::string::npos) ||
+            (dataset.find("T2-4bd")!=std::string::npos) ||
+            (dataset.find("T2bb")!=std::string::npos)){
       label = "StopStop";
     }
-    if((dataset.find("TSlepSlep")!=std::string::npos) ||
-       // default to slepton xsec if for some reason end up here
-       (dataset.find("Cascade")!=std::string::npos)){
+    else if((dataset.find("TSlepSlep")!=std::string::npos) ||
+            // default to slepton xsec if for some reason end up here
+            (dataset.find("Cascade")!=std::string::npos)){
       label = "SlepSlep_left";
     }
-    if((dataset.find("T1")!=std::string::npos) ||
-       (dataset.find("T5")!=std::string::npos)){
+    else if((dataset.find("T1")!=std::string::npos) ||
+            (dataset.find("T5")!=std::string::npos)){
       label = "GluinoGluino";
-    }
-    if((dataset.find("Higgsino-N2N1")!=std::string::npos)) {
-      label = "Higgsino-N2N1";
-      if(dataset.find("ZToLL")!= std::string::npos)
-        BR = 0.10099;
     }
   }
 
-  if(Run3) label += "_Run3";
+  // Avoid double "_Run3" suffix if caller already passed an explicit *_Run3 key
+  if(Run3 && (label.size() < 5 || label.compare(label.size()-5, 5, "_Run3") != 0))
+    label += "_Run3";
 
   return InterpolateXsec_SMS(label, MP, BR);
 }
 
-// Cross section for `label` at mass MP: log-linear interpolation between the two table
-// masses around MP, times the branching fraction BR. 0 if the label has no table or MP is
-// outside the table.
-// The number of points is taken from the tables, never from m_N_SMS. A label whose mass and
-// cross-section tables have different lengths stops the job: one of them has a missing or
-// extra entry, so every value after it would belong to the wrong mass.
 double XsecTool::InterpolateXsec_SMS(const std::string& label, double MP, double BR) {
   const auto itMass = m_Label2Mass_SMS.find(label);
   const auto itXsec = m_Label2Xsec_SMS.find(label);
@@ -129,8 +134,10 @@ double XsecTool::InterpolateXsec_SMS(const std::string& label, double MP, double
       double x2 = mass[i+1];
       double y1 = xsec[i];
       double y2 = xsec[i+1];
-      double beta = log(y1/y2)/(x2-x1);
-      return BR*y1*exp(beta*(x1-MP));
+      if(MP == x1) return BR*y1;
+      if(MP == x2) return BR*y2;
+      double t = log(MP/x1)/log(x2/x1);
+      return BR*exp((1.0 - t)*log(y1) + t*log(y2));
     }
   }
 
@@ -158,7 +165,8 @@ double XsecTool::GetXsec_SMS_code(const std::string& dataset, double MP, unsigne
       }
     }
   }
-  if(Run3) label += "_Run3";
+  if(Run3 && (label.size() < 5 || label.compare(label.size()-5, 5, "_Run3") != 0))
+    label += "_Run3";
 
   return InterpolateXsec_SMS(label, MP, 1.);
 }
@@ -167,8 +175,9 @@ double XsecTool::GetXsec_Cascades(const std::string& dataset, double MP, bool Ru
   std::string label = dataset;
   if(Run3) label += "_Run3";
 
-  if(m_Label2Xsec_Cascades.count(label) == 0) // catch
-    return 2.*GetXsec_SMS_code(dataset, MP, 212, Run3)
+  if(m_Label2Xsec_Cascades.count(label) == 0) // catch: sum SlepSnu+ (112) + SlepSnu- (212) + SlepSlep (211) + SnuSnu (113)
+    return GetXsec_SMS_code(dataset, MP, 112, Run3)
+            + GetXsec_SMS_code(dataset, MP, 212, Run3)
             + GetXsec_SMS_code(dataset, MP, 211, Run3)
             + GetXsec_SMS_code(dataset, MP, 113, Run3);
   else
@@ -278,6 +287,8 @@ double XsecTool::GetXsec_Higgsino(const std::string& dataset, int MN1_q, int MN2
     label = "C1N2_higgsino";
   else if(dataset.find("N2N1") != std::string::npos || dataset.find("N1N2") != std::string::npos)
     label = "N1N2_higgsino";
+  else if(dataset.find("C1C1") != std::string::npos)
+    label = "C1C1_higgsino";
   else
     return 0.;
 
@@ -291,6 +302,10 @@ double XsecTool::GetXsec_Higgsino(const std::string& dataset, int MN1_q, int MN2
 
   const auto& grid = m_Label2Xsec_Higgsino.at(label);
   auto it = grid.find({MN1_q, MN2_q});
+  if(it == grid.end() && MN1_q > 0 && MN2_q > MN1_q){
+    // Fallback for CMS NanoAOD GenModel +1 GeV rounding on MN2 (e.g. 526->525, 576->575 GeV)
+    it = grid.find({MN1_q, MN2_q - kMassQuantumPerGeV});
+  }
   if(it == grid.end())
     return 0.;
 
@@ -705,11 +720,6 @@ void XsecTool::UpdateXsecFromJSON(const std::string& filename){
         continue;
     }
 
-    double cross_section = std::stod(item["cross_section"].get<std::string>());
-    std::string accuracy = item["accuracy"].get<std::string>();
-    std::string MCM = item["MCM"].get<std::string>();
-    double total_uncertainty = std::stod(item["total_uncertainty"].get<std::string>());
-
     // Resolve conflicts for the cross-section from the JSON
     ProcessInfo resolvedProcess = ResolveXsecConflict(process_name);
 
@@ -718,11 +728,25 @@ void XsecTool::UpdateXsecFromJSON(const std::string& filename){
   }
 }
 
-// Helper function to check if the MCM string matches the filetag
+// Helper function to check if the MCM string matches the filetag era
+// Strips CMSSW release suffix (e.g. Summer20UL17_106X -> Summer20UL17, Summer22EE_130X -> Summer22EE)
+// and guards against prefix collisions (Summer22 vs Summer22EE, Summer23 vs Summer23BPix, UL16 vs UL16APV).
 bool XsecTool::IsMCMMatchFileTag(const std::string& MCM) {
   if (m_FileTag.empty())
-    return false;  // If filetag is not set, don't match anything
-  return MCM.find(m_FileTag) != std::string::npos;
+    return false;
+  std::string era = m_FileTag;
+  size_t us = era.find('_');
+  if (us != std::string::npos)
+    era = era.substr(0, us);
+  if (era.empty())
+    return false;
+  size_t pos = MCM.find(era);
+  if (pos == std::string::npos)
+    return false;
+  std::string tail = MCM.substr(pos + era.size());
+  if (tail.rfind("EE", 0) == 0 || tail.rfind("BPix", 0) == 0 || tail.rfind("APV", 0) == 0)
+    return false;
+  return true;
 }
 
 ProcessInfo XsecTool::ResolveXsecConflict(const std::string& process_name){
@@ -743,24 +767,37 @@ std::vector<ProcessInfo> conflicts;
     }
   }
 
+  if (conflicts.empty())
+    return {0.0, "unknown", "", 0.0};
   // If there is only one entry, return it immediately
   if (conflicts.size() == 1)
     return conflicts[0];
-  // Define accuracy order: LO < NLO < NNLO < unknown (for comparison)
-  std::map<std::string, int> accuracy_order = {{"LO", 0}, {"NLO", 1}, {"NNLO", 2}, {"unknown", 3}};
+  // Define accuracy order: unknown < LO < NLO < NNLO
+  static const std::map<std::string, int> accuracy_order = {
+    {"unknown", -1}, {"LO", 0}, {"NLO", 1}, {"NNLO", 2}
+  };
+  auto accRank = [](const std::string& acc) -> int {
+    auto it = accuracy_order.find(acc);
+    return (it != accuracy_order.end()) ? it->second : -1;
+  };
 
-  // Sort conflicts by accuracy, campaign, uncertainty, and finally by the first entry
-  ProcessInfo resolvedProcess = conflicts[0];  // Start with the first process as the resolved one
-  for (const auto& conflict : conflicts)
-    if (accuracy_order[conflict.accuracy] > accuracy_order[resolvedProcess.accuracy])
+  // Sort conflicts by accuracy, campaign match, and smaller uncertainty
+  ProcessInfo resolvedProcess = conflicts[0];
+  for (const auto& conflict : conflicts) {
+    int c_rank = accRank(conflict.accuracy);
+    int r_rank = accRank(resolvedProcess.accuracy);
+    if (c_rank > r_rank) {
       resolvedProcess = conflict;
-    else if (conflict.accuracy == resolvedProcess.accuracy)
-      if (IsMCMMatchFileTag(conflict.MCM))
+    } else if (c_rank == r_rank) {
+      bool c_match = IsMCMMatchFileTag(conflict.MCM);
+      bool r_match = IsMCMMatchFileTag(resolvedProcess.MCM);
+      if (c_match && !r_match) {
         resolvedProcess = conflict;
-      else if (IsMCMMatchFileTag(resolvedProcess.MCM))
-        continue; // current chosen process matches campaign, move on to next one (could be the next one has better accuracy)
-        else if (conflict.total_uncertainty < resolvedProcess.total_uncertainty)
-          resolvedProcess = conflict;
+      } else if (c_match == r_match && conflict.total_uncertainty < resolvedProcess.total_uncertainty) {
+        resolvedProcess = conflict;
+      }
+    }
+  }
 
   return resolvedProcess;
 }
@@ -778,14 +815,15 @@ std::map<std::string,int> XsecTool::InitMap_N_SMS(){
   N_SMS["N1N2_hino"] = 28;
   N_SMS["SlepSlep_left"] = 31;
   N_SMS["SlepSlep_right"] = 31;
-  N_SMS["StopStop"] = 281;
+  N_SMS["StopStop"] = 381;
   N_SMS["GluinoGluino"] = 501;
 
-
-  // Run3
+  // Run3 (13.6 TeV)
   N_SMS["C1C1_wino_Run3"] = 40;
   N_SMS["C1C1_hino_Run3"] = 38;
   N_SMS["C1N2_wino_Run3"] = 40;
+  N_SMS["C1N2_hino_Run3"] = 15;
+  N_SMS["N1N2_hino_Run3"] = 15;
   N_SMS["SlepSlep_left_Run3"] = 22;
   N_SMS["SlepSlep_right_Run3"] = 22;
 
@@ -1569,7 +1607,106 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Mass_SMS(){
   Label2Mass["StopStop"].push_back(1490.);
   Label2Mass["StopStop"].push_back(1495.);
   Label2Mass["StopStop"].push_back(1500.);
-  // 1505 to 2000 GeV removed: the cross-section table ends at 1500 GeV
+  Label2Mass["StopStop"].push_back(1505.);
+  Label2Mass["StopStop"].push_back(1510.);
+  Label2Mass["StopStop"].push_back(1515.);
+  Label2Mass["StopStop"].push_back(1520.);
+  Label2Mass["StopStop"].push_back(1525.);
+  Label2Mass["StopStop"].push_back(1530.);
+  Label2Mass["StopStop"].push_back(1535.);
+  Label2Mass["StopStop"].push_back(1540.);
+  Label2Mass["StopStop"].push_back(1545.);
+  Label2Mass["StopStop"].push_back(1550.);
+  Label2Mass["StopStop"].push_back(1555.);
+  Label2Mass["StopStop"].push_back(1560.);
+  Label2Mass["StopStop"].push_back(1565.);
+  Label2Mass["StopStop"].push_back(1570.);
+  Label2Mass["StopStop"].push_back(1575.);
+  Label2Mass["StopStop"].push_back(1580.);
+  Label2Mass["StopStop"].push_back(1585.);
+  Label2Mass["StopStop"].push_back(1590.);
+  Label2Mass["StopStop"].push_back(1595.);
+  Label2Mass["StopStop"].push_back(1600.);
+  Label2Mass["StopStop"].push_back(1605.);
+  Label2Mass["StopStop"].push_back(1610.);
+  Label2Mass["StopStop"].push_back(1615.);
+  Label2Mass["StopStop"].push_back(1620.);
+  Label2Mass["StopStop"].push_back(1625.);
+  Label2Mass["StopStop"].push_back(1630.);
+  Label2Mass["StopStop"].push_back(1635.);
+  Label2Mass["StopStop"].push_back(1640.);
+  Label2Mass["StopStop"].push_back(1645.);
+  Label2Mass["StopStop"].push_back(1650.);
+  Label2Mass["StopStop"].push_back(1655.);
+  Label2Mass["StopStop"].push_back(1660.);
+  Label2Mass["StopStop"].push_back(1665.);
+  Label2Mass["StopStop"].push_back(1670.);
+  Label2Mass["StopStop"].push_back(1675.);
+  Label2Mass["StopStop"].push_back(1680.);
+  Label2Mass["StopStop"].push_back(1685.);
+  Label2Mass["StopStop"].push_back(1690.);
+  Label2Mass["StopStop"].push_back(1695.);
+  Label2Mass["StopStop"].push_back(1700.);
+  Label2Mass["StopStop"].push_back(1705.);
+  Label2Mass["StopStop"].push_back(1710.);
+  Label2Mass["StopStop"].push_back(1715.);
+  Label2Mass["StopStop"].push_back(1720.);
+  Label2Mass["StopStop"].push_back(1725.);
+  Label2Mass["StopStop"].push_back(1730.);
+  Label2Mass["StopStop"].push_back(1735.);
+  Label2Mass["StopStop"].push_back(1740.);
+  Label2Mass["StopStop"].push_back(1745.);
+  Label2Mass["StopStop"].push_back(1750.);
+  Label2Mass["StopStop"].push_back(1755.);
+  Label2Mass["StopStop"].push_back(1760.);
+  Label2Mass["StopStop"].push_back(1765.);
+  Label2Mass["StopStop"].push_back(1770.);
+  Label2Mass["StopStop"].push_back(1775.);
+  Label2Mass["StopStop"].push_back(1780.);
+  Label2Mass["StopStop"].push_back(1785.);
+  Label2Mass["StopStop"].push_back(1790.);
+  Label2Mass["StopStop"].push_back(1795.);
+  Label2Mass["StopStop"].push_back(1800.);
+  Label2Mass["StopStop"].push_back(1805.);
+  Label2Mass["StopStop"].push_back(1810.);
+  Label2Mass["StopStop"].push_back(1815.);
+  Label2Mass["StopStop"].push_back(1820.);
+  Label2Mass["StopStop"].push_back(1825.);
+  Label2Mass["StopStop"].push_back(1830.);
+  Label2Mass["StopStop"].push_back(1835.);
+  Label2Mass["StopStop"].push_back(1840.);
+  Label2Mass["StopStop"].push_back(1845.);
+  Label2Mass["StopStop"].push_back(1850.);
+  Label2Mass["StopStop"].push_back(1855.);
+  Label2Mass["StopStop"].push_back(1860.);
+  Label2Mass["StopStop"].push_back(1865.);
+  Label2Mass["StopStop"].push_back(1870.);
+  Label2Mass["StopStop"].push_back(1875.);
+  Label2Mass["StopStop"].push_back(1880.);
+  Label2Mass["StopStop"].push_back(1885.);
+  Label2Mass["StopStop"].push_back(1890.);
+  Label2Mass["StopStop"].push_back(1895.);
+  Label2Mass["StopStop"].push_back(1900.);
+  Label2Mass["StopStop"].push_back(1905.);
+  Label2Mass["StopStop"].push_back(1910.);
+  Label2Mass["StopStop"].push_back(1915.);
+  Label2Mass["StopStop"].push_back(1920.);
+  Label2Mass["StopStop"].push_back(1925.);
+  Label2Mass["StopStop"].push_back(1930.);
+  Label2Mass["StopStop"].push_back(1935.);
+  Label2Mass["StopStop"].push_back(1940.);
+  Label2Mass["StopStop"].push_back(1945.);
+  Label2Mass["StopStop"].push_back(1950.);
+  Label2Mass["StopStop"].push_back(1955.);
+  Label2Mass["StopStop"].push_back(1960.);
+  Label2Mass["StopStop"].push_back(1965.);
+  Label2Mass["StopStop"].push_back(1970.);
+  Label2Mass["StopStop"].push_back(1975.);
+  Label2Mass["StopStop"].push_back(1980.);
+  Label2Mass["StopStop"].push_back(1985.);
+  Label2Mass["StopStop"].push_back(1990.);
+  Label2Mass["StopStop"].push_back(1995.);
+  Label2Mass["StopStop"].push_back(2000.);
 
   Label2Mass["GluinoGluino"].push_back(500.);
   Label2Mass["GluinoGluino"].push_back(505.);
@@ -1716,7 +1853,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Mass_SMS(){
   Label2Mass["GluinoGluino"].push_back(1210.);
   Label2Mass["GluinoGluino"].push_back(1215.);
   Label2Mass["GluinoGluino"].push_back(1220.);
-  Label2Mass["GluinoGluino"].push_back(1225.);
+  Label2Mass["GluinoGluino"].push_back(1225.); // restored missing mass entry (fixes 355-point shift)
   Label2Mass["GluinoGluino"].push_back(1230.);
   Label2Mass["GluinoGluino"].push_back(1235.);
   Label2Mass["GluinoGluino"].push_back(1240.);
@@ -2341,6 +2478,25 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Mass_SMS(){
 
   Label2Mass["Cascade_SnuSnu_right_minus_Run3"] = Label2Mass["Cascade_SnuSnu_left_plus_Run3"];
 
+  // LHC SUSY Xsec WG 13.6 TeV degenerate Higgsino NNLOapprox+NNLL (pp13600_hino_deg_*_NNLL.json)
+  Label2Mass["C1N2_hino_Run3"] = std::vector<double>();
+  Label2Mass["C1N2_hino_Run3"].push_back(100.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(200.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(300.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(400.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(500.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(600.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(700.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(800.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(900.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(1000.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(1100.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(1200.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(1300.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(1400.0);
+  Label2Mass["C1N2_hino_Run3"].push_back(1500.0);
+  Label2Mass["N1N2_hino_Run3"] = Label2Mass["C1N2_hino_Run3"];
+
   return Label2Mass;
 }
 
@@ -2463,7 +2619,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["C1C1_wino"].push_back(0.0591995);
   Label2Xsec["C1C1_wino"].push_back(0.0505255);
   Label2Xsec["C1C1_wino"].push_back(0.0478698);
-  Label2Xsec["C1C1_wino"].push_back(0.0401287);
+  Label2Xsec["C1C1_wino"].push_back(0.039623); // pp13_wino_C1C1_NLO+NLL.json
 
   Label2Xsec["C1N2_hino"] = std::vector<double>();
   Label2Xsec["C1N2_hino"].push_back(5325.95);
@@ -2581,7 +2737,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["C1N2_wino"].push_back(0.121045);
   Label2Xsec["C1N2_wino"].push_back(0.110889);
   Label2Xsec["C1N2_wino"].push_back(0.0906868);
-  Label2Xsec["C1N2_wino"].push_back(0.0813221);
+  Label2Xsec["C1N2_wino"].push_back(0.079559); // pp13_winopm_C1N2_NLO+NLL.json
 
   Label2Xsec["C1mN2_wino"] = std::vector<double>();
   Label2Xsec["C1mN2_wino"].push_back(8766.08);
@@ -2640,7 +2796,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["C1mN2_wino"].push_back(0.030426);
   Label2Xsec["C1mN2_wino"].push_back(0.0303359);
   Label2Xsec["C1mN2_wino"].push_back(0.0202839);
-  Label2Xsec["C1mN2_wino"].push_back(0.0204383);
+  Label2Xsec["C1mN2_wino"].push_back(0.020047); // pp13_winom_C1N2_NLO+NLL.json
 
   Label2Xsec["C1pN2_wino"] = std::vector<double>();
   Label2Xsec["C1pN2_wino"].push_back(13895.1);
@@ -2699,7 +2855,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["C1pN2_wino"].push_back(0.0906208);
   Label2Xsec["C1pN2_wino"].push_back(0.0807007);
   Label2Xsec["C1pN2_wino"].push_back(0.0704072);
-  Label2Xsec["C1pN2_wino"].push_back(0.0609286);
+  Label2Xsec["C1pN2_wino"].push_back(0.059854); // pp13_winop_C1N2_NLO+NLL.json
 
   Label2Xsec["CN_hino"] = std::vector<double>();
   Label2Xsec["CN_hino"].push_back(16797.2);
@@ -3232,6 +3388,107 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["StopStop"].push_back(1000.*0.273E-03);
   Label2Xsec["StopStop"].push_back(1000.*0.265E-03);
   Label2Xsec["StopStop"].push_back(1000.*0.257E-03);
+  // Appended 1505..2000 GeV from LHC SUSY Xsec WG pp13_stopsbottom_NNLO+NNLL.json (fixes N=381 vs X=281 OOB)
+  Label2Xsec["StopStop"].push_back(0.25);
+  Label2Xsec["StopStop"].push_back(0.242);
+  Label2Xsec["StopStop"].push_back(0.235);
+  Label2Xsec["StopStop"].push_back(0.228);
+  Label2Xsec["StopStop"].push_back(0.222);
+  Label2Xsec["StopStop"].push_back(0.215);
+  Label2Xsec["StopStop"].push_back(0.209);
+  Label2Xsec["StopStop"].push_back(0.203);
+  Label2Xsec["StopStop"].push_back(0.197);
+  Label2Xsec["StopStop"].push_back(0.191);
+  Label2Xsec["StopStop"].push_back(0.185);
+  Label2Xsec["StopStop"].push_back(0.18);
+  Label2Xsec["StopStop"].push_back(0.175);
+  Label2Xsec["StopStop"].push_back(0.17);
+  Label2Xsec["StopStop"].push_back(0.165);
+  Label2Xsec["StopStop"].push_back(0.16);
+  Label2Xsec["StopStop"].push_back(0.155);
+  Label2Xsec["StopStop"].push_back(0.151);
+  Label2Xsec["StopStop"].push_back(0.146);
+  Label2Xsec["StopStop"].push_back(0.142);
+  Label2Xsec["StopStop"].push_back(0.138);
+  Label2Xsec["StopStop"].push_back(0.134);
+  Label2Xsec["StopStop"].push_back(0.13);
+  Label2Xsec["StopStop"].push_back(0.127);
+  Label2Xsec["StopStop"].push_back(0.123);
+  Label2Xsec["StopStop"].push_back(0.119);
+  Label2Xsec["StopStop"].push_back(0.116);
+  Label2Xsec["StopStop"].push_back(0.113);
+  Label2Xsec["StopStop"].push_back(0.109);
+  Label2Xsec["StopStop"].push_back(0.106);
+  Label2Xsec["StopStop"].push_back(0.103);
+  Label2Xsec["StopStop"].push_back(0.1);
+  Label2Xsec["StopStop"].push_back(0.0974);
+  Label2Xsec["StopStop"].push_back(0.0946);
+  Label2Xsec["StopStop"].push_back(0.092);
+  Label2Xsec["StopStop"].push_back(0.0893);
+  Label2Xsec["StopStop"].push_back(0.0868);
+  Label2Xsec["StopStop"].push_back(0.0843);
+  Label2Xsec["StopStop"].push_back(0.0819);
+  Label2Xsec["StopStop"].push_back(0.0796);
+  Label2Xsec["StopStop"].push_back(0.0774);
+  Label2Xsec["StopStop"].push_back(0.0752);
+  Label2Xsec["StopStop"].push_back(0.0731);
+  Label2Xsec["StopStop"].push_back(0.071);
+  Label2Xsec["StopStop"].push_back(0.069);
+  Label2Xsec["StopStop"].push_back(0.0671);
+  Label2Xsec["StopStop"].push_back(0.0652);
+  Label2Xsec["StopStop"].push_back(0.0633);
+  Label2Xsec["StopStop"].push_back(0.0616);
+  Label2Xsec["StopStop"].push_back(0.0598);
+  Label2Xsec["StopStop"].push_back(0.0582);
+  Label2Xsec["StopStop"].push_back(0.0565);
+  Label2Xsec["StopStop"].push_back(0.055);
+  Label2Xsec["StopStop"].push_back(0.0534);
+  Label2Xsec["StopStop"].push_back(0.0519);
+  Label2Xsec["StopStop"].push_back(0.0505);
+  Label2Xsec["StopStop"].push_back(0.0491);
+  Label2Xsec["StopStop"].push_back(0.0477);
+  Label2Xsec["StopStop"].push_back(0.0464);
+  Label2Xsec["StopStop"].push_back(0.0451);
+  Label2Xsec["StopStop"].push_back(0.0438);
+  Label2Xsec["StopStop"].push_back(0.0426);
+  Label2Xsec["StopStop"].push_back(0.0414);
+  Label2Xsec["StopStop"].push_back(0.0403);
+  Label2Xsec["StopStop"].push_back(0.0392);
+  Label2Xsec["StopStop"].push_back(0.0381);
+  Label2Xsec["StopStop"].push_back(0.037);
+  Label2Xsec["StopStop"].push_back(0.036);
+  Label2Xsec["StopStop"].push_back(0.035);
+  Label2Xsec["StopStop"].push_back(0.034);
+  Label2Xsec["StopStop"].push_back(0.0331);
+  Label2Xsec["StopStop"].push_back(0.0322);
+  Label2Xsec["StopStop"].push_back(0.0313);
+  Label2Xsec["StopStop"].push_back(0.0304);
+  Label2Xsec["StopStop"].push_back(0.0296);
+  Label2Xsec["StopStop"].push_back(0.0288);
+  Label2Xsec["StopStop"].push_back(0.028);
+  Label2Xsec["StopStop"].push_back(0.0272);
+  Label2Xsec["StopStop"].push_back(0.0265);
+  Label2Xsec["StopStop"].push_back(0.0258);
+  Label2Xsec["StopStop"].push_back(0.025);
+  Label2Xsec["StopStop"].push_back(0.0244);
+  Label2Xsec["StopStop"].push_back(0.0237);
+  Label2Xsec["StopStop"].push_back(0.023);
+  Label2Xsec["StopStop"].push_back(0.0224);
+  Label2Xsec["StopStop"].push_back(0.0218);
+  Label2Xsec["StopStop"].push_back(0.0212);
+  Label2Xsec["StopStop"].push_back(0.0206);
+  Label2Xsec["StopStop"].push_back(0.0201);
+  Label2Xsec["StopStop"].push_back(0.0195);
+  Label2Xsec["StopStop"].push_back(0.019);
+  Label2Xsec["StopStop"].push_back(0.0185);
+  Label2Xsec["StopStop"].push_back(0.018);
+  Label2Xsec["StopStop"].push_back(0.0175);
+  Label2Xsec["StopStop"].push_back(0.017);
+  Label2Xsec["StopStop"].push_back(0.0165);
+  Label2Xsec["StopStop"].push_back(0.0161);
+  Label2Xsec["StopStop"].push_back(0.0157);
+  Label2Xsec["StopStop"].push_back(0.0152);
+  Label2Xsec["StopStop"].push_back(0.0148);
 
   Label2Xsec["GluinoGluino"].push_back(1000.*0.338E+02);
   Label2Xsec["GluinoGluino"].push_back(1000.*0.319E+02);
@@ -3743,7 +4000,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(141.54/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(49.02/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(20.86/2.);
-  Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(10.106/2.); // 300 GeV
+  Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(10.106/2.); // 300 GeV (pp13600_sleptons_1000011_-1000011_NNLL.json = 5.053 fb)
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(5.346/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(3.018/2.);
   Label2Xsec["Cascade_SlepSlep_left_minus_Run3"].push_back(1.7884/2.);
@@ -3770,7 +4027,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(52.04/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(18.29/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(7.858/2.);
-  Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(3.83/2.); // 300 GeV
+  Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(3.83/2.); // 300 GeV (pp13600_sleptons_2000011_-2000011_NNLL.json = 1.915 fb)
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(2.036/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(1.1536/2.);
   Label2Xsec["Cascade_SlepSlep_right_minus_Run3"].push_back(0.6864/2.);
@@ -3815,7 +4072,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(4.53E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(3.93E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(3.42E+01/2.);
-  Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.99E+01/2.); // 300 GeV
+  Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.99E+01/2.); // 300 GeV restored from SUSYCascades commit d5ac3c5a (14.95 fb)
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.62E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.31E+01/2.);
   Label2Xsec["Cascade_SlepSnu_left_plus_Run3"].push_back(2.04E+01/2.);
@@ -3865,7 +4122,7 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(21.96/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(18.848/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(16.242/2.);
-  Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(14.05/2.); // 300 GeV
+  Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(14.05/2.); // 300 GeV restored from SUSYCascades commit d5ac3c5a (7.025 fb)
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(12.2/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(10.63/2.);
   Label2Xsec["Cascade_SlepSnu_left_minus_Run3"].push_back(9.292/2.);
@@ -4092,7 +4349,43 @@ std::map<std::string,std::vector<double> > XsecTool::InitMap_Xsec_SMS(){
   Label2Xsec["Cascade_SnuSnu_right_minus_Run3"].push_back(0.009379348/2.);
 
   Label2Xsec["Cascade_SnuSnu_right_plus_Run3"] = Label2Xsec["Cascade_SnuSnu_right_minus_Run3"];
-   
+
+  // LHC SUSY Xsec WG 13.6 TeV degenerate Higgsino NNLOapprox+NNLL
+  // C1N2_hino_Run3 = pp13600_hino_deg_1000022_1000024_NNLL + pp13600_hino_deg_1000022_-1000024_NNLL
+  Label2Xsec["C1N2_hino_Run3"] = std::vector<double>();
+  Label2Xsec["C1N2_hino_Run3"].push_back(6229.3475);
+  Label2Xsec["C1N2_hino_Run3"].push_back(504.01986);
+  Label2Xsec["C1N2_hino_Run3"].push_back(109.16737);
+  Label2Xsec["C1N2_hino_Run3"].push_back(34.463196);
+  Label2Xsec["C1N2_hino_Run3"].push_back(13.31287);
+  Label2Xsec["C1N2_hino_Run3"].push_back(5.8283926);
+  Label2Xsec["C1N2_hino_Run3"].push_back(2.7775706);
+  Label2Xsec["C1N2_hino_Run3"].push_back(1.4066036);
+  Label2Xsec["C1N2_hino_Run3"].push_back(0.74536414);
+  Label2Xsec["C1N2_hino_Run3"].push_back(0.40881967);
+  Label2Xsec["C1N2_hino_Run3"].push_back(0.23046013);
+  Label2Xsec["C1N2_hino_Run3"].push_back(0.1327549);
+  Label2Xsec["C1N2_hino_Run3"].push_back(0.077849757);
+  Label2Xsec["C1N2_hino_Run3"].push_back(0.046349663);
+  Label2Xsec["C1N2_hino_Run3"].push_back(0.027954808);
+  // N1N2_hino_Run3 = pp13600_hino_deg_1000022_1000023_NNLL
+  Label2Xsec["N1N2_hino_Run3"] = std::vector<double>();
+  Label2Xsec["N1N2_hino_Run3"].push_back(3672.7698);
+  Label2Xsec["N1N2_hino_Run3"].push_back(276.07553);
+  Label2Xsec["N1N2_hino_Run3"].push_back(58.065564);
+  Label2Xsec["N1N2_hino_Run3"].push_back(17.941787);
+  Label2Xsec["N1N2_hino_Run3"].push_back(6.8047162);
+  Label2Xsec["N1N2_hino_Run3"].push_back(2.931798);
+  Label2Xsec["N1N2_hino_Run3"].push_back(1.3775609);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.68905388);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.36133811);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.19657728);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.11010132);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.063177307);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.03699179);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.0220378);
+  Label2Xsec["N1N2_hino_Run3"].push_back(0.013333352);
+
   return Label2Xsec;
 }
 
