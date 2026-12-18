@@ -1534,12 +1534,12 @@ bool AnalysisBase<Base>::FastSimEventVeto(const ParticleList& GenJets){
                 std::is_member_object_pointer<decltype(&Base::Jet_eta)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Jet_phi)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Jet_mass)>::value &&
-                std::is_member_object_pointer<decltype(&Base::Jet_chEmEF)>::value){
+                std::is_member_object_pointer<decltype(&Base::Jet_chHEF)>::value){
     ParticleList jets;
     for(int i = 0; i < this->nJet; i++){
       if(this->Jet_pt[i] < 20. || fabs(this->Jet_eta[i]) > 2.5)
         continue;  
-      if(this->Jet_chEmEF[i] > 0.1)
+      if(this->Jet_chHEF[i] > 0.1)
         continue;
   
       Particle jet;
@@ -1554,7 +1554,7 @@ bool AnalysisBase<Base>::FastSimEventVeto(const ParticleList& GenJets){
   		     this->Jet_phi[i], mass);
       jets.push_back(jet);
     }
-    jets.RemoveOverlap(GenJets, 0.3);
+    jets = jets.RemoveOverlap(GenJets, 0.3);
     if(jets.size() > 0)
       return false;
   }

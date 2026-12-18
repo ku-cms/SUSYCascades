@@ -1051,3 +1051,17 @@ UL slices: zero diff.
 **Verification.** Clean build `make clean && make cmssw -j 8` (required due to
 `include/JvmApplication.hh` edit; 0 errors, 0 new warnings);
 `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b9_jvm_phi` (Red -> Green PASS).
+
+## P2A-8 (`B10`): Fix `FastSimEventVeto` (`Jet_chHEF` and capture `RemoveOverlap`)
+
+**Root cause.** `AnalysisBase::FastSimEventVeto` (`src/AnalysisBase.cc:1530-1560`) checked
+`Jet_chEmEF` instead of `Jet_chHEF` (charged hadron energy fraction) and discarded the
+return value of `const` method `jets.RemoveOverlap(GenJets, 0.3)`.
+
+**Fix.** Switch `Jet_chEmEF` to `Jet_chHEF` in both the `if constexpr` guard and body, and
+assign `jets = jets.RemoveOverlap(GenJets, 0.3);`.
+
+**Expected output delta.** Only `FastSimEventVeto` branch changes (moves from mostly
+`false` to mostly `true`).
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
