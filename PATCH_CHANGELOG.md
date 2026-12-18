@@ -1015,3 +1015,19 @@ JER RNG seed bit-pattern.
 **Expected output delta.** Strict zero diff across all slices.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-6 (`B7`): Gate UL jet ID cut in `NANOULBase::GetJetsMET` with `id > 0`
+
+**Root cause.** `NANOULBase::GetJetsMET` (`src/AnalysisBase.cc:4475`) unconditionally
+applied the TightLepVeto-like jet ID cut regardless of the `id` argument, even when
+called with `id = -1` for `Jets_noID`, making `Jets_noID == Jets` and
+`EventFlag_FailJetID` always `false` in UL.
+
+**Fix.** Gate the UL jet ID cut with `id > 0 && (...)`, matching `NANORun3::GetJetsMET`
+semantics (`id <= 0` skips jet ID, `id = 3` applies the full cut).
+
+**Expected output delta.** UL `EventFlag_FailJetID`, `EventFlag_JetInHEM*`, and
+`HT_eta{5,3,24}` (no-ID) branches can now differ when a jet fails ID; analysis `Jets`
+(`id = 3`) and Run 3 slices: zero diff.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).

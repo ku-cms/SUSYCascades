@@ -4472,7 +4472,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
 
     // Selection (B8: post-JEC/JER pT cut; Run-3-style ID)
     if (jet.Pt() < 15. || fabs(Jet_eta[i]) > 5.) continue;
-    if (!(Jet_jetId[i] & (1 << 1)) || Jet_muEF[i] >= 0.8 || Jet_chEmEF[i] >= 0.8)
+    if (id > 0 && (!(Jet_jetId[i] & (1 << 1)) || Jet_muEF[i] >= 0.8 || Jet_chEmEF[i] >= 0.8))
       continue;
 
     // ensure jet meta-info filled for data & MC
