@@ -435,8 +435,9 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
   Label2Xsec["ST_s-channel_4f_leptonDecays_TuneCP5_13TeV-madgraph-pythia8"] = 3.74;
   Label2Xsec["ST_s-channel_4f_hadronicDecays_TuneCP5_13TeV-madgraph-pythia8"] = 11.24;
   Label2Xsec["ST_t-channel_antitop_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8"] = 71.74;
-  Label2Xsec["ST_tW_antitop_5f_NoFullyHadronicDecays_TuneCP5_13TeV-powheg-pythia8"] = 34.97; 
-  Label2Xsec["ST_tW_top_5f_NoFullyHadronicDecays_TuneCP5_13TeV-powheg-pythia8"] = 35.85;
+  // CMS TOP WG 13 TeV NNLO+NNLL tW (71.7/2 = 35.85 pb each) * (1 - BR(W->qq)^2 = 0.54559)
+  Label2Xsec["ST_tW_antitop_5f_NoFullyHadronicDecays_TuneCP5_13TeV-powheg-pythia8"] = 19.56;
+  Label2Xsec["ST_tW_top_5f_NoFullyHadronicDecays_TuneCP5_13TeV-powheg-pythia8"] = 19.56;
   Label2Xsec["ST_tW_top_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8"] = 34.91;
   Label2Xsec["ST_tWll_5f_LO_TuneCP5_PSweights_13TeV-madgraph-pythia8"] = 0.01103;  
   Label2Xsec["ST_s-channel_4f_leptonDecays_TuneCP5_13TeV-amcatnlo-pythia8"] = 3.36;;
@@ -519,12 +520,14 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
   Label2Xsec["WZTo2L2Q_13TeV_amcatnloFXFX_madspin_pythia8"] = 3.452;
   Label2Xsec["WZTo3LNu_TuneCUETP8M1_13TeV-amcatnloFXFX-pythia8"] = 1.675;
   Label2Xsec["WZTo3LNu_TuneCUETP8M1_13TeV-powheg-pythia8"] = 1.675;
-  Label2Xsec["WZTo3LNu_TuneCP5_13TeV-amcatnloFXFX-pythia8"] = 1.675;
+  // CMS UL16/17 XSDB SMP-RunIISummer20UL16MiniAOD-00054 (includes off-shell Z*/gamma* mll>4 GeV)
+  Label2Xsec["WZTo3LNu_TuneCP5_13TeV-amcatnloFXFX-pythia8"] = 5.213;
   Label2Xsec["WZTo3LNu_TuneCP5_13TeV-powheg-pythia8"] = 1.675;
   Label2Xsec["ZW_Test"] = 50.7;
 
   Label2Xsec["ZZ_TuneCP5_13TeV-pythia8"] = 16.91;
-  Label2Xsec["ZZTo2L2Nu_TuneCP5_13TeV_powheg_pythia8"] = 0.3415;
+  // CMS UL XSDB SUS-RunIISummer20UL16MiniAOD-00027 / UL17 (3-flavor e,mu,tau + gamma*, matches Run 3 1.031 pb)
+  Label2Xsec["ZZTo2L2Nu_TuneCP5_13TeV_powheg_pythia8"] = 0.9738;
   Label2Xsec["ZZTo2L2Nu_13TeV_powheg_pythia8"] = 0.3415;
   Label2Xsec["ZZTo2L2Nu_13TeV_powheg_pythia8_ext1"] = 0.3415;
   Label2Xsec["ZZTo2L2Q_13TeV_powheg_pythia8"] = 1.194;
@@ -559,7 +562,8 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
   Label2Xsec["TTJets_HT-2500toInf_TuneCP5_13TeV-madgraphMLM-pythia8"] = 0.001445;
   Label2Xsec["TTJets_HT-600to800_TuneCP5_13TeV-madgraphMLM-pythia8"] = 1.65;
   Label2Xsec["TTJets_HT-800to1200_TuneCP5_13TeV-madgraphMLM-pythia8"] = 0.6736;
-  Label2Xsec["TTJets_SingleLeptFromTbar_TuneCP5_13TeV-madgraphMLM-pythia8"] = 108.7;
+  // CMS TOP WG 13 TeV NNLO+NNLL ttbar (831.76 pb) * BR(W->lnu)*BR(W->qq) = 182.7 pb
+  Label2Xsec["TTJets_SingleLeptFromTbar_TuneCP5_13TeV-madgraphMLM-pythia8"] = 182.7;
   Label2Xsec["TTJets_DiLept_TuneCUETP8M1_13TeV-madgraphMLM-pythia8"] = 56.86;
   Label2Xsec["TTJets_HT-1200to2500_TuneCUETP8M1_13TeV-madgraphMLM-pythia8"] = 0.1194;
   Label2Xsec["TTJets_HT-2500toInf_TuneCUETP8M1_13TeV-madgraphMLM-pythia8"] = 0.001445;
@@ -573,8 +577,9 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
   Label2Xsec["TTToSemiLeptonic_TuneCP5_13TeV-powheg-pythia8"] = 687.1;
   Label2Xsec["TTTo2L2Nu_TuneCUETP8M2_ttHtranche3_13TeV-powheg-pythia8"] = 87.31 ;
   Label2Xsec["TTToSemilepton_TuneCUETP8M2_ttHtranche3_13TeV-powheg-pythia8"] = 320.1;
-  Label2Xsec["TTJets_DiLept_TuneCP5_13TeV-madgraphMLM-pythia8"] = 54.23;
-  Label2Xsec["TTJets_SingleLeptFromT_TuneCP5_13TeV-madgraphMLM-pythia8"] = 109.6;
+  // CMS TOP WG 13 TeV NNLO+NNLL ttbar (831.76 pb) * BR(W->lnu)^2 = 88.34 pb; * BR(W->lnu)*BR(W->qq) = 182.7 pb
+  Label2Xsec["TTJets_DiLept_TuneCP5_13TeV-madgraphMLM-pythia8"] = 88.34;
+  Label2Xsec["TTJets_SingleLeptFromT_TuneCP5_13TeV-madgraphMLM-pythia8"] = 182.7;
 
   Label2Xsec["TTGJets_TuneCP5_13TeV-amcatnloFXFX-madspin-pythia8"] = 3.757;
   Label2Xsec["TTTT_TuneCP5_13TeV-amcatnlo-pythia8"] = 0.008213;
@@ -612,8 +617,9 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
   Label2Xsec["ZJetsToNuNu_HT-2500ToInf_13TeV-madgraph"] = 0.006945;
 
   Label2Xsec["tZq_ll_4f_ckm_NLO_TuneCP5_13TeV-madgraph-pythia8"] = 0.07358; 
-  Label2Xsec["ttHToNonbb_M125_TuneCP5_13TeV-powheg-pythia8"] = 0.5638;
-  Label2Xsec["ttHTobb_M125_TuneCP5_13TeV-powheg-pythia8"] = 0.5269;
+  // LHCHXSWG YR4 (arXiv:1610.07922) 13 TeV ttH = 0.5071 pb * BR(H->nonbb=0.4176, H->bb=0.5824)
+  Label2Xsec["ttHToNonbb_M125_TuneCP5_13TeV-powheg-pythia8"] = 0.2118;
+  Label2Xsec["ttHTobb_M125_TuneCP5_13TeV-powheg-pythia8"] = 0.2953;
   Label2Xsec["GJets_DR-0p4_HT-100To200_TuneCP5_13TeV-madgraphMLM-pythia8_v2"] = 5391;
   Label2Xsec["GJets_DR-0p4_HT-200To400_TuneCP5_13TeV-madgraphMLM-pythia8_v2"] = 1168;
   Label2Xsec["GJets_DR-0p4_HT-400To600_TuneCP5_13TeV-madgraphMLM-pythia8_v2"] = 132.5;
@@ -628,8 +634,9 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
 
   Label2Xsec["GluGluHToZZTo4L_M125_13TeV_powheg2_JHUgenV6_pythia8"] = 0.01309;
   Label2Xsec["GluGluHToZZTo4L_M125_13TeV_powheg2_JHUGenV7011_pythia8"] = 0.01309;
-  Label2Xsec["GluGluHToZZTo2L2Nu_M125_TuneCUETP8M1_13TeV_powheg2_JHUGenV735_pythia8"] = 0.9818;
-  Label2Xsec["GluGluHToZZTo2L2Nu_M125_TuneCP5_13TeV_powheg2_JHUGenV735_pythia8"] = 0.9818;
+  // LHCHXSWG YR4 13 TeV ggF (48.58 pb) * BR(H->ZZ=0.02619) * 2 * BR(Z->e,mu=0.06729) * BR(Z->nunu=0.2000)
+  Label2Xsec["GluGluHToZZTo2L2Nu_M125_TuneCUETP8M1_13TeV_powheg2_JHUGenV735_pythia8"] = 0.03425;
+  Label2Xsec["GluGluHToZZTo2L2Nu_M125_TuneCP5_13TeV_powheg2_JHUGenV735_pythia8"] = 0.03425;
   Label2Xsec["GluGluHToWWTo2L2Nu_M125_13TeV_powheg_JHUgenv628_pythia8"] = 1.11994;
   Label2Xsec["GluGluHToWWTo2L2Nu_M125_13TeV_powheg2_JHUGenV714_pythia8"] = 1.11994;
   Label2Xsec["GluGluHToWWToLNuQQ_M125_13TeV_powheg_JHUGenV628_pythia8"] = 2.3073;
@@ -639,7 +646,7 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
 
   Label2Xsec["ZH_HToBB_ZToLL_M125_13TeV_powheg_pythia8"] = 0.0516;
   Label2Xsec["ZH_HToBB_ZToNuNu_M125_13TeV_powheg_pythia8"] = 0.10224;
-  Label2Xsec["WplusH_HToBB_WToLNu_M125_13TeV_powheg_pythia8"] = 0.05851;
+  Label2Xsec["WplusH_HToBB_WToLNu_M125_13TeV_powheg_pythia8"] = 0.1594; // YR4 0.8400 * 0.5824 * 0.3259
   Label2Xsec["WminusH_HToBB_WToLNu_M125_13TeV_powheg_pythia8"] = 0.1002;
   Label2Xsec["VHToNonbb_M125_13TeV_amcatnloFXFX_madspin_pythia8"] = 0.9379;
   
@@ -661,11 +668,25 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
   
   Label2Xsec["WJetsToLNu_TuneCUETP8M1_13TeV-amcatnloFXFX-pythia8"] = 61526.7;
 
-  Label2Xsec["GluGluHto2Zto2L2Q_M-125_TuneCP5_13p6TeV_powheg-jhugenv7520-pythia8"] = 1.0537;
+  // --- Run 2 UL GluGluH & VH overrides (XSDB carries raw pre-BR Powheg/aMC@NLO xsecs) ---
+  // LHCHXSWG YR4 (arXiv:1610.07922) 13 TeV mH=125 GeV: ggF=48.58, W+H=0.8400, W-H=0.5328, ZH=0.8839 pb
+  // YR4 BRs: H->bb=0.5824, H->nonbb=0.4176, H->WW=0.2137 (0.2152 at 125.09), H->tautau=0.06272, H->ZZ=0.02619, H->gg=0.002270
+  Label2Xsec["GluGluHToWWTo2L2Nu_M-125_TuneCP5_13TeV-powheg-jhugen727-pythia8"] = 1.12155; // CMS UL XSDB HIG-RunIISummer20UL17MiniAODv2-12279
+  Label2Xsec["GluGluHToTauTau_M-125_TuneCP5_13TeV-amcatnloFXFX-pythia8"] = 3.047;          // 48.58 * 0.06272
+  Label2Xsec["GluGluHToWWToLNuQQ_M-125_TuneCP5_13TeV_powheg_jhugen751_pythia8"] = 4.6213;  // 2 * 2.31063 (XSDB omitted combinatorial factor 2; both W charges verified in MC)
+  Label2Xsec["VHToNonbb_M125_TuneCP5_13TeV-amcatnloFXFX_madspin_pythia8"] = 0.9425;        // (1.373 + 0.8839) * 0.4176
+  Label2Xsec["WminusH_HToBB_WToLNu_M-125_TuneCP5_13TeV-powheg-pythia8"] = 0.1011;          // 0.5328 * 0.5824 * 0.3259
+  Label2Xsec["WplusH_HToBB_WToLNu_M-125_TuneCP5_13TeV-powheg-pythia8"] = 0.1594;           // 0.8400 * 0.5824 * 0.3259
+  Label2Xsec["ZH_HToBB_ZToLL_M-125_TuneCP5_13TeV-powheg-pythia8"] = 0.05199;               // 0.8839 * 0.5824 * 0.10099
+  Label2Xsec["ZH_HToBB_ZToNuNu_M-125_TuneCP5_13TeV-powheg-pythia8"] = 0.1030;              // 0.8839 * 0.5824 * 0.2000
+
+  // --- Run 3 (13.6 TeV) GluGluH overrides ---
+  // LHCHWG-2024-001 (arXiv:2402.09955) 13.6 TeV mH=125 GeV: ggF=52.23, W+H=0.8889, W-H=0.5677, ZH=0.9439 pb
+  Label2Xsec["GluGluHto2Zto2L2Q_M-125_TuneCP5_13p6TeV_powheg-jhugenv7520-pythia8"] = 0.1931; // 52.23 * 0.02619 * 2 * 0.10099 * 0.6991 (was 1.0537: broken copy of ZZTo2L2Nu missing BR(H->ZZ))
   Label2Xsec["GluGluHtoZZto4L_M-125_TuneCP5_13p6TeV_powheg2-JHUGenV752-pythia8"] = 0.01406;
   Label2Xsec["GluGluHToTauTau_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 3.264;
   Label2Xsec["GluGluHto2Wto2L2Nu_M-125_TuneCP5_13p6TeV_powheg-jhugen752-pythia8"] = 1.20195;
-  Label2Xsec["GluGluHto2WtoLNu2Q_M-125_TuneCP5_13p6TeV_powheg-JHUGenV752-pythia8"] = 2.4762;
+  Label2Xsec["GluGluHto2WtoLNu2Q_M-125_TuneCP5_13p6TeV_powheg-JHUGenV752-pythia8"] = 4.9526; // 2 * 2.47629 (XSDB omitted combinatorial factor 2; both W charges verified in MC)
   Label2Xsec["GluGluHtoZZto4L_M-125_TuneCP5_13p6TeV_powheg-jhugen-pythia8"] = 0.01406;
   Label2Xsec["GluGluH-HTo2Tau_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 3.264;
   Label2Xsec["GluGluH-Hto2Zto4L_Par-M-125_TuneCP5_13p6TeV_powheg-jhugen-pythia8"] = 0.01406;
@@ -674,8 +695,56 @@ std::map<std::string,double> XsecTool::InitMap_Xsec_BKG(){
   Label2Xsec["GluGluH-Hto2G_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.1184259;
   Label2Xsec["GluGluH-HtoZG_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.0798201;
 
-  Label2Xsec["TTHto2B_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.344; // from https://arxiv.org/pdf/2503.15043 Table 2
-  Label2Xsec["TTHtoNon2B_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.248; // from https://arxiv.org/pdf/2503.15043 Table 2
+  // --- Run 3 (13.6 TeV) TTH overrides (arXiv:2503.15043 Table 2: NNLO+EW ttH = 0.5920 pb) ---
+  Label2Xsec["TTHto2B_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.344; // 0.5920 * 0.5824
+  Label2Xsec["TTHtoNon2B_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.248; // 0.5920 * 0.4176
+  Label2Xsec["TTH-Hto2B-TTto2L2Nu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.03662; // 0.5920 * 0.5824 * 0.3259^2
+  Label2Xsec["TTH-Hto2B-TTtoLNu2Q_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.1515;  // 0.5920 * 0.5824 * 2 * 0.3259 * 0.6741
+  Label2Xsec["TTH-Hto2B-TTto4Q_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.1567;     // 0.5920 * 0.5824 * 0.6741^2
+  Label2Xsec["TTH-HtoNon2B_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.2472;         // 0.5920 * 0.4176
+
+  // --- Run 3 (13.6 TeV) VH overrides (XSDB omits Higgs BRs; arXiv:2402.09955 Tables 3 & 4) ---
+  Label2Xsec["VHtoGG_M-125_TuneCP5_13p6TeV_amcatnloFXFX-madspin-pythia8"] = 0.005450;                      // 2.401 * 0.002270 (was 2.556: 469x too high)
+  Label2Xsec["VH_HtoNonbb_M-125_TuneCP5_13p6TeV_amcatnloFXFX-madspin-pythia8"] = 1.003;                    // 2.401 * 0.4176
+  Label2Xsec["WminusH-HtoNon2B_Par-M-125_TuneCP5_13p6TeV_amcatnloFXFX-pythia8"] = 0.2371;                  // 0.5677 * 0.4176
+  Label2Xsec["WplusH-HtoNon2B_Par-M-125_TuneCP5_13p6TeV_amcatnloFXFX-pythia8"] = 0.3712;                   // 0.8889 * 0.4176
+  Label2Xsec["ZH-HtoNon2B_Par-M-125_TuneCP5_13p6TeV_amcatnloFXFX-pythia8"] = 0.3942;                       // 0.9439 * 0.4176
+  Label2Xsec["WminusH_Hto2B_WtoLNu_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.1077;                        // 0.5677 * 0.5824 * 0.3259
+  Label2Xsec["WminusH-WtoLNu-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8"] = 0.1077;               // 0.5677 * 0.5824 * 0.3259
+  Label2Xsec["WminusH-Wto2Q-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8"] = 0.2229;                // 0.5677 * 0.5824 * 0.6741
+  Label2Xsec["WplusH_Hto2B_WtoLNu_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.1687;                         // 0.8889 * 0.5824 * 0.3259
+  Label2Xsec["WplusH-WtoLNu-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8"] = 0.1687;                // 0.8889 * 0.5824 * 0.3259
+  Label2Xsec["WplusH-Wto2Q-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8"] = 0.3490;                 // 0.8889 * 0.5824 * 0.6741
+  Label2Xsec["ZH_Hto2B_Zto2L_M-125_TuneCP5_13p6TeV_powheg-pythia8"] = 0.05552;                             // 0.9439 * 0.5824 * 0.10099
+  Label2Xsec["ZH-Zto2L-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8"] = 0.05552;                    // 0.9439 * 0.5824 * 0.10099
+  Label2Xsec["ZH_Hto2B_Zto2Nu_M-125_TuneCP5_13p6TeV_powheg-minlo-pythia8"] = 0.1099;                       // 0.9439 * 0.5824 * 0.2000
+  Label2Xsec["ZH-Zto2Nu-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8"] = 0.1099;                    // 0.9439 * 0.5824 * 0.2000
+  Label2Xsec["ZH-Zto2Q-Hto2B_Par-M-125_TuneCP5_13p6TeV_powhegMINLO-pythia8"] = 0.3843;                     // 0.9439 * 0.5824 * 0.6991
+
+  // --- Run 3 (13.6 TeV) Single-Top tW, t-channel, s-channel overrides (CMS TOP WG / PDG W BRs) ---
+  // Inclusive tW at 13.6 TeV = 87.9 pb (43.95 pb each for tW- and tbarW+); XSDB had 10.85 (LNu2Q) and 25.333 (4Q)
+  Label2Xsec["TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8"] = 19.31;                                     // 43.95 * 2 * 0.3259 * 0.6741
+  Label2Xsec["TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8"] = 19.31;                                   // 43.95 * 2 * 0.3259 * 0.6741
+  Label2Xsec["TWminusto4Q_TuneCP5_13p6TeV_powheg-pythia8"] = 19.97;                                        // 43.95 * 0.6741^2
+  Label2Xsec["TbarWplusto4Q_TuneCP5_13p6TeV_powheg-pythia8"] = 19.97;                                      // 43.95 * 0.6741^2
+  // Exclusive Powheg t-channel & s-channel samples whose XSDB entries omit BR(W->lnu)=0.3259 / BR(W->qq)=0.6741
+  Label2Xsec["TQbartoLNu-t-channel_TuneCP5_13p6TeV_powheg-pythia8"] = 42.37;                               // 130.0 * 0.3259
+  Label2Xsec["TQbarto2Q-t-channel_TuneCP5_13p6TeV_powheg-pythia8"] = 87.63;                                // 130.0 * 0.6741
+  Label2Xsec["TbarQtoLNu-t-channel_TuneCP5_13p6TeV_powheg-pythia8"] = 25.60;                               // 78.56 * 0.3259
+  Label2Xsec["TbarQto2Q-t-channel_TuneCP5_13p6TeV_powheg-pythia8"] = 52.96;                                // 78.56 * 0.6741
+  Label2Xsec["TBbartoLNu-s-channel_TuneCP5_13p6TeV_powheg-pythia8"] = 1.987;                               // 6.098 * 0.3259
+  Label2Xsec["TbarBtoLNu-s-channel_TuneCP5_13p6TeV_powheg-pythia8"] = 1.247;                               // 3.825 * 0.3259
+
+  // --- Run 3 (13.6 TeV) ttbar NNLO+NNLL normalization (LHCtopWG TOP++ 2.0: 923.6 pb) ---
+  // Removes the 1.64x era discontinuity between MadGraph LO (2022/22EE/24/25) and aMC@NLO NLO (2023/23BPix)
+  Label2Xsec["TTto2L2Nu-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8"] = 98.10;                               // 923.6 * 0.3259^2
+  Label2Xsec["TTto2L2Nu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8"] = 98.10;                              // 923.6 * 0.3259^2
+  Label2Xsec["TTtoLplusNu2Q-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8"] = 202.9;                           // 923.6 * 0.3259 * 0.6741
+  Label2Xsec["TTtoLminusNu2Q-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8"] = 202.9;                          // 923.6 * 0.3259 * 0.6741
+  Label2Xsec["TTtoLplusNu2Q-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8"] = 202.9;                          // 923.6 * 0.3259 * 0.6741
+  Label2Xsec["TTtoLminusNu2Q-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8"] = 202.9;                         // 923.6 * 0.3259 * 0.6741
+  Label2Xsec["TTto4Q-3Jets_TuneCP5_13p6TeV_madgraphMLM-pythia8"] = 419.7;                                  // 923.6 * 0.6741^2
+  Label2Xsec["TTto4Q_TuneCP5_13p6TeV_powheg-pythia8"] = 419.7;                                             // 923.6 * 0.6741^2
 
   return Label2Xsec;
 }

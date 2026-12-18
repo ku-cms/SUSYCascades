@@ -1384,3 +1384,15 @@ nominal and up variations are unchanged.
 **Expected output delta.** Signal `XSec` at off-grid mass points shifts from semi-log to log-log (up to ~7% at 125 GeV Run 3 midpoints); XSDB-loaded background datasets with conflicting entries now select highest accuracy then matching era campaign.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### E3 (Background Overrides) — 106 Cited Run 2 UL & Run 3 Background Cross-Section Overrides
+
+**Root cause.** `src/XsecTool.cc` (`InitMap_Xsec_BKG`) and XSDB contained raw pre-BR Powheg/aMC@NLO cross sections, missing combinatorial factor-of-2 in `GluGluHToWWToLNuQQ`, LO/NLO `ttbar` era discontinuities, and missing Higgs/tW/t-channel/s-channel branching ratios.
+
+**Fix.**
+- `src/XsecTool.cc` (`InitMap_Xsec_BKG`): applied 106 cited Run 2 UL (LHCHXSWG YR4, CMS TOP WG, CMS UL XSDB) and Run 3 13.6 TeV (LHCHWG-2024-001, arXiv:2503.15043, LHCtopWG TOP++ 2.0) background cross-section overrides (all three `SlepSnuCascade_*` `56.26` entries kept unchanged).
+- `tests/audit/test_xsec_tables.cc`: added ASan+UBSan regression checks for log-log interpolation, `else if` routing, Run 3 Higgsino/`StopStop`, `526/576` GeV fallback, XSDB conflict resolution, Zach `56.26` guard, and background overrides.
+
+**Expected output delta.** Affected background datasets (`ST_tW`, `WZTo3LNu`, `ZZTo2L2Nu`, `TTJets_*`, `TTto*`, `ttH*`/`TTH*`, `GluGluH*`, `VH*`/`WplusH*`/`WminusH*`/`ZH*`, Run 3 single-top) receive updated `XSec` and `weight`.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh src/XsecTool.cc`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_xsec_tables` (PASS); full pinned XSDB diff table in `/ospool/cms-user/zflowers/audit_tests/logs/xsec_diff_phase3_3a_vs_master.tsv`.
