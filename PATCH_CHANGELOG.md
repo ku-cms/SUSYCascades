@@ -928,3 +928,18 @@ instead of `1.4442` for the outer barrel ID bin, misclassifying low-pT electrons
 quality (`kBronze` -> `kSilver`/`kGold`).
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C4 — Use supercluster `eta_SC` for electron ECAL crack and endcap cuts
+
+**Root cause.** `SUSYNANOBase::GetElectrons`, `NANOULBase::{GetElectrons,GetLowPtElectrons}`,
+and `NANORun3::{GetElectrons,GetLowPtElectrons}` applied the `|eta| > 2.5`,
+`pT < 10 && |eta| > 1.4442`, and ECAL transition crack `[1.4442, 1.566]` vetoes using track
+`eta` instead of supercluster `|eta + deltaEtaSC|`.
+
+**Fix.** Compute `const double absEtaSC = std::fabs(*_eta[i] + *_deltaEtaSC[i])` in all five
+methods and use `absEtaSC` for the ECAL crack and endcap cuts, while keeping track `eta` for
+`SetPtEtaPhiM` and SF/LowPt ID binning.
+
+**Expected output delta.** Gained/lost electrons occur only near `|eta| = 1.4442`, `1.566`, or `2.5`.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
