@@ -933,3 +933,22 @@ and diverging from the UL implementation (`src/AnalysisBase.cc:4506-4510`).
 Nominal, Data, UL, and all other systematic trees: zero diff.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings); `tests/audit/syntax_check.sh src/AnalysisBase.cc` (0 errors).
+
+## P2A-2 (`B2`): Direct 2-arg JER `ScaleFactor` lookup and additive `SFUncertainty`
+
+**Root cause.** `JecApplication::Applier::jerFactor` (`src/JecApplication.cc:165-189` on
+`master@606cbe41`) attempted a 3-arg/2-arg variation-axis lookup that threw and caught a C++
+exception on every MC jet in all 10 configured eras (CVMFS verified all 10 eras `2016Pre`–`2025`,
+plus `2026` MC keys, take `[JetEta, JetPt]` with no variation axis), and applied
+`SFUncertainty` multiplicatively (`sf * (1 +- sfUnc)`) instead of additively (`sf +- sfUnc`).
+
+**Fix.** Remove `try/catch` and call `(*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt })`
+directly. For `"up"`/`"down"`, evaluate `(*ctx_.jer.sfUncertainty)->evaluate({ jAfterJes.eta, jAfterJes.pt })`
+and compute `sf + sfUnc` / `std::max(0.0, sf - sfUnc)`, throwing `std::runtime_error` if
+`sfUncertainty` is not configured when a variation is requested.
+
+**Expected output delta.** Nominal MC trees and all Data trees: zero diff (eliminates per-jet
+exception overhead). Only `JERUncer_*` up/down systematic trees change.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 warnings); `tests/audit/syntax_check.sh src/JecApplication.cc`
+(0 errors); `test_b2_b4_jer` B2 assertions transition Red -> Green.

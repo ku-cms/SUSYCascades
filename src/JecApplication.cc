@@ -1,5 +1,6 @@
 #include "JecApplication.hh"
 
+#include <algorithm>
 #include <iostream>
 
 namespace JecApplication {
@@ -162,30 +163,20 @@ double Applier::jerFactor(const JesInputs& jAfterJes,
 
     const double reso = (*ctx_.jer.ptResolution)->evaluate({ jAfterJes.eta, jAfterJes.pt, jAfterJes.rho });
 
-    auto evalScaleFactor = [&](const std::string& variation) {
-        try {
-            if (usesPuppiMet(ctx_.year)) {
-                return (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt, variation });
-            }
-            return (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, variation });
-        } catch (const std::exception&) {
-            // Fallback: no variation axis (e.g. Run3 separate SFUncertainty format)
-            return (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt });
-        }
-    };
-
-    double sf = 1.0;
+    double sf = (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt });
     double sfUnc = 0.0;
-    if (ctx_.jer.sfUncertainty) {
-        sf = evalScaleFactor("nom");
+    if (useVar == "up" || useVar == "down") {
+        if (!ctx_.jer.sfUncertainty) {
+            throw std::runtime_error(
+                "JER systematic " + useVar + " requested for year " + ctx_.year +
+                " without a configured SFUncertainty payload");
+        }
         sfUnc = (*ctx_.jer.sfUncertainty)->evaluate({ jAfterJes.eta, jAfterJes.pt });
         if (useVar == "up") {
-            sf = sf*(1+sfUnc);
-        } else if (useVar == "down") {
-            sf = sf*(1-sfUnc);
+            sf = sf + sfUnc;
+        } else {
+            sf = std::max(0.0, sf - sfUnc);
         }
-    } else {
-        sf = evalScaleFactor(useVar);
     }
 
     dbg(ctx_.isDebug, "JER inputs: useVar=" + useVar +
