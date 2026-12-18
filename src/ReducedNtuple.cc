@@ -274,9 +274,13 @@ TTree* ReducedNtuple<Base>::InitOutputTree(const string& sample, bool do_slim, b
   tree->Branch("BtagHFSFweight", &m_BtagHFSFweight);
   tree->Branch("BtagHFSFweight_up", &m_BtagHFSFweight_up);
   tree->Branch("BtagHFSFweight_down", &m_BtagHFSFweight_down);
+  tree->Branch("BtagHFSFweight_uncorr_up", &m_BtagHFSFweight_uncorr_up);
+  tree->Branch("BtagHFSFweight_uncorr_down", &m_BtagHFSFweight_uncorr_down);
   tree->Branch("BtagLFSFweight", &m_BtagLFSFweight);
   tree->Branch("BtagLFSFweight_up", &m_BtagLFSFweight_up);
   tree->Branch("BtagLFSFweight_down", &m_BtagLFSFweight_down);
+  tree->Branch("BtagLFSFweight_uncorr_up", &m_BtagLFSFweight_uncorr_up);
+  tree->Branch("BtagLFSFweight_uncorr_down", &m_BtagLFSFweight_uncorr_down);
 
   // new LepSF here
   tree->Branch("elBLP_over_COL_SFweight",      &m_elBLP_over_COL_SFweight);
@@ -2264,12 +2268,16 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_PDFweight_up = AnalysisBase<Base>::GetPDFWeight(1);
     m_PDFweight_down = AnalysisBase<Base>::GetPDFWeight(-1);
     
-    m_BtagHFSFweight = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, 0, kMedium);
-    m_BtagHFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, 1, kMedium);
-    m_BtagHFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, -1, kMedium);
-    m_BtagLFSFweight = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 0, kMedium);
-    m_BtagLFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 1, kMedium);
-    m_BtagLFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, -1, kMedium);
+    m_BtagHFSFweight = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, 0, kMedium, false);
+    m_BtagHFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, 1, kMedium, false);
+    m_BtagHFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, -1, kMedium, false);
+    m_BtagHFSFweight_uncorr_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, 1, kMedium, true);
+    m_BtagHFSFweight_uncorr_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, -1, kMedium, true);
+    m_BtagLFSFweight = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 0, kMedium, false);
+    m_BtagLFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 1, kMedium, false);
+    m_BtagLFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, -1, kMedium, false);
+    m_BtagLFSFweight_uncorr_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 1, kMedium, true);
+    m_BtagLFSFweight_uncorr_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, -1, kMedium, true);
 
     m_MetTrigSFweight = AnalysisBase<Base>::GetMETTriggerSFWeight(m_MET, m_HT_eta5, m_Nele+m_Nlele, m_Nmu, 0);
     m_MetTrigSFweight_up = AnalysisBase<Base>::GetMETTriggerSFWeight(m_MET, m_HT_eta5, m_Nele+m_Nlele, m_Nmu, 1);
@@ -2325,9 +2333,13 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_BtagHFSFweight = 1;
     m_BtagHFSFweight_up = 1;
     m_BtagHFSFweight_down = 1;
+    m_BtagHFSFweight_uncorr_up = 1;
+    m_BtagHFSFweight_uncorr_down = 1;
     m_BtagLFSFweight = 1;
     m_BtagLFSFweight_up = 1;
     m_BtagLFSFweight_down = 1;
+    m_BtagLFSFweight_uncorr_up = 1;
+    m_BtagLFSFweight_uncorr_down = 1;
     m_elIDSFweight = 1;
     m_elIDSFweight_up = 1;
     m_elIDSFweight_down = 1;

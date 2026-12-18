@@ -765,7 +765,7 @@ ROOT::RDF::RNode AnalysisBase<SUSYNANOBase>::DefineFlavorCol(ROOT::RDF::RNode& d
         }
         return out;
       },
-      {"Jet_partonFlavour"}
+      {"Jet_hadronFlavour"}
   );
   return flav_df;
 }
@@ -781,7 +781,7 @@ ROOT::RDF::RNode AnalysisBase<NANOULBase>::DefineFlavorCol(ROOT::RDF::RNode& df)
         }
         return out;
       },
-      {"Jet_partonFlavour"}
+      {"Jet_hadronFlavour"}
   );
   return flav_df;
 }
@@ -789,15 +789,15 @@ ROOT::RDF::RNode AnalysisBase<NANOULBase>::DefineFlavorCol(ROOT::RDF::RNode& df)
 template <>
 ROOT::RDF::RNode AnalysisBase<NANORun3>::DefineFlavorCol(ROOT::RDF::RNode& df) {
   auto flav_df = df.Define("flavor",
-      [](const ROOT::VecOps::RVec<short>& flav) {
+      [](const ROOT::VecOps::RVec<unsigned char>& flav) {
         ROOT::VecOps::RVec<int> out(flav.size());
         for (size_t i = 0; i < flav.size(); i++) {
-          const int af = std::abs(flav[i]);
+          const int af = static_cast<int>(flav[i]);
           out[i] = (af == 5) ? 0 : (af == 4) ? 1 : 2;
         }
         return out;
       },
-      {"Jet_partonFlavour"}
+      {"Jet_hadronFlavour"}
   );
   return flav_df;
 }
@@ -973,7 +973,7 @@ bool AnalysisBase<Base>::IsHEM(Particle part){
 }
 
 template <class Base>
-double AnalysisBase<Base>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag){
+double AnalysisBase<Base>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool /*uncorrelated*/){
   return 1;
 }
 
@@ -3090,7 +3090,7 @@ bool AnalysisBase<SUSYNANOBase>::GetEMuEtrigger(){
 }
 
 template <>
-double AnalysisBase<SUSYNANOBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag){
+double AnalysisBase<SUSYNANOBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool /*uncorrelated*/){
   if(IsData())
     return 1.;
 
@@ -3794,7 +3794,7 @@ ParticleList AnalysisBase<SUSYNANOBase>::GetJetsMET(TVector3& MET, int id){
 	jet.SetBtagID(kLoose);
     }
 
-    jet.SetPDGID( Jet_partonFlavour[i] );
+    jet.SetPDGID(m_IsData ? 0 : static_cast<int>(Jet_hadronFlavour[i]));
       
     list.push_back(jet);
   }
@@ -4208,7 +4208,7 @@ double AnalysisBase<NANOULBase>::GetPrefireWeight(int updown){
 }
 
 template <>  
-double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag) {
+double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool uncorrelated) {
   if (IsData()) 
       return 1.;
 
@@ -4217,8 +4217,8 @@ double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool 
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
-  if(updown > 0) syst = "up_correlated";
-  else if(updown < 0) syst = "down_correlated";
+  if(updown > 0)      syst = uncorrelated ? "up_uncorrelated"   : "up_correlated";
+  else if(updown < 0) syst = uncorrelated ? "down_uncorrelated" : "down_correlated";
   if(m_IsSMS) m_BtagSFTool.SetEfficiencies(m_Btag_eff_file,
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
 
@@ -4507,7 +4507,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     else if (jet.Btag() > m_BtagMediumWP) jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)  jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
+    jet.SetPDGID(m_IsData ? 0 : static_cast<int>(Jet_hadronFlavour[i]));
 
     list.push_back(jet);
   } // end jet loop
@@ -4949,7 +4949,7 @@ bool AnalysisBase<NANORun3>::GetEMuEtrigger(){
 }
 
 template <>  
-double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag) {
+double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool uncorrelated) {
   if (IsData()) 
       return 1.;
 
@@ -4958,8 +4958,8 @@ double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HF
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
-  if(updown > 0) syst = "up_correlated";
-  else if(updown < 0) syst = "down_correlated";
+  if(updown > 0)      syst = uncorrelated ? "up_uncorrelated"   : "up_correlated";
+  else if(updown < 0) syst = uncorrelated ? "down_uncorrelated" : "down_correlated";
   if(m_IsSMS) m_BtagSFTool.SetEfficiencies(m_Btag_eff_file,
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
   
@@ -5314,7 +5314,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     else if (jet.Btag() > m_BtagMediumWP)    jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)     jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
+    jet.SetPDGID(m_IsData ? 0 : static_cast<int>(Jet_hadronFlavour[i]));
 
     list.push_back(jet);
   } // end jet loop

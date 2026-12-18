@@ -46,9 +46,13 @@ private:
   double m_BtagHFSFweight;
   double m_BtagHFSFweight_up;
   double m_BtagHFSFweight_down;
+  double m_BtagHFSFweight_uncorr_up;
+  double m_BtagHFSFweight_uncorr_down;
   double m_BtagLFSFweight;
   double m_BtagLFSFweight_up;
   double m_BtagLFSFweight_down;
+  double m_BtagLFSFweight_uncorr_up;
+  double m_BtagLFSFweight_uncorr_down;
 
   // new LepSF here
   double m_elBLP_over_COL_SFweight;

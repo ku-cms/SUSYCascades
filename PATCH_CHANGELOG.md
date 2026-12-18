@@ -1084,3 +1084,28 @@ ASan+UBSan regression test `tests/audit/test_b11_particle_merge.cc`.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings);
 `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b11_particle_merge` (Red -> Green PASS).
+
+## P2B-1 (`D2`): Switch `Jet_partonFlavour` to `Jet_hadronFlavour` and emit correlated + uncorrelated BTV SF branches
+
+**Root cause.** `AnalysisBase::GetJetsMET` (`src/AnalysisBase.cc:3797, 4510, 5317`) and
+`DefineFlavorCol` (`:768, 784, 800`) assigned jet flavor from `Jet_partonFlavour` instead
+of `Jet_hadronFlavour` (the BTV POG standard for b-tagging SFs, especially for gluon
+splitting). In addition, `GetBtagSFWeight` (`:4211-4221, 4952-4962`) only evaluated
+`up_correlated`/`down_correlated`, omitting the era-uncorrelated BTV SF variations.
+
+**Fix.** Switch `GetJetsMET` (`SUSYNANOBase`, `NANOULBase`, `NANORun3`) and `DefineFlavorCol`
+to `Jet_hadronFlavour` (using `static_cast<int>` and `RVec<unsigned char>` for `NANORun3`
+where `Jet_hadronFlavour` is `UChar_t`). Add `bool uncorrelated = false` to
+`GetBtagSFWeight`, selecting `up_uncorrelated`/`down_uncorrelated` when `uncorrelated` is
+true (verified present across all 10 CVMFS `btagging.json.gz` eras `2016preVFP`–`2025`).
+Keep existing `Btag{HF,LF}SFweight{,_up,_down}` branches as correlated for backward
+compatibility and add 4 new branches `Btag{HF,LF}SFweight_uncorr_{up,down}` in
+`ReducedNtuple` (evaluated on pre-merge `BtagJets`; set to `1` on Data).
+
+**Expected output delta.** Data existing branches unchanged; 4 new `_uncorr_{up,down}`
+branches identically `1.0`. MC `Flavor_jet` now takes hadron-flavor values `{0, 4, 5}` only
+(no `1–3` or `21`), `Btag{HF,LF}SFweight*` shifts on flavor-reassigned jets, and the 4 new
+`_uncorr_{up,down}` branches are populated.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings across all 3
+executables); `bash tests/audit/syntax_check.sh`.
