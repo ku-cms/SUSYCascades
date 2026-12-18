@@ -1065,3 +1065,22 @@ assign `jets = jets.RemoveOverlap(GenJets, 0.3);`.
 `false` to mostly `true`).
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-9 (`B11`): Preserve heaviest flavor in `Particle::Merge` and evaluate b-tag SFs on pre-merge jets
+
+**Root cause.** `Particle::Merge` (`src/Particle.cc:366-376`) kept only `*this` PDGID when
+merging two jets, dropping heavy flavor (`|PDGID| == 5` or `4`) whenever a heavy-flavor jet
+was merged into a light jet; and `ReducedNtuple` (`src/ReducedNtuple.cc:2264-2269`) evaluated
+all 6 `GetBtagSFWeight` calls on post-`BinaryMerge` `Jets` instead of physical pre-merge jets.
+
+**Fix.** Update `Particle::Merge` to preserve the heaviest flavor (`|PDGID| == 5 > 4 > light`)
+and save `const ParticleList BtagJets = Jets.PtEtaCut(20., 2.4);` before `BinaryMerge` in
+`src/ReducedNtuple.cc`, passing `BtagJets` to all 6 `GetBtagSFWeight` calls. Note that `Nbjet`
+still counts merged jets while b-tag SFs are evaluated per physical pre-merge jet. Add
+ASan+UBSan regression test `tests/audit/test_b11_particle_merge.cc`.
+
+**Expected output delta.** Only MC events where `Leptons.size() + Jets.size() > 13` (where
+`BinaryMerge` actually merges jets) change (`Flavor_jet`, `Btag*SFweight*`).
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b11_particle_merge` (Red -> Green PASS).

@@ -1126,6 +1126,9 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
 
   GenJets = GenJets.RemoveOverlap(GenLeptons, 0.2);
 
+  // Save pre-merge jets for per-physical-jet b-tag SF evaluation
+  const ParticleList BtagJets = Jets.PtEtaCut(20., 2.4);
+
   // merge jets until total number is combinatorically manageable
   Jets = Jets.BinaryMerge(13-Leptons.size());
   Jets = Jets.PtEtaCut(20., 2.4);
@@ -2261,12 +2264,12 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_PDFweight_up = AnalysisBase<Base>::GetPDFWeight(1);
     m_PDFweight_down = AnalysisBase<Base>::GetPDFWeight(-1);
     
-    m_BtagHFSFweight = AnalysisBase<Base>::GetBtagSFWeight(Jets, true, 0, kMedium);
-    m_BtagHFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(Jets, true, 1, kMedium);
-    m_BtagHFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(Jets, true, -1, kMedium);
-    m_BtagLFSFweight = AnalysisBase<Base>::GetBtagSFWeight(Jets, false, 0, kMedium);
-    m_BtagLFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(Jets, false, 1, kMedium);
-    m_BtagLFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(Jets, false, -1, kMedium);
+    m_BtagHFSFweight = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, 0, kMedium);
+    m_BtagHFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, 1, kMedium);
+    m_BtagHFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, true, -1, kMedium);
+    m_BtagLFSFweight = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 0, kMedium);
+    m_BtagLFSFweight_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 1, kMedium);
+    m_BtagLFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, -1, kMedium);
 
     m_MetTrigSFweight = AnalysisBase<Base>::GetMETTriggerSFWeight(m_MET, m_HT_eta5, m_Nele+m_Nlele, m_Nmu, 0);
     m_MetTrigSFweight_up = AnalysisBase<Base>::GetMETTriggerSFWeight(m_MET, m_HT_eta5, m_Nele+m_Nlele, m_Nmu, 1);
