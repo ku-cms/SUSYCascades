@@ -1156,8 +1156,8 @@ void AnalysisBase<Base>::GetSelectedLeptons(
   ParticleList& muons
 ){
   muons = GetMuons().ParticleIDCut(kVeryLoose).PtEtaCut(3.0);
-  electrons = GetElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(5.0);
-  lowPtElectrons = GetLowPtElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(2.0);
+  electrons = GetElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(5.0).RemoveOverlap(muons, 0.05);
+  lowPtElectrons = GetLowPtElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(2.0).RemoveOverlap(muons, 0.05).RemoveOverlap(electrons, 0.1);
 }
 
 template <class Base>

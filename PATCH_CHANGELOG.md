@@ -943,3 +943,21 @@ methods and use `absEtaSC` for the ECAL crack and endcap cuts, while keeping tra
 **Expected output delta.** Gained/lost electrons occur only near `|eta| = 1.4442`, `1.566`, or `2.5`.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C3 — Add cross-collection lepton overlap removal in `GetSelectedLeptons`
+
+**Root cause.** `AnalysisBase<Base>::GetSelectedLeptons` returned `electrons` and
+`lowPtElectrons` without removing overlaps against `muons` (`dR < 0.05`) or `electrons`
+(`dR < 0.1` for low-pT electrons), allowing double-counted leptons in both `ReducedNtuple`
+and `BuildHistograms`.
+
+**Fix.** Apply `.RemoveOverlap(muons, 0.05)` to `electrons` and
+`.RemoveOverlap(muons, 0.05).RemoveOverlap(electrons, 0.1)` to `lowPtElectrons` in
+`AnalysisBase<Base>::GetSelectedLeptons` (removing any overlapping electron regardless of
+muon quality, including `Bronze` muons).
+
+**Expected output delta.** Overlapping electrons (`dR(e, mu) < 0.05`) and low-pT electrons
+(`dR(lowPtE, mu) < 0.05` or `dR(lowPtE, e) < 0.1`) are removed consistently across ntuples
+and histograms.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
