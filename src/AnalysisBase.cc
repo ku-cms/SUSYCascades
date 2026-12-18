@@ -2420,7 +2420,7 @@ double AnalysisBase<Base>::Get_El_BLP_over_COL(const ParticleList& els, int updo
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // BLP_over_COL applies to all qualities
@@ -2442,7 +2442,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP(const ParticleList& els, int updow
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ID_over_BLP should return 1.0 for bronze
@@ -2462,7 +2462,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID(const ParticleList& els, int updow
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ISO_over_ID should return 1.0 for bronze
@@ -2482,7 +2482,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID(const ParticleList& els, int updo
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // Prompt_over_ISOID should return 1.0 for bronze
@@ -2502,7 +2502,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(const ParticleList& els, int 
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or bronze
@@ -2522,7 +2522,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(const ParticleList& els, int up
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or silver
@@ -2544,7 +2544,7 @@ double AnalysisBase<Base>::Get_Mu_BLP_over_COL(const ParticleList& mus, int updo
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_BLP_COL_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2560,7 +2560,7 @@ double AnalysisBase<Base>::Get_Mu_ID_over_BLP(const ParticleList& mus, int updow
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_ID_BLP_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2576,7 +2576,7 @@ double AnalysisBase<Base>::Get_Mu_ISO_over_ID(const ParticleList& mus, int updow
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_ISO_ID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2592,7 +2592,7 @@ double AnalysisBase<Base>::Get_Mu_Prompt_ISOID(const ParticleList& mus, int updo
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_Prompt_ISOID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2608,7 +2608,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(const ParticleList& mus, int 
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2624,7 +2624,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(const ParticleList& mus, int up
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2645,7 +2645,7 @@ double AnalysisBase<Base>::Get_El_BLP_over_COL_fs(const ParticleList& els, int u
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // BLP_over_COL applies to all qualities
@@ -2667,7 +2667,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP_fs(const ParticleList& els, int up
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ID_over_BLP should return 1.0 for bronze
@@ -2687,7 +2687,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID_fs(const ParticleList& els, int up
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ISO_over_ID should return 1.0 for bronze
@@ -2707,7 +2707,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(const ParticleList& els, int u
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // Prompt_over_ISOID should return 1.0 for bronze
@@ -2727,7 +2727,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(const ParticleList& els, i
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or bronze
@@ -2747,7 +2747,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(const ParticleList& els, int
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or silver
@@ -2769,7 +2769,7 @@ double AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(const ParticleList& mus, int u
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_BLP_COL_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2785,7 +2785,7 @@ double AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(const ParticleList& mus, int up
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_ID_BLP_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2801,7 +2801,7 @@ double AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(const ParticleList& mus, int up
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_ISO_ID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2817,7 +2817,7 @@ double AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(const ParticleList& mus, int u
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2833,7 +2833,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(const ParticleList& mus, i
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -2849,7 +2849,7 @@ double AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(const ParticleList& mus, int
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
@@ -3193,7 +3193,7 @@ double AnalysisBase<SUSYNANOBase>::GetElIDSFWeight(const ParticleList& els, int 
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIdEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3255,7 +3255,7 @@ double AnalysisBase<SUSYNANOBase>::GetElISOSFWeight(const ParticleList& els, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIsoEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3317,7 +3317,7 @@ double AnalysisBase<SUSYNANOBase>::GetElSIPSFWeight(const ParticleList& els, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCSipEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3381,7 +3381,7 @@ double AnalysisBase<SUSYNANOBase>::GetElVLIDSFWeight(const ParticleList& els, in
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCVLIdEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3437,7 +3437,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuIDSFWeight(const ParticleList& mus, int 
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIdEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);
@@ -3499,7 +3499,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuISOSFWeight(const ParticleList& mus, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIsoEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);
@@ -3561,7 +3561,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuSIPSFWeight(const ParticleList& mus, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCSipEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);
@@ -3625,7 +3625,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuVLIDSFWeight(const ParticleList& mus, in
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCVLIdEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);

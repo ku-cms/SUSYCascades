@@ -1110,12 +1110,6 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
   ParticleList LowPtElectrons;
   AnalysisBase<Base>::GetSelectedLeptons(Electrons, LowPtElectrons, Muons);
 
-  ParticleList Leptons = Electrons+LowPtElectrons+Muons;
-  Leptons.SortByPt();
-  if(Leptons.size() > 0 && Leptons[0].Pt() > 1.e7) return; // remove weird events
-
-  Jets = Jets.RemoveOverlap(Leptons, 0.2);
-
   ParticleList GenMuons = AnalysisBase<Base>::GetGenMuons();
   ParticleList GenElectrons = AnalysisBase<Base>::GetGenElectrons();
   ParticleList GenLeptons = GenElectrons+GenMuons;
@@ -1124,6 +1118,37 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
   m_genNele = GenElectrons.size();
   m_genNmu  = GenMuons.size();
   m_genNlep = GenLeptons.size();
+
+  auto nearestGen = [](const Particle& p, const ParticleList& genLeps) -> int {
+    int idx = -1;
+    double minDR = 0.1;
+    const int nGen = static_cast<int>(genLeps.size());
+    for(int g = 0; g < nGen; g++){
+      if(abs(genLeps[g].PDGID()) != abs(p.PDGID())) continue;
+      const double dR = p.DeltaR(genLeps[g]);
+      if(dR < minDR){
+        minDR = dR;
+        idx = g;
+      }
+    }
+    return idx;
+  };
+  auto assignSource = [&](ParticleList& leps){
+    const int nLep = static_cast<int>(leps.size());
+    for(int i = 0; i < nLep; i++){
+      const int idx = nearestGen(leps[i], GenLeptons);
+      leps[i].SetSourceID(idx >= 0 ? GenLeptons[idx].SourceID() : kFake);
+    }
+  };
+  assignSource(Electrons);
+  assignSource(LowPtElectrons);
+  assignSource(Muons);
+
+  ParticleList Leptons = Electrons+LowPtElectrons+Muons;
+  Leptons.SortByPt();
+  if(Leptons.size() > 0 && Leptons[0].Pt() > 1.e7) return; // remove weird events
+
+  Jets = Jets.RemoveOverlap(Leptons, 0.2);
 
   GenJets = GenJets.RemoveOverlap(GenLeptons, 0.2);
 
@@ -2567,21 +2592,12 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_LepQual_lep.push_back(Leptons[r].LepQual());
     m_IsLowPt_lep.push_back(Leptons[r].IsLowPt());
     m_TightCharge_lep.push_back(Leptons[r].TightCharge());
-    int index = -1;
-    double minDR = 0.1;
-    for(int g = 0; g < m_genNlep; g++)
-      if(Leptons[r].DeltaR(GenLeptons[g]) < minDR){
-	minDR = Leptons[r].DeltaR(GenLeptons[g]);
-	index = g;
-      }
+    const int index = nearestGen(Leptons[r], GenLeptons);
     if(index >= 0)
       genmatch[index] = r;
- 
+
     m_Index_lep.push_back(index);
-    if(index >= 0)
-      Leptons[r].SetSourceID(GenLeptons[index].SourceID());
-    else
-      Leptons[r].SetSourceID(kFake);
+    Leptons[r].SetSourceID(index >= 0 ? GenLeptons[index].SourceID() : kFake);
     
     // m_ID_lep.push_back(Leptons[r].SourceID());
     m_SourceID_lep.push_back(Leptons[r].SourceID());

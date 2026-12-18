@@ -1099,3 +1099,22 @@ to `"preVFP"` for 2016, inverting the 2016APV (`preVFP`) and 2016 (`postVFP`) el
 VFP era tables; muon and FastSim branches are unchanged.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### D5 — Assign Lepton `SourceID` Before LepSF Evaluation & Keep `kTau` as Signal
+
+**Root cause.** `ReducedNtuple.cc` passed `Electrons`/`LowPtElectrons`/`Muons` to all LepSF
+getters before `SourceID` was assigned (leaving every lepton at default `kSignal = 0`), while
+all 32 LepSF getters in `AnalysisBase.cc` skipped `SourceID() > 0` (which would drop `kTau = 1`).
+
+**Fix.**
+- `src/ReducedNtuple.cc`: compute `GenMuons`/`GenElectrons`/`GenLeptons` immediately after
+  `GetSelectedLeptons`, run flavor-checked `nearestGen` (`|PDGID|` match, `dR < 0.1`) in-place
+  on `Electrons`, `LowPtElectrons`, and `Muons` before forming `Leptons`, and reuse `nearestGen`
+  when filling `m_Index_lep`/`genmatch`/`m_SourceID_lep`.
+- `src/AnalysisBase.cc`: update all 24 Cascades/FastSim getters and 8 legacy Run 2 getters
+  from `SourceID() > 0` to `SourceID() > kTau`.
+
+**Expected output delta.** Prompt and tau-decay leptons retain LepSFs; non-prompt/HF/fake
+leptons (`SourceID > 1`) no longer receive prompt LepSFs.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
