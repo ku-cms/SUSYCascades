@@ -323,7 +323,7 @@ void AnalysisBase<Base>::AddLepFolder(const string& lepfold){
     // era too -- it previously only got the year. These keys must match the category keys
     // in BOTH json files exactly.
     std::string lep_era = "none";
-    if(m_year == 2016)      lep_era = m_IsAPV  ? "postVFP"  : "preVFP";
+    if(m_year == 2016)      lep_era = m_IsAPV  ? "preVFP"   : "postVFP";
     else if(m_year == 2022) lep_era = m_IsEE   ? "postEE"   : "preEE";
     else if(m_year == 2023) lep_era = m_IsBPix ? "postBPix" : "preBPix";
     // 2017, 2018, >=2024 keep "none"

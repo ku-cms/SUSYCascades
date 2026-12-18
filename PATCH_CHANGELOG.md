@@ -1087,3 +1087,15 @@ source classification and jet/lepton matching indices, uncorrupted `MVa/b` and
 
 **Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings);
 `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d10_cascades_and_lepsource` (RED -> GREEN).
+
+### D4 — Fix 2016 `preVFP`/`postVFP` FullSim Electron LepSF Era Swap
+
+**Root cause.** `AnalysisBase::AddLepSF` mapped `m_IsAPV` to `"postVFP"` and `!m_IsAPV`
+to `"preVFP"` for 2016, inverting the 2016APV (`preVFP`) and 2016 (`postVFP`) electron SF tables.
+
+**Fix.** Set `lep_era = m_IsAPV ? "preVFP" : "postVFP";` for `m_year == 2016` in `src/AnalysisBase.cc`.
+
+**Expected output delta.** 2016 and 2016APV FullSim electron LepSF branches use the correct
+VFP era tables; muon and FastSim branches are unchanged.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
