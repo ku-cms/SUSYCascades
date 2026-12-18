@@ -4686,12 +4686,12 @@ ParticleList AnalysisBase<NANOULBase>::GetLowPtElectrons(){
       bool passesID = false;
 
       if (pt >= 2. && pt < 4.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3.;
         else if (absEta < 0.8)
           passesID = id >= 2.6;
       } else if (pt >= 4. && pt < 7.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3.2;
         else if (absEta < 0.8)
           passesID = id >= 2.8;
@@ -5502,12 +5502,12 @@ ParticleList AnalysisBase<NANORun3>::GetLowPtElectrons(){
       bool passesID = false;
 
       if (pt >= 2. && pt < 5.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3;
         else if (absEta < 0.8)
           passesID = id >= 2.3;
       } else if (pt >= 5. && pt < 7.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3;
         else if (absEta < 0.8)
           passesID = id >= 2.3;

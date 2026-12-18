@@ -913,3 +913,18 @@ dependence).
   `/ospool/cms-user/zflowers/audit_tests/runs/phase1_p1-ub-run3-2026/`: **5/5 IDENTICAL**
   (`Run3_24_MC` 8 trees, `Run3_25_MC` 8 trees, `Run3_26_Data` 2 trees, `Run3_23BPix_MC`
   8 trees, `Run3_SMS_Central` 435 trees).
+
+### C2 — Fix `LowPtElectron` barrel crack boundary typo (`1.442` -> `1.4442`)
+
+**Root cause.** `NANOULBase::GetLowPtElectrons` (`src/AnalysisBase.cc:4689,4694`) and
+`NANORun3::GetLowPtElectrons` (`src/AnalysisBase.cc:5505,5510`) checked `absEta < 1.442`
+instead of `1.4442` for the outer barrel ID bin, misclassifying low-pT electrons in
+`1.442 <= |eta| < 1.4442` as `kBronze`.
+
+**Fix.** Replace `absEta < 1.442` with `absEta < 1.4442` at all four sites in
+`src/AnalysisBase.cc`.
+
+**Expected output delta.** Only low-pT electrons with `1.442 <= |eta| < 1.4442` change
+quality (`kBronze` -> `kSilver`/`kGold`).
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
