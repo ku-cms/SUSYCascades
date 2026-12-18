@@ -4811,7 +4811,7 @@ template <>
 bool AnalysisBase<NANORun3>::PassEventFilter(){
 // https://twiki.cern.ch/twiki/bin/viewauth/CMS/MissingETOptionalFiltersRun2#Run_3_2022_and_2023_data_and_MC
    return Flag_goodVertices && 
-   Flag_globalSuperTightHalo2016Filter && 
+   (IsFastSim() || Flag_globalSuperTightHalo2016Filter) && 
    Flag_EcalDeadCellTriggerPrimitiveFilter && 
    Flag_BadPFMuonFilter && 
    Flag_BadPFMuonDzFilter && 

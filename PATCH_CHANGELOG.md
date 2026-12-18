@@ -977,3 +977,17 @@ while evaluating nominal at `eff_data` and capping variations at `1.0`.
 non-zero `_up`/`_down` variations capped at `1.0`.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C8 — Exempt Run 3 FastSim from `Flag_globalSuperTightHalo2016Filter`
+
+**Root cause.** `AnalysisBase<NANORun3>::PassEventFilter` unconditionally required
+`Flag_globalSuperTightHalo2016Filter`, unlike `SUSYNANOBase` and `NANOULBase` which exempt
+FastSim per CMS MET filter recommendations.
+
+**Fix.** Replace `Flag_globalSuperTightHalo2016Filter &&` with
+`(IsFastSim() || Flag_globalSuperTightHalo2016Filter) &&` in `NANORun3::PassEventFilter`.
+
+**Expected output delta.** Only Run 3 FastSim `EventFilter` changes (`false` -> `true`);
+Data and FullSim have zero diff.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
