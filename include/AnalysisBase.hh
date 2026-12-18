@@ -215,7 +215,7 @@ protected:
   virtual double GetPDFWeight(int updown = 0);
   virtual double GetMuFWeight(int updown = 0);
   virtual double GetMuRWeight(int updown = 0);
-  virtual double GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown = 0, ParticleIDType tag = kMedium);
+  virtual double GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown = 0, ParticleIDType tag = kMedium, bool uncorrelated = false);
 
   // new LepSF here
   virtual double Get_El_BLP_over_COL(const ParticleList& els, int updown = 0);

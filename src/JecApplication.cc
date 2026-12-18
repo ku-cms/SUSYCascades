@@ -1,5 +1,6 @@
 #include "JecApplication.hh"
 
+#include <algorithm>
 #include <iostream>
 
 namespace JecApplication {
@@ -162,30 +163,20 @@ double Applier::jerFactor(const JesInputs& jAfterJes,
 
     const double reso = (*ctx_.jer.ptResolution)->evaluate({ jAfterJes.eta, jAfterJes.pt, jAfterJes.rho });
 
-    auto evalScaleFactor = [&](const std::string& variation) {
-        try {
-            if (usesPuppiMet(ctx_.year)) {
-                return (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt, variation });
-            }
-            return (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, variation });
-        } catch (const std::exception&) {
-            // Fallback: no variation axis (e.g. Run3 separate SFUncertainty format)
-            return (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt });
-        }
-    };
-
-    double sf = 1.0;
+    double sf = (*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt });
     double sfUnc = 0.0;
-    if (ctx_.jer.sfUncertainty) {
-        sf = evalScaleFactor("nom");
+    if (useVar == "up" || useVar == "down") {
+        if (!ctx_.jer.sfUncertainty) {
+            throw std::runtime_error(
+                "JER systematic " + useVar + " requested for year " + ctx_.year +
+                " without a configured SFUncertainty payload");
+        }
         sfUnc = (*ctx_.jer.sfUncertainty)->evaluate({ jAfterJes.eta, jAfterJes.pt });
         if (useVar == "up") {
-            sf = sf*(1+sfUnc);
-        } else if (useVar == "down") {
-            sf = sf*(1-sfUnc);
+            sf = sf + sfUnc;
+        } else {
+            sf = std::max(0.0, sf - sfUnc);
         }
-    } else {
-        sf = evalScaleFactor(useVar);
     }
 
     dbg(ctx_.isDebug, "JER inputs: useVar=" + useVar +
@@ -206,6 +197,12 @@ double Applier::jerFactor(const JesInputs& jAfterJes,
                           ", matched=" + std::string(matched ? "1" : "0"));
     } else {
         dbg(ctx_.isDebug, "JER match: hasGen=0");
+    }
+
+    // CMS JME hybrid rule (B4): do not apply stochastic smearing to unmatched low-pT jets in EE horn
+    const double absEta = std::fabs(jAfterJes.eta);
+    if (!matched && jAfterJes.pt < 50.0 && absEta > 2.5 && absEta < 3.0) {
+        return 1.0;
     }
 
     std::vector<correction::Variable::Type> vals;
@@ -307,9 +304,12 @@ TLorentzVector Applier::correctedMet(const MetInputs& met,
 
         // --- JER (MC only) ---
         if (!ctx_.isData) {
-            JesInputs jAfter{ptCorr, v.eta, v.phi, v.area, rhoForJets, /*raw*/0.0};
-            const JerInputs& jr = (i < jers.size()) ? jers[i] : JerInputs{};
-            const double sJer = jerFactor(jAfter, jr, syst);
+            double sJer = v.jerFactor;
+            if (sJer <= 0.0) {
+                JesInputs jAfter{ptCorr, v.eta, v.phi, v.area, rhoForJets, /*raw*/0.0};
+                const JerInputs& jr = (i < jers.size()) ? jers[i] : JerInputs{};
+                sJer = jerFactor(jAfter, jr, syst);
+            }
             ptCorr *= sJer;
             dbg(ctx_.isDebug, "  JER factor=" + std::to_string(sJer) +
                               ", ptAfterJER=" + std::to_string(ptCorr));

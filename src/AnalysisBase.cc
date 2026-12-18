@@ -488,6 +488,23 @@ bool AnalysisBase<Base>::PassesJVM(const ParticleList& jets) const {
     throw std::runtime_error("Run 3 jet veto map is not configured");
 
   for (const auto& jet : jets) {
+    if constexpr (std::is_member_object_pointer<decltype(&Base::nMuon)>::value &&
+                  std::is_member_object_pointer<decltype(&Base::Muon_isPFcand)>::value &&
+                  std::is_member_object_pointer<decltype(&Base::Muon_eta)>::value &&
+                  std::is_member_object_pointer<decltype(&Base::Muon_phi)>::value) {
+      bool hasPFMuon = false;
+      const int nMu = static_cast<int>(this->nMuon);
+      for (int m = 0; m < nMu; ++m) {
+        if (!this->Muon_isPFcand[m]) continue;
+        const double dEta = jet.Eta() - this->Muon_eta[m];
+        const double dPhi = TVector2::Phi_mpi_pi(jet.Phi() - this->Muon_phi[m]);
+        if (std::hypot(dEta, dPhi) < 0.2) {
+          hasPFMuon = true;
+          break;
+        }
+      }
+      if (hasPFMuon) continue;
+    }
     if (m_JMETool.JetInJVM(jet.Pt(), jet.Eta(), jet.Phi(), jet.jetID(), jet.ChEmEF(), jet.NeEmEF()))
       return false; // veto event if any jet inside veto region
   }
@@ -748,7 +765,7 @@ ROOT::RDF::RNode AnalysisBase<SUSYNANOBase>::DefineFlavorCol(ROOT::RDF::RNode& d
         }
         return out;
       },
-      {"Jet_partonFlavour"}
+      {"Jet_hadronFlavour"}
   );
   return flav_df;
 }
@@ -764,7 +781,7 @@ ROOT::RDF::RNode AnalysisBase<NANOULBase>::DefineFlavorCol(ROOT::RDF::RNode& df)
         }
         return out;
       },
-      {"Jet_partonFlavour"}
+      {"Jet_hadronFlavour"}
   );
   return flav_df;
 }
@@ -772,15 +789,15 @@ ROOT::RDF::RNode AnalysisBase<NANOULBase>::DefineFlavorCol(ROOT::RDF::RNode& df)
 template <>
 ROOT::RDF::RNode AnalysisBase<NANORun3>::DefineFlavorCol(ROOT::RDF::RNode& df) {
   auto flav_df = df.Define("flavor",
-      [](const ROOT::VecOps::RVec<short>& flav) {
+      [](const ROOT::VecOps::RVec<unsigned char>& flav) {
         ROOT::VecOps::RVec<int> out(flav.size());
         for (size_t i = 0; i < flav.size(); i++) {
-          const int af = std::abs(flav[i]);
+          const int af = static_cast<int>(flav[i]);
           out[i] = (af == 5) ? 0 : (af == 4) ? 1 : 2;
         }
         return out;
       },
-      {"Jet_partonFlavour"}
+      {"Jet_hadronFlavour"}
   );
   return flav_df;
 }
@@ -803,7 +820,7 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       continue;
 
     TVector3 met;
-    GetJetsMET(met);
+    ParticleList jets = GetJetsMET(met, 3);
     if (!(met.Mag() > 150.))
       continue;
 
@@ -818,6 +835,8 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       continue;
     if (leptons.size() < 2)
       continue;
+
+    jets = jets.RemoveOverlap(leptons, 0.2).PtEtaCut(20., 2.4);
 
     float MP = 0.f;
     float MC = 0.f;
@@ -882,22 +901,15 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       hs.nPU->Fill(this->Pileup_nTrueInt);
     }
 
-    for (int jet = 0; jet < static_cast<int>(this->nJet); ++jet) {
-      const double pt = this->Jet_pt[jet];
-      const double eta = this->Jet_eta[jet];
-      if (pt <= 20. || std::abs(eta) >= 2.4)
-        continue;
-
-      const int absFlavor = std::abs(static_cast<int>(this->Jet_partonFlavour[jet]));
-      const int flavor = absFlavor == 5 ? 0 : absFlavor == 4 ? 1 : 2;
+    for (int j = 0; j < static_cast<int>(jets.size()); ++j) {
+      const double pt  = jets[j].Pt();
+      const double eta = jets[j].Eta();
+      const int absFlavor = std::abs(jets[j].PDGID()); // hadronFlavour from D2
+      const int flavor = (absFlavor == 5) ? 0 : (absFlavor == 4) ? 1 : 2;
+      // Unweighted fills: genWeight can be negative and break TEfficiency::CheckConsistency
       hs.btag_den[flavor]->Fill(pt, eta);
-      if (m_year >= 2024) {
-        if (this->Jet_btagUParTAK4B[jet] > m_BtagMediumWP)
-          hs.btag_num[flavor]->Fill(pt, eta);
-      } else {
-        if (this->Jet_btagDeepFlavB[jet] > m_BtagMediumWP)
-          hs.btag_num[flavor]->Fill(pt, eta);
-      }
+      if (jets[j].BtagID() >= kMedium)
+        hs.btag_num[flavor]->Fill(pt, eta);
     }
   }
   return histMap;
@@ -956,7 +968,7 @@ bool AnalysisBase<Base>::IsHEM(Particle part){
 }
 
 template <class Base>
-double AnalysisBase<Base>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag){
+double AnalysisBase<Base>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool /*uncorrelated*/){
   return 1;
 }
 
@@ -1517,12 +1529,12 @@ bool AnalysisBase<Base>::FastSimEventVeto(const ParticleList& GenJets){
                 std::is_member_object_pointer<decltype(&Base::Jet_eta)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Jet_phi)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Jet_mass)>::value &&
-                std::is_member_object_pointer<decltype(&Base::Jet_chEmEF)>::value){
+                std::is_member_object_pointer<decltype(&Base::Jet_chHEF)>::value){
     ParticleList jets;
     for(int i = 0; i < this->nJet; i++){
       if(this->Jet_pt[i] < 20. || fabs(this->Jet_eta[i]) > 2.5)
         continue;  
-      if(this->Jet_chEmEF[i] > 0.1)
+      if(this->Jet_chHEF[i] > 0.1)
         continue;
   
       Particle jet;
@@ -1537,7 +1549,7 @@ bool AnalysisBase<Base>::FastSimEventVeto(const ParticleList& GenJets){
   		     this->Jet_phi[i], mass);
       jets.push_back(jet);
     }
-    jets.RemoveOverlap(GenJets, 0.3);
+    jets = jets.RemoveOverlap(GenJets, 0.3);
     if(jets.size() > 0)
       return false;
   }
@@ -3073,7 +3085,7 @@ bool AnalysisBase<SUSYNANOBase>::GetEMuEtrigger(){
 }
 
 template <>
-double AnalysisBase<SUSYNANOBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag){
+double AnalysisBase<SUSYNANOBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool /*uncorrelated*/){
   if(IsData())
     return 1.;
 
@@ -3777,7 +3789,7 @@ ParticleList AnalysisBase<SUSYNANOBase>::GetJetsMET(TVector3& MET, int id){
 	jet.SetBtagID(kLoose);
     }
 
-    jet.SetPDGID( Jet_partonFlavour[i] );
+    jet.SetPDGID(m_IsData ? 0 : static_cast<int>(Jet_hadronFlavour[i]));
       
     list.push_back(jet);
   }
@@ -4191,7 +4203,7 @@ double AnalysisBase<NANOULBase>::GetPrefireWeight(int updown){
 }
 
 template <>  
-double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag) {
+double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool uncorrelated) {
   if (IsData()) 
       return 1.;
 
@@ -4200,8 +4212,8 @@ double AnalysisBase<NANOULBase>::GetBtagSFWeight(const ParticleList& jets, bool 
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
-  if(updown > 0) syst = "up_correlated";
-  else if(updown < 0) syst = "down_correlated";
+  if(updown > 0)      syst = uncorrelated ? "up_uncorrelated"   : "up_correlated";
+  else if(updown < 0) syst = uncorrelated ? "down_uncorrelated" : "down_correlated";
   if(m_IsSMS) m_BtagSFTool.SetEfficiencies(m_Btag_eff_file,
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
 
@@ -4371,8 +4383,8 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
   std::vector<JecApplication::JerInputs> jersForMet;
   jetsForMet.reserve(static_cast<size_t>(nAk4Jets));
   jersForMet.reserve(static_cast<size_t>(nAk4Jets));
-  long long RunNum = static_cast<int>(GetRunNum());
-  long long EventNum = static_cast<int>(GetEventNum());
+  long long RunNum = GetRunNum();
+  long long EventNum = GetEventNum();
 
   for (int j = 0; j < nAk4Jets; ++j) {
     JecApplication::JetForMet v;
@@ -4450,7 +4462,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
       m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
       Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, Jet_rawFactor[i]
     );
-    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass);
+    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass * jesNominal);
 
     // JES syst (per-jet multiplicative)
     if (DO_JES && !m_IsData && !systOpts.jesSystVar.empty()) {
@@ -4458,12 +4470,21 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
       double jesSystFactor = m_JMETool.GetJESFactorSystCLIB(
         m_jmeYearKey, jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i],
         fixedGridRhoFastjetAll, clibKey, m_IsData, m_JMEera, var);
-      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), mass);
+      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), jet.M() * jesSystFactor);
     }
 
-    // Selection (Run-3-style ID)
-    if (Jet_pt[i] < 15. || fabs(Jet_eta[i]) > 5.) continue;
-    if (!(Jet_jetId[i] & (1 << 1)) || Jet_muEF[i] >= 0.8 || Jet_chEmEF[i] >= 0.8)
+    // JER (B3: compute before any continue so MET reuses the exact same draw)
+    if (!m_IsData) {
+      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, 0.0};
+      const std::string jerVar = (DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
+      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], jerVar, m_IsData, m_JMEera);
+      jetsForMet[i].jerFactor = sJer;
+      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
+    }
+
+    // Selection (B8: post-JEC/JER pT cut; Run-3-style ID)
+    if (jet.Pt() < 15. || fabs(Jet_eta[i]) > 5.) continue;
+    if (id > 0 && (!(Jet_jetId[i] & (1 << 1)) || Jet_muEF[i] >= 0.8 || Jet_chEmEF[i] >= 0.8))
       continue;
 
     // ensure jet meta-info filled for data & MC
@@ -4481,14 +4502,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     else if (jet.Btag() > m_BtagMediumWP) jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)  jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
-
-    // JER
-    if (!m_IsData) {
-      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, 0.0};
-      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], (DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom"), m_IsData, m_JMEera);
-      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
-    }
+    jet.SetPDGID(m_IsData ? 0 : static_cast<int>(Jet_hadronFlavour[i]));
 
     list.push_back(jet);
   } // end jet loop
@@ -4930,7 +4944,7 @@ bool AnalysisBase<NANORun3>::GetEMuEtrigger(){
 }
 
 template <>  
-double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag) {
+double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool uncorrelated) {
   if (IsData()) 
       return 1.;
 
@@ -4939,8 +4953,8 @@ double AnalysisBase<NANORun3>::GetBtagSFWeight(const ParticleList& jets, bool HF
   double probMC = 1.;
   double probDATA = 1.;
   std::string syst = "central";
-  if(updown > 0) syst = "up_correlated";
-  else if(updown < 0) syst = "down_correlated";
+  if(updown > 0)      syst = uncorrelated ? "up_uncorrelated"   : "up_correlated";
+  else if(updown < 0) syst = uncorrelated ? "down_uncorrelated" : "down_correlated";
   if(m_IsSMS) m_BtagSFTool.SetEfficiencies(m_Btag_eff_file,
      m_DataSet + "_" + m_FileTag + "_" + m_IndexToSample[m_SampleIndex]);
   
@@ -5140,8 +5154,8 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
   std::vector<JecApplication::JerInputs> jersForMet;
   jetsForMet.reserve(static_cast<size_t>(nAk4Jets));
   jersForMet.reserve(static_cast<size_t>(nAk4Jets));
-  long long RunNum = static_cast<int>(GetRunNum());
-  long long EventNum = static_cast<int>(GetEventNum());
+  long long RunNum = GetRunNum();
+  long long EventNum = GetEventNum();
 
   for (int j = 0; j < nAk4Jets; ++j) {
     JecApplication::JetForMet v;
@@ -5219,7 +5233,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
       Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, Jet_rawFactor[i] // Run 3 NanoAOD rho branch
     );
-    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass);
+    jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass * jesNominal);
 
     // --- JES syst (per-jet multiplicative) ---
     if (DO_JES && !m_IsData && !systOpts.jesSystVar.empty()) {
@@ -5227,10 +5241,20 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       double jesSystFactor = m_JMETool.GetJESFactorSystCLIB(
         m_jmeYearKey, jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i],
         Rho_fixedGridRhoFastjetAll, clibKey, m_IsData, m_JMEera, var);
-      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), mass);
+      jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), jet.M() * jesSystFactor);
     }
 
-    if ((!forJVM && Jet_pt[i] < 15.) ||
+    // --- JER: apply per-jet before any continue so MET reuses the exact same draw (B3) ---
+    if (!m_IsData) {
+      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, 0.0};
+      const std::string jerVar = (!forJVM && DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
+      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], jerVar, m_IsData, m_JMEera);
+      jetsForMet[i].jerFactor = sJer;
+      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
+    }
+
+    // --- Post-JEC/JER pT and eta cut (B8) ---
+    if (jet.Pt() < 15. ||
         fabs(Jet_eta[i]) > (forJVM ? 5.191 : 5.))
       continue;
     jet.SetChEmEF(Jet_chEmEF[i]);
@@ -5285,19 +5309,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     else if (jet.Btag() > m_BtagMediumWP)    jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)     jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
-
-    // --- JER: apply per-jet (nominal or up/down) ---
-    if (!m_IsData) {
-      JecApplication::JesInputs jAfter{jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i], Rho_fixedGridRhoFastjetAll, 0.0};
-      std::string jerVar = (!forJVM && DO_JER ? (CurrentSystematic().IsUp() ? "up" : "down") : "nom");
-      const double sJer = m_JMETool.GetJERScaleFactor(m_jmeYearKey, jAfter, jersForMet[i], jerVar, m_IsData, m_JMEera);
-
-      jet.SetPtEtaPhiM(jet.Pt() * sJer, jet.Eta(), jet.Phi(), jet.M() * sJer);
-      // jet meta already set above
-    }
-
-    if (forJVM && jet.Pt() < 15.) continue;
+    jet.SetPDGID(m_IsData ? 0 : static_cast<int>(Jet_hadronFlavour[i]));
 
     list.push_back(jet);
   } // end jet loop
@@ -5320,7 +5332,9 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       dUncl.SetPtEtaPhi(PuppiMET_ptUnclusteredUp, 0., PuppiMET_phiUnclusteredUp);
     else
       dUncl.SetPtEtaPhi(PuppiMET_ptUnclusteredDown, 0., PuppiMET_phiUnclusteredDown);
-    MET = dUncl;
+    TVector3 nanoNom;
+    nanoNom.SetPtEtaPhi(PuppiMET_pt, 0., PuppiMET_phi);
+    MET += dUncl - nanoNom;
   }
 
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET"))

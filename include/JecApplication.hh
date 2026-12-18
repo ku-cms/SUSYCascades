@@ -73,6 +73,7 @@ struct JetForMet {
     double muonSubtrFactor{0.0};
     double chEmEf{0.0};
     double neEmEf{0.0};
+    double jerFactor{-1.0}; // precomputed per-jet JER factor (>0 => reuse in correctedMet)
 };
 
 struct MetInputs {

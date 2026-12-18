@@ -369,6 +369,12 @@ Particle Particle::Merge(const Particle& p) const {
     part.SetBtag(p.Btag());
   if(p.BtagID() > part.BtagID())
     part.SetBtagID(p.BtagID());
+  const auto flavorRank = [](int id) {
+    id = std::abs(id);
+    return id == 5 ? 2 : (id == 4 ? 1 : 0);
+  };
+  if(flavorRank(p.PDGID()) > flavorRank(part.PDGID()))
+    part.SetPDGID(p.PDGID());
   
   part += p;
 

@@ -913,3 +913,232 @@ dependence).
   `/ospool/cms-user/zflowers/audit_tests/runs/phase1_p1-ub-run3-2026/`: **5/5 IDENTICAL**
   (`Run3_24_MC` 8 trees, `Run3_25_MC` 8 trees, `Run3_26_Data` 2 trees, `Run3_23BPix_MC`
   8 trees, `Run3_SMS_Central` 435 trees).
+
+
+---
+
+# Phase 2A — JME & MET (`fix/p2a-jme-met_B1-B2-B3-B4-B8-B5-B6-B7-B9-B10-B11`)
+
+## P2A-1 (`B1`): Add Run 3 unclustered MET shift instead of overwriting re-corrected MET
+
+**Root cause.** `AnalysisBase<NANORun3>::GetJetsMET` (`src/AnalysisBase.cc:5316-5324` on
+`master@606cbe41`) overwrote the re-corrected Type-1 `MET` with `dUncl`
+(`PuppiMET_{pt,phi}Unclustered{Up,Down}`), discarding all re-applied JEC/JER corrections
+and diverging from the UL implementation (`src/AnalysisBase.cc:4506-4510`).
+
+**Fix.** Compute `nanoNom` from `(PuppiMET_pt, 0., PuppiMET_phi)` and apply
+`MET += dUncl - nanoNom;` so only the unclustered energy shift is added to re-corrected MET.
+
+**Expected output delta.** Only Run 3 MC `METUncer_UnClust_{up,down}` trees change.
+Nominal, Data, UL, and all other systematic trees: zero diff.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings); `tests/audit/syntax_check.sh src/AnalysisBase.cc` (0 errors).
+
+## P2A-2 (`B2`): Direct 2-arg JER `ScaleFactor` lookup and additive `SFUncertainty`
+
+**Root cause.** `JecApplication::Applier::jerFactor` (`src/JecApplication.cc:165-189` on
+`master@606cbe41`) attempted a 3-arg/2-arg variation-axis lookup that threw and caught a C++
+exception on every MC jet in all 10 configured eras (CVMFS verified all 10 eras `2016Pre`–`2025`,
+plus `2026` MC keys, take `[JetEta, JetPt]` with no variation axis), and applied
+`SFUncertainty` multiplicatively (`sf * (1 +- sfUnc)`) instead of additively (`sf +- sfUnc`).
+
+**Fix.** Remove `try/catch` and call `(*ctx_.jer.scaleFactor)->evaluate({ jAfterJes.eta, jAfterJes.pt })`
+directly. For `"up"`/`"down"`, evaluate `(*ctx_.jer.sfUncertainty)->evaluate({ jAfterJes.eta, jAfterJes.pt })`
+and compute `sf + sfUnc` / `std::max(0.0, sf - sfUnc)`, throwing `std::runtime_error` if
+`sfUncertainty` is not configured when a variation is requested.
+
+**Expected output delta.** Nominal MC trees and all Data trees: zero diff (eliminates per-jet
+exception overhead). Only `JERUncer_*` up/down systematic trees change.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 warnings); `tests/audit/syntax_check.sh src/JecApplication.cc`
+(0 errors); `test_b2_b4_jer` B2 assertions transition Red -> Green.
+
+## P2A-3 (`B3+B4+B8`): Single shared JER draw, EE horn protection, and post-JEC/JER pT cut
+
+**Root cause.**
+- `B3`: `GetJetsMET` and `JecApplication::Applier::correctedMet` drew independent JER
+  factors (and jets failing ID/eta cuts skipped the jet-loop draw), breaking jet-MET
+  coherence.
+- `B4`: Unmatched low-pT jets in the EE horn (`2.5 < |eta| < 3.0`, `pT < 50 GeV`) were
+  stochastically smeared, inflating Type-1 MET tails up to `|eta| < 5`.
+- `B8`: `NANOULBase::GetJetsMET` (`src/AnalysisBase.cc:4465`) and `!forJVM` in
+  `NANORun3::GetJetsMET` (`src/AnalysisBase.cc:5233`) applied the `15 GeV` cut on
+  pre-correction `Jet_pt[i]` instead of post-JEC/JER `jet.Pt()`.
+
+**Fix.**
+- `include/JecApplication.hh` & `src/JecApplication.cc`: add `double jerFactor{-1.0}` to
+  `JetForMet`, reuse `v.jerFactor` when `> 0` in `Applier::correctedMet`, and return `1.0`
+  in `Applier::jerFactor` for `!matched && jAfterJes.pt < 50.0 && absEta > 2.5 && absEta < 3.0`.
+- `src/AnalysisBase.cc`: in both `NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET`,
+  compute `sJer` right after JES systematic and before any `continue`, store it in
+  `jetsForMet[i].jerFactor`, and move the `jet.Pt() < 15.` cut post-JEC/JER.
+- `tests/audit/run.sh` & `tests/audit/test_b2_b4_jer.cc`: add `// NEEDS: correctionlib`
+  support and ASan+UBSan regression coverage for `B2`, `B3`, `B4`, `B6`.
+
+**Expected output delta.** MET changes in every MC tree (single consistent JER draw + EE
+horn rule); Data unchanged except rare jets crossing 15 GeV after JEC (`B8`).
+
+**Verification.** Clean build `make clean && make cmssw -j 8` (required due to
+`include/JecApplication.hh` layout change; 0 errors, 0 new warnings);
+`tests/audit/syntax_check.sh src/JecApplication.cc src/JMETool.cc src/AnalysisBase.cc`;
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b2_b4_jer` (Red 7 failures ->
+Green PASS); external Python `correctionlib 2.2.2` parity check across all 10 MC eras
+(`2016Pre`–`2025`, 330 evaluations, `< 1e-12`).
+
+## P2A-4 (`B5`): Scale jet mass by nominal and systematic JES factors
+
+**Root cause.** `NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET` (`src/AnalysisBase.cc`)
+scaled jet `pT` by `jesNominal` and `jesSystFactor` while leaving jet mass unscaled,
+distorting `M / pT` relative to NanoAOD.
+
+**Fix.** Scale `mass` by `jesNominal` and `jet.M()` by `jesSystFactor` in both
+`NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET` (matching JER, which already scales
+`jet.M() * sJer`).
+
+**Expected output delta.** Small shifts in RJR mass variables in Data and MC across all
+eras; isolated in its own commit so it never masks other diffs.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-5 (`B6`): Remove 32-bit `static_cast<int>` truncation of `RunNum` and `EventNum` in `GetJetsMET`
+
+**Root cause.** `NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET` (`src/AnalysisBase.cc`)
+truncated `GetRunNum()` and `GetEventNum()` via `static_cast<int>(...)` before storing into
+`long long` locals.
+
+**Fix.** Remove `static_cast<int>` so `RunNum` and `EventNum` preserve 64-bit values in
+both `GetJetsMET` overloads. `JecApplication.cc:217` intentionally keeps
+`static_cast<int>(jer.event)` because CMSSW `correctionlib 2.2.2` `correction::Variable::Type`
+is `std::variant<int, double, std::string>` (no `int64_t` alternative), preserving exact
+JER RNG seed bit-pattern.
+
+**Expected output delta.** Strict zero diff across all slices.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-6 (`B7`): Gate UL jet ID cut in `NANOULBase::GetJetsMET` with `id > 0`
+
+**Root cause.** `NANOULBase::GetJetsMET` (`src/AnalysisBase.cc:4475`) unconditionally
+applied the TightLepVeto-like jet ID cut regardless of the `id` argument, even when
+called with `id = -1` for `Jets_noID`, making `Jets_noID == Jets` and
+`EventFlag_FailJetID` always `false` in UL.
+
+**Fix.** Gate the UL jet ID cut with `id > 0 && (...)`, matching `NANORun3::GetJetsMET`
+semantics (`id <= 0` skips jet ID, `id = 3` applies the full cut).
+
+**Expected output delta.** UL `EventFlag_FailJetID`, `EventFlag_JetInHEM*`, and
+`HT_eta{5,3,24}` (no-ID) branches can now differ when a jet fails ID; analysis `Jets`
+(`id = 3`) and Run 3 slices: zero diff.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-7 (`B9`): Jet Veto Map `phi` clamp and PF-muon cleaning
+
+**Root cause.** `JvmApplication::VetoChecker::passMinimalSelection` (`include/JvmApplication.hh:53`)
+rejected jets with `|phi| > 3.1415926` as outside the veto map instead of clamping into
+`[-kMaxPhiInMap, kMaxPhiInMap]`, and `AnalysisBase::PassesJVM` (`src/AnalysisBase.cc:484-495`)
+did not exclude jets overlapping a PF muon (`dR < 0.2`) per CMS JME JVM guidelines.
+
+**Fix.** Remove the `|phi| > kMaxPhiInMap` early return in `JvmApplication.hh`, clamp `j.phi`
+with `std::clamp(j.phi, -kMaxPhiInMap, std::nextafter(kMaxPhiInMap, 0.0))` in `insideVeto`, and skip jets within
+`dR < 0.2` of any `Muon_isPFcand` muon in `PassesJVM` (guarded with `if constexpr`). Add
+ASan+UBSan regression test `tests/audit/test_b9_jvm_phi.cc`.
+
+**Expected output delta.** Only Run 3 `PassesJVM` branch changes (mostly `false -> true`
+when a veto-region jet overlaps a PF muon; rare `true -> false` for `|phi| in (3.1415926, pi]`).
+UL slices: zero diff.
+
+**Verification.** Clean build `make clean && make cmssw -j 8` (required due to
+`include/JvmApplication.hh` edit; 0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b9_jvm_phi` (Red -> Green PASS).
+
+## P2A-8 (`B10`): Fix `FastSimEventVeto` (`Jet_chHEF` and capture `RemoveOverlap`)
+
+**Root cause.** `AnalysisBase::FastSimEventVeto` (`src/AnalysisBase.cc:1530-1560`) checked
+`Jet_chEmEF` instead of `Jet_chHEF` (charged hadron energy fraction) and discarded the
+return value of `const` method `jets.RemoveOverlap(GenJets, 0.3)`.
+
+**Fix.** Switch `Jet_chEmEF` to `Jet_chHEF` in both the `if constexpr` guard and body, and
+assign `jets = jets.RemoveOverlap(GenJets, 0.3);`.
+
+**Expected output delta.** Only `FastSimEventVeto` branch changes (moves from mostly
+`false` to mostly `true`).
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-9 (`B11`): Preserve heaviest flavor in `Particle::Merge` and evaluate b-tag SFs on pre-merge jets
+
+**Root cause.** `Particle::Merge` (`src/Particle.cc:366-376`) kept only `*this` PDGID when
+merging two jets, dropping heavy flavor (`|PDGID| == 5` or `4`) whenever a heavy-flavor jet
+was merged into a light jet; and `ReducedNtuple` (`src/ReducedNtuple.cc:2264-2269`) evaluated
+all 6 `GetBtagSFWeight` calls on post-`BinaryMerge` `Jets` instead of physical pre-merge jets.
+
+**Fix.** Update `Particle::Merge` to preserve the heaviest flavor (`|PDGID| == 5 > 4 > light`)
+and save `const ParticleList BtagJets = Jets.PtEtaCut(20., 2.4);` before `BinaryMerge` in
+`src/ReducedNtuple.cc`, passing `BtagJets` to all 6 `GetBtagSFWeight` calls. Note that `Nbjet`
+still counts merged jets while b-tag SFs are evaluated per physical pre-merge jet. Add
+ASan+UBSan regression test `tests/audit/test_b11_particle_merge.cc`.
+
+**Expected output delta.** Only MC events where `Leptons.size() + Jets.size() > 13` (where
+`BinaryMerge` actually merges jets) change (`Flavor_jet`, `Btag*SFweight*`).
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b11_particle_merge` (Red -> Green PASS).
+
+## P2B-1 (`D2`): Switch `Jet_partonFlavour` to `Jet_hadronFlavour` and emit correlated + uncorrelated BTV SF branches
+
+**Root cause.** `AnalysisBase::GetJetsMET` (`src/AnalysisBase.cc:3797, 4510, 5317`) and
+`DefineFlavorCol` (`:768, 784, 800`) assigned jet flavor from `Jet_partonFlavour` instead
+of `Jet_hadronFlavour` (the BTV POG standard for b-tagging SFs, especially for gluon
+splitting). In addition, `GetBtagSFWeight` (`:4211-4221, 4952-4962`) only evaluated
+`up_correlated`/`down_correlated`, omitting the era-uncorrelated BTV SF variations.
+
+**Fix.** Switch `GetJetsMET` (`SUSYNANOBase`, `NANOULBase`, `NANORun3`) and `DefineFlavorCol`
+to `Jet_hadronFlavour` (using `static_cast<int>` and `RVec<unsigned char>` for `NANORun3`
+where `Jet_hadronFlavour` is `UChar_t`). Add `bool uncorrelated = false` to
+`GetBtagSFWeight`, selecting `up_uncorrelated`/`down_uncorrelated` when `uncorrelated` is
+true (verified present across all 10 CVMFS `btagging.json.gz` eras `2016preVFP`–`2025`).
+Keep existing `Btag{HF,LF}SFweight{,_up,_down}` branches as correlated for backward
+compatibility and add 4 new branches `Btag{HF,LF}SFweight_uncorr_{up,down}` in
+`ReducedNtuple` (evaluated on pre-merge `BtagJets`; set to `1` on Data).
+
+**Expected output delta.** Data existing branches unchanged; 4 new `_uncorr_{up,down}`
+branches identically `1.0`. MC `Flavor_jet` now takes hadron-flavor values `{0, 4, 5}` only
+(no `1–3` or `21`), `Btag{HF,LF}SFweight*` shifts on flavor-reassigned jets, and the 4 new
+`_uncorr_{up,down}` branches are populated.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings across all 3
+executables); `bash tests/audit/syntax_check.sh`.
+
+## P2B-2 (`D3`): Fix `BuildHistograms` (JEC/ID/OR/`hadronFlavour`) and `BtagSFTool` (bin clamping, caching, ownership, throw on open failure)
+
+**Root cause.** (1) `AnalysisBase::BuildHistograms` (`src/AnalysisBase.cc:805-915`)
+discarded the JEC/JER-corrected, ID-filtered jets from `GetJetsMET`, looping instead over
+raw `Jet_pt`, `Jet_eta`, and `Jet_partonFlavour` without lepton overlap removal and
+duplicating the 2024+ `UParTAK4` branch check. (2) `BtagSFTool::EFF` (`src/BtagSFTool.cc:62-65`)
+did not clamp `pT`/`eta`, so jets with `pT > 1000 GeV` read the overflow bin (`EFF = 0`,
+collapsing event b-tag SF weight to `1.0`). (3) `BtagSFTool::SetEfficiencies` (`:70-130`)
+reopened `BtagEff.root` on every call (6-10x per SMS event/syst), leaked the `TFile*`, left
+`TEfficiency` objects attached to the file directory, and silently returned on failed open.
+
+**Fix.** (1) In `BuildHistograms`, capture `ParticleList jets = GetJetsMET(met, 3);`, apply
+`jets = jets.RemoveOverlap(leptons, 0.2).PtEtaCut(20., 2.4);`, and fill unweighted 2D
+`(pT, signed eta)` histograms using `jets[j].PDGID()` (hadronFlavour from `D2`) and
+`jets[j].BtagID() >= kMedium` (keeping fills unweighted so negative `genWeight` cannot
+break `TEfficiency::CheckConsistency`, and preserving signed `eta` in `[-2.4, 2.4]`).
+(2) In `BtagSFTool::EFF`, clamp `pT` and signed `eta` to `[BinCenter(1), BinCenter(Nbins)]`.
+(3) In `BtagSFTool::SetEfficiencies`, cache `m_effKey = rootfile + "|" + dataset_filetag`,
+detach `TEfficiency` objects via `SetDirectory(nullptr)`, manage `TFile` with
+`std::unique_ptr<TFile>`, and throw `std::runtime_error` on failed open. Add ASan+UBSan
+regression test `tests/audit/test_d3_btagsftool.cc`. Note: full 245-dataset 2024/2025
+Condor `BtagEff` map regeneration (`root/BtagSF/Summer24_130X_HISTS`, `Summer25_130X_HISTS`)
+is deferred to run once after all Phase 1-2 code fixes (including `C3`) land.
+
+**Expected output delta.** High-`pT` (>1000 GeV) jet MC events no longer collapse to
+`Btag{HF,LF}SFweight == 1.0`; SMS/Cascades runs avoid repeated `BtagEff.root` opens;
+`MakeHistograms.x` produces JEC/ID/OR/hadronFlavour-consistent `BtagEff` maps.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings across all 3
+executables); `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d3_btagsftool`
+(Red -> Green PASS); local `MakeHistograms.x` smoke test on 2024 MC and 2025 MC verifying
+every `num <= den` bin, zero `Inconsistent` warnings, and `BtagSFTool` load + closure check.
