@@ -843,3 +843,30 @@ vs `F2`: **13/13 files EXACT MATCH**. `sms_xsec_table.py` across all 17 populate
 mass points in `Run3_SMS_Central` (`MP = 200..500 GeV`): 17/17 exact match (`0.0000%`
 diff, confirming `0.01 * Q_MP` preserves exact GeV grid values while removing event-order
 dependence).
+## P1-12 (`F1` review follow-up): Fail loudly on bad GRL JSON, guard duplicate runs, use unique temp paths
+
+**Root cause.** Follow-up to Phase 1 review of `F1` (`5c68e978`):
+- `JSONTool::BuildMap` previously printed to `std::cout` and returned on open/parse failure,
+  leaving `m_block == nullptr` and silently failing every `IsGood(run, lumi)` check instead
+  of aborting the job.
+- `scripts/condor_submit_nano_connect_ntuples.py` merged GRL files by extending existing
+  run lists when a run appeared in multiple files, which could violate `block::IsGood`'s
+  non-overlapping range invariant.
+- `tests/audit/test_f1_grl_json.cc` wrote to fixed `/tmp/test_f1_grl_*.json` paths and did
+  not test failure cases.
+
+**Fix.**
+- `src/JSONTool.cc`: include `<stdexcept>` and throw `std::runtime_error` in
+  `JSONTool::BuildMap` when the file cannot be opened, JSON parsing fails, or the parsed
+  JSON is not a non-empty object (`!grl.is_object() || grl.empty()`).
+- `scripts/condor_submit_nano_connect_ntuples.py`: track run provenance during GRL merge
+  and raise `ValueError` if any run number appears in more than one GRL file.
+- `tests/audit/test_f1_grl_json.cc`: use an `mkdtemp`-backed RAII `TempDir` with automatic
+  cleanup and add assertions that old-style multi-object `GRL_JSON.txt`, missing files,
+  empty `{}` objects, and non-object `[]` inputs throw `std::runtime_error`.
+
+**Verification.**
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_f1_grl_json`: `PASS`
+  (`lumis_2025=1443218 lumis_2026=64150 lumis_all=1507368`, plus all 4 error-path checks).
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_jsontool_block`: `PASS`.
+- `python3 -m py_compile scripts/condor_submit_nano_connect_ntuples.py`: exit 0.

@@ -463,14 +463,18 @@ if __name__ == "__main__":
         if VERBOSE:
             print("making lumi json file", flush=True)
         grl_merged = {}
+        grl_run_sources = {}
         for grl_path in sorted(glob.glob("json/GoodRunList/*.txt") + glob.glob("json/GoodRunList/*.json")):
             with open(grl_path, "r") as grl_f:
                 grl_data = json.load(grl_f)
             for run_str, ranges in grl_data.items():
                 if run_str in grl_merged:
-                    grl_merged[run_str].extend(ranges)
-                else:
-                    grl_merged[run_str] = list(ranges)
+                    raise ValueError(
+                        f"Duplicate run {run_str} across GRL files: "
+                        f"{grl_run_sources[run_str]} and {grl_path}"
+                    )
+                grl_merged[run_str] = list(ranges)
+                grl_run_sources[run_str] = grl_path
         with open(config + "GRL_JSON.json", "w") as grl_out:
             json.dump(grl_merged, grl_out)
         JSON = "./config/GRL_JSON.json"

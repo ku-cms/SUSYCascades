@@ -1,15 +1,42 @@
 // SOURCES: src/JSONTool.cc
 // Audit harness (F1): JSONTool::BuildMap must parse multi-line RFC-8259 JSON
-// (including 2026 golden JSON) and merged GRLs with exact certified lumi counts.
+// (including 2026 golden JSON) and merged GRLs with exact certified lumi counts,
+// and fail loudly (std::runtime_error) on missing, malformed, or empty GRLs.
 #include "JSONTool.hh"
 #include <nlohmann/json.hpp>
 
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <unistd.h>
 #include <vector>
+
+struct TempDir {
+  std::string path;
+  std::vector<std::string> files;
+
+  TempDir() {
+    char tmpl[] = "/tmp/test_f1_grl_json_XXXXXX";
+    char* d = mkdtemp(tmpl);
+    if (!d) throw std::runtime_error("mkdtemp failed");
+    path = d;
+  }
+
+  std::string make_file(const std::string& name) {
+    std::string full = path + "/" + name;
+    files.push_back(full);
+    return full;
+  }
+
+  ~TempDir() {
+    for (const auto& f : files) std::remove(f.c_str());
+    if (!path.empty()) rmdir(path.c_str());
+  }
+};
 
 static std::string repo_root() {
   std::string f = __FILE__;
@@ -63,8 +90,23 @@ static size_t verify_grl(const std::string& json_path, const nlohmann::json& exp
   return total_checked;
 }
 
+static void expect_runtime_error(const std::string& json_path, const char* label, int& fail) {
+  JSONTool jt;
+  bool threw = false;
+  try {
+    jt.BuildMap(json_path);
+  } catch (const std::runtime_error&) {
+    threw = true;
+  }
+  if (!threw) {
+    std::printf("FAIL [%s] expected std::runtime_error for %s\n", label, json_path.c_str());
+    fail++;
+  }
+}
+
 int main() {
   int fail = 0;
+  TempDir tmp;
   const std::string grl_dir = repo_root() + "json/GoodRunList/";
 
   const std::vector<std::string> txt_files = {
@@ -97,19 +139,18 @@ int main() {
     nlohmann::json part = nlohmann::json::parse(f);
     for (const auto& [k, v] : part.items()) {
       if (j2025.contains(k)) {
-        for (const auto& r : v) j2025[k].push_back(r);
-      } else {
-        j2025[k] = v;
+        std::printf("FAIL duplicate run %s across <=2025 GRL files\n", k.c_str());
+        fail++;
       }
+      j2025[k] = v;
     }
   }
-  const std::string tmp_2025 = "/tmp/test_f1_grl_upto2025.json";
+  const std::string tmp_2025 = tmp.make_file("test_f1_grl_upto2025.json");
   {
     std::ofstream out(tmp_2025);
     out << j2025.dump();
   }
   size_t lumis_2025 = verify_grl(tmp_2025, j2025, fail, "upto-2025");
-  std::remove(tmp_2025.c_str());
   if (lumis_2025 != 1443218) {
     std::printf("FAIL <=2025 lumi count=%zu (expected 1443218)\n", lumis_2025);
     fail++;
@@ -119,22 +160,45 @@ int main() {
   nlohmann::json jall = j2025;
   for (const auto& [k, v] : j2026.items()) {
     if (jall.contains(k)) {
-      for (const auto& r : v) jall[k].push_back(r);
-    } else {
-      jall[k] = v;
+      std::printf("FAIL duplicate run %s between <=2025 and 2026 GRL files\n", k.c_str());
+      fail++;
     }
+    jall[k] = v;
   }
-  const std::string tmp_all = "/tmp/test_f1_grl_all.json";
+  const std::string tmp_all = tmp.make_file("test_f1_grl_all.json");
   {
     std::ofstream out(tmp_all);
     out << jall.dump(2);  // pretty-printed multi-line
   }
   size_t lumis_all = verify_grl(tmp_all, jall, fail, "merged-all");
-  std::remove(tmp_all.c_str());
   if (lumis_all != 1507368) {
     std::printf("FAIL merged lumi count=%zu (expected 1507368)\n", lumis_all);
     fail++;
   }
+
+  // 4. Error handling: old-style concatenated multi-object GRL, missing file, empty {}, non-object []
+  const std::string tmp_old = tmp.make_file("old_style_GRL_JSON.txt");
+  {
+    std::ofstream out(tmp_old);
+    out << R"({"355100": [[1, 10]]}{"401624": [[1, 5]]})" << "\n";
+  }
+  expect_runtime_error(tmp_old, "old-style-multi-object", fail);
+
+  expect_runtime_error(tmp.path + "/nonexistent_grl.json", "missing-file", fail);
+
+  const std::string tmp_empty = tmp.make_file("empty_grl.json");
+  {
+    std::ofstream out(tmp_empty);
+    out << "{}\n";
+  }
+  expect_runtime_error(tmp_empty, "empty-object", fail);
+
+  const std::string tmp_array = tmp.make_file("non_object_grl.json");
+  {
+    std::ofstream out(tmp_array);
+    out << "[]\n";
+  }
+  expect_runtime_error(tmp_array, "non-object", fail);
 
   std::printf("test_f1_grl_json: lumis_2025=%zu lumis_2026=%zu lumis_all=%zu\n",
               lumis_2025, lumis_2026, lumis_all);

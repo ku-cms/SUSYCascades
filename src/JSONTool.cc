@@ -1,5 +1,6 @@
 #include "JSONTool.hh"
 #include <nlohmann/json.hpp>
+#include <stdexcept>
 
 block::block(int run, int lumi_beg, int lumi_end){
   m_run = run;
@@ -91,19 +92,21 @@ void JSONTool::BuildMap(const std::string& jsonfile){
 
   std::ifstream ifile(jsonfile.c_str());
   if(!ifile.is_open()){
-    std::cout << "can't open file " << jsonfile << std::endl;
-    return;
+    throw std::runtime_error("JSONTool::BuildMap: cannot open " + jsonfile);
   }
 
   nlohmann::json grl;
   try {
     grl = nlohmann::json::parse(ifile);
   } catch (const std::exception& e) {
-    std::cout << "JSONTool::BuildMap: failed to parse " << jsonfile << ": " << e.what() << std::endl;
     ifile.close();
-    return;
+    throw std::runtime_error("JSONTool::BuildMap: cannot parse " + jsonfile + ": " + e.what());
   }
   ifile.close();
+
+  if (!grl.is_object() || grl.empty()) {
+    throw std::runtime_error("JSONTool::BuildMap: no runs in " + jsonfile);
+  }
 
   std::vector<block*> lumi_blocks;
   for (const auto& [srun, ranges] : grl.items()) {
