@@ -325,7 +325,7 @@ std::string Lep::IDLabel() const {
   return ret;
 }
 
-LepSource GetLepSource(int PDGID, int genPDGID, int momPDGID){
+LepSource GetLepSource(int PDGID, int genPDGID, int momPDGID, bool isPromptMother){
   if(abs(genPDGID) != abs(PDGID)){ // wrong type
     return kFake;
     
@@ -335,6 +335,8 @@ LepSource GetLepSource(int PDGID, int genPDGID, int momPDGID){
   } else if((abs(momPDGID) == abs(PDGID)) ||
 	    (abs(momPDGID) == 23) ||
 	    (abs(momPDGID) == 24) ||
+	    (abs(momPDGID) == 25) ||
+	    ((abs(momPDGID) == 22) && isPromptMother) ||
 	    ((abs(momPDGID) > 1000000) &&
 	     (abs(momPDGID) < 3000000))){ // "signal" processes
     return kSignal;

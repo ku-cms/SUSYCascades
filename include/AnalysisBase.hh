@@ -301,6 +301,8 @@ private:
   int                 m_GenModel_Q_MC = 0;
   PUTool              m_PUTool;
   LHETool             m_LHETool;
+  std::string         m_pdfTitleCache;
+  bool                m_pdfIsHessian = true;
   BtagSFTool          m_BtagSFTool;
   LepSFTool           m_LepSFTool;
   LepSFToolCascades   m_LepSFToolCascades; //new LepSF here

@@ -41,7 +41,7 @@ for t in "$H"/test_*.cc; do
       echo "[$name] BUILD FAILED (correctionlib requested; run cmsenv)"; rc=1; continue
     fi
     extra_flags="$(correction config --cflags | sed 's/-std=c++[0-9a-z]*//')"
-    extra_libs="$(correction config --ldflags --rpath)"
+    extra_libs="$extra_libs $(correction config --ldflags --rpath)"
   fi
   if ! $CXX $FLAGS $extra_flags "$t" $srcs $LIBS $extra_libs -o "$OUT/$name" 2> "$OUT/$name.build.log"; then
     echo "[$name] BUILD FAILED"; tail -5 "$OUT/$name.build.log"; rc=1; continue

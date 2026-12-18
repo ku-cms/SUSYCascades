@@ -323,7 +323,7 @@ void AnalysisBase<Base>::AddLepFolder(const string& lepfold){
     // era too -- it previously only got the year. These keys must match the category keys
     // in BOTH json files exactly.
     std::string lep_era = "none";
-    if(m_year == 2016)      lep_era = m_IsAPV  ? "postVFP"  : "preVFP";
+    if(m_year == 2016)      lep_era = m_IsAPV  ? "preVFP"   : "postVFP";
     else if(m_year == 2022) lep_era = m_IsEE   ? "postEE"   : "preEE";
     else if(m_year == 2023) lep_era = m_IsBPix ? "postBPix" : "preBPix";
     // 2017, 2018, >=2024 keep "none"
@@ -1168,8 +1168,8 @@ void AnalysisBase<Base>::GetSelectedLeptons(
   ParticleList& muons
 ){
   muons = GetMuons().ParticleIDCut(kVeryLoose).PtEtaCut(3.0);
-  electrons = GetElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(5.0);
-  lowPtElectrons = GetLowPtElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(2.0);
+  electrons = GetElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(5.0).RemoveOverlap(muons, 0.05);
+  lowPtElectrons = GetLowPtElectrons().ParticleIDCut(kVeryLoose).PtEtaCut(2.0).RemoveOverlap(muons, 0.05).RemoveOverlap(electrons, 0.1);
 }
 
 template <class Base>
@@ -1486,7 +1486,10 @@ double AnalysisBase<Base>::Get_LHE_HTIncoming(){
 
 template <class Base>
 int AnalysisBase<Base>::GetNPV(){
-  if constexpr (std::is_member_object_pointer<decltype(&Base::nOtherPV)>::value) return this->nOtherPV+1;
+  if constexpr (std::is_member_object_pointer<decltype(&Base::PV_npvsGood)>::value)
+    return static_cast<int>(this->PV_npvsGood);
+  else if constexpr (std::is_member_object_pointer<decltype(&Base::nOtherPV)>::value)
+    return this->nOtherPV + 1;
   else return 0;
 }
 
@@ -1567,11 +1570,11 @@ TVector3 AnalysisBase<Base>::GetPV(bool& good){
     std::is_member_object_pointer<decltype(&Base::PV_y)>::value && 
     std::is_member_object_pointer<decltype(&Base::PV_z)>::value){ 
 
-    int PV_chi2 = this->PV_chi2; int PV_ndof = this->PV_ndof;
-    int PV_x = this->PV_x; int PV_y = this->PV_y; int PV_z = this->PV_z;
+    const double PV_chi2 = this->PV_chi2; const double PV_ndof = this->PV_ndof;
+    const double PV_x = this->PV_x; const double PV_y = this->PV_y; const double PV_z = this->PV_z;
     if(PV_chi2 < 0.)
       return PV;
-    if(PV_ndof < 5)
+    if(PV_ndof <= 4.)
       return PV;
     if(fabs(PV_z) > 24.)
       return PV;
@@ -1656,22 +1659,32 @@ ParticleList AnalysisBase<Base>::GetGenElectrons(){
         if(mom >= 0 && mom < N){
           int momID = this->GenPart_pdgId[mom];
           int momStatus = this->GenPart_status[mom];
+          bool foundStatus23 = false;
           while(abs(momID) == 11 && (mom >= 0 && mom < N)){
             if(momStatus == 23){
               lep.SetMomPDGID(PDGID);
               lep.SetGenMomIndex(mom);
               lep.SetSourceID(GetLepSource(PDGID, PDGID, PDGID));
+              foundStatus23 = true;
               break;
             }
-            mom = this->GenPart_genPartIdxMother[mom];
-            if(mom < 0 || mom >= N)
-              continue;
+            int nextMom = this->GenPart_genPartIdxMother[mom];
+            if(nextMom < 0 || nextMom >= N)
+              break;
+            mom = nextMom;
             momID = this->GenPart_pdgId[mom];
             momStatus = this->GenPart_status[mom];
           }
-          lep.SetMomPDGID(momID);
-          lep.SetGenMomIndex(mom);
-          lep.SetSourceID(GetLepSource(PDGID, PDGID, momID));
+          if(!foundStatus23){
+            bool isPromptMother = false;
+            if constexpr (std::is_member_object_pointer<decltype(&Base::GenPart_statusFlags)>::value){
+              if(mom >= 0 && mom < N)
+                isPromptMother = (this->GenPart_statusFlags[mom] & 1) != 0;
+            }
+            lep.SetMomPDGID(momID);
+            lep.SetGenMomIndex(mom);
+            lep.SetSourceID(GetLepSource(PDGID, PDGID, momID, isPromptMother));
+          }
         }
         lep.SetCharge( (PDGID > 0 ? -1 : 1) );
         lep.SetPtEtaPhiM(this->GenPart_pt[i], this->GenPart_eta[i],
@@ -1710,22 +1723,32 @@ ParticleList AnalysisBase<Base>::GetGenMuons(){
         if(mom >= 0 && mom < N){
           int momID = this->GenPart_pdgId[mom];
           int momStatus = this->GenPart_status[mom];
+          bool foundStatus23 = false;
           while(abs(momID) == 13 && (mom >= 0 && mom < N)){
             if(momStatus == 23){
               lep.SetMomPDGID(PDGID);
               lep.SetGenMomIndex(mom);
               lep.SetSourceID(GetLepSource(PDGID, PDGID, PDGID));
+              foundStatus23 = true;
               break;
             }
-            mom = this->GenPart_genPartIdxMother[mom];
-            if(mom < 0 || mom >= N)
-              continue;
+            int nextMom = this->GenPart_genPartIdxMother[mom];
+            if(nextMom < 0 || nextMom >= N)
+              break;
+            mom = nextMom;
             momID = this->GenPart_pdgId[mom];
             momStatus = this->GenPart_status[mom];
           }
-          lep.SetMomPDGID(momID);
-          lep.SetGenMomIndex(mom);
-          lep.SetSourceID(GetLepSource(PDGID, PDGID, momID));
+          if(!foundStatus23){
+            bool isPromptMother = false;
+            if constexpr (std::is_member_object_pointer<decltype(&Base::GenPart_statusFlags)>::value){
+              if(mom >= 0 && mom < N)
+                isPromptMother = (this->GenPart_statusFlags[mom] & 1) != 0;
+            }
+            lep.SetMomPDGID(momID);
+            lep.SetGenMomIndex(mom);
+            lep.SetSourceID(GetLepSource(PDGID, PDGID, momID, isPromptMother));
+          }
         }
         lep.SetCharge( (PDGID > 0 ? -1 : 1) );
         lep.SetPtEtaPhiM(this->GenPart_pt[i], this->GenPart_eta[i],
@@ -1918,7 +1941,7 @@ int AnalysisBase<Base>::GetGenSUSYNBosons(const int& u_PDGID){
         int mom = this->GenPart_genPartIdxMother[i];
         if(mom >= 0 && mom < N){
           int momPDGID = this->GenPart_pdgId[mom];
-          if(momPDGID > 1000000 && momPDGID < 3000000)
+          if(abs(momPDGID) > 1000000 && abs(momPDGID) < 3000000)
             NBosons++;
         }
       }
@@ -2299,34 +2322,38 @@ double AnalysisBase<Base>::GetGenEventWeight(){
 
 template <class Base>
 double AnalysisBase<Base>::GetMuFWeight(int updown){
-  if(IsData())
+  if(IsData() || updown == 0)
     return 1.;
   if constexpr (std::is_member_object_pointer<decltype(&Base::LHEScaleWeight)>::value &&
                 std::is_member_object_pointer<decltype(&Base::nLHEScaleWeight)>::value){
-    if(this->nLHEScaleWeight == 0) return 1.;
+    const unsigned int n = this->nLHEScaleWeight;
+    if(n != 8 && n != 9) return 1.;
+    const double nom = (n == 9) ? this->LHEScaleWeight[4] : 1.;
+    if(!(nom > 0.)) return 1.;
     if(updown > 0)
-      return this->LHEScaleWeight[5];
-    else if(updown < 0) 
-      return this->LHEScaleWeight[3];
+      return this->LHEScaleWeight[n == 9 ? 5 : 4] / nom;
     else
-      return this->LHEScaleWeight[4]; //nominal
+      return this->LHEScaleWeight[3] / nom;
   }
+  return 1.;
 }
 
 template <class Base>
 double AnalysisBase<Base>::GetMuRWeight(int updown){
-  if(IsData())
+  if(IsData() || updown == 0)
     return 1.;
   if constexpr (std::is_member_object_pointer<decltype(&Base::LHEScaleWeight)>::value &&
                 std::is_member_object_pointer<decltype(&Base::nLHEScaleWeight)>::value){
-    if(this->nLHEScaleWeight == 0) return 1.;
+    const unsigned int n = this->nLHEScaleWeight;
+    if(n != 8 && n != 9) return 1.;
+    const double nom = (n == 9) ? this->LHEScaleWeight[4] : 1.;
+    if(!(nom > 0.)) return 1.;
     if(updown > 0)
-      return this->LHEScaleWeight[7];
-    else if(updown < 0) 
-      return this->LHEScaleWeight[1];
+      return this->LHEScaleWeight[n == 9 ? 7 : 6] / nom;
     else
-      return this->LHEScaleWeight[4]; //nominal
+      return this->LHEScaleWeight[1] / nom;
   }
+  return 1.;
 }
 
 template <class Base>
@@ -2360,7 +2387,38 @@ double AnalysisBase<Base>::GetPDFWeight(int updown){
                 std::is_member_object_pointer<decltype(&Base::Generator_x1)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Generator_x2)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Generator_scalePDF)>::value){
-    return m_LHETool.GetWeight(this->nLHEPdfWeight,this->LHEPdfWeight,this->Generator_id1,this->Generator_id2,this->Generator_x1,this->Generator_x2,this->Generator_scalePDF,this->m_year,updown);
+    bool isHessian = true;
+#ifdef _CMSSW_
+    if constexpr (std::is_member_object_pointer<decltype(&Base::b_LHEPdfWeight)>::value) {
+      if (this->b_LHEPdfWeight) {
+        const char* rawTitle = this->b_LHEPdfWeight->GetTitle();
+        std::string title = rawTitle ? rawTitle : "";
+        if (!title.empty()) {
+          if (title != m_pdfTitleCache) {
+            m_pdfTitleCache = title;
+            m_pdfIsHessian = true;
+            auto pos = title.find("LHA IDs ");
+            if (pos != std::string::npos) {
+              try {
+                int lhaid = std::stoi(title.substr(pos + 8));
+                auto pdfInfo = LHAPDF::lookupPDF(lhaid);
+                if (!pdfInfo.first.empty()) {
+                  std::string errType = LHAPDF::getPDFSet(pdfInfo.first).errorType();
+                  std::transform(errType.begin(), errType.end(), errType.begin(),
+                                 [](unsigned char c){ return std::tolower(c); });
+                  m_pdfIsHessian = (errType.find("hessian") != std::string::npos);
+                }
+              } catch (...) {
+                m_pdfIsHessian = true;
+              }
+            }
+          }
+          isHessian = m_pdfIsHessian;
+        }
+      }
+    }
+#endif
+    return m_LHETool.GetWeight(this->nLHEPdfWeight,this->LHEPdfWeight,this->Generator_id1,this->Generator_id2,this->Generator_x1,this->Generator_x2,this->Generator_scalePDF,this->m_year,updown,isHessian);
   }
   return 1.;
 }
@@ -2374,14 +2432,14 @@ double AnalysisBase<Base>::Get_El_BLP_over_COL(const ParticleList& els, int updo
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // BLP_over_COL applies to all qualities
     double SF = m_LepSFToolCascades.get_BLP_COL_SF(els[i].Pt(), els[i].Eta(), pdg, qual);
 
     if(updown != 0)
-      SF += updown * (m_LepSFToolCascades.get_BLP_COL_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolCascades.get_BLP_COL_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2396,7 +2454,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP(const ParticleList& els, int updow
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ID_over_BLP should return 1.0 for bronze
@@ -2404,7 +2462,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP(const ParticleList& els, int updow
 
     if(updown != 0)
       //ID_over_BLP_err should return 0.0 for bronze
-      SF += updown * (m_LepSFToolCascades.get_ID_BLP_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolCascades.get_ID_BLP_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2416,7 +2474,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID(const ParticleList& els, int updow
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ISO_over_ID should return 1.0 for bronze
@@ -2424,7 +2482,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID(const ParticleList& els, int updow
     
     if(updown != 0)
       // ISO_over_ID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolCascades.get_ISO_ID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_ISO_ID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2436,7 +2494,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID(const ParticleList& els, int updo
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // Prompt_over_ISOID should return 1.0 for bronze
@@ -2444,7 +2502,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID(const ParticleList& els, int updo
     if(updown != 0)
 
       //Prompt_over_ISOID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2456,7 +2514,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(const ParticleList& els, int 
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or bronze
@@ -2464,7 +2522,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID(const ParticleList& els, int 
     if(updown != 0)
 
       //should return 0 for gold or bronze
-      SF += updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2476,7 +2534,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(const ParticleList& els, int up
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or silver
@@ -2484,7 +2542,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO(const ParticleList& els, int up
     if(updown != 0)
 
       //should return 0 for gold or silver
-      SF += updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2498,11 +2556,11 @@ double AnalysisBase<Base>::Get_Mu_BLP_over_COL(const ParticleList& mus, int updo
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_BLP_COL_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_BLP_COL_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_BLP_COL_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2514,11 +2572,11 @@ double AnalysisBase<Base>::Get_Mu_ID_over_BLP(const ParticleList& mus, int updow
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_ID_BLP_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_ID_BLP_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_ID_BLP_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2530,11 +2588,11 @@ double AnalysisBase<Base>::Get_Mu_ISO_over_ID(const ParticleList& mus, int updow
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_ISO_ID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_ISO_ID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_ISO_ID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2546,11 +2604,11 @@ double AnalysisBase<Base>::Get_Mu_Prompt_ISOID(const ParticleList& mus, int updo
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_Prompt_ISOID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2562,11 +2620,11 @@ double AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID(const ParticleList& mus, int 
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_Prompt_ISOID_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2578,11 +2636,11 @@ double AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO(const ParticleList& mus, int up
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolCascades.get_NOT_ID_nor_ISO_SF_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2599,14 +2657,14 @@ double AnalysisBase<Base>::Get_El_BLP_over_COL_fs(const ParticleList& els, int u
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // BLP_over_COL applies to all qualities
     double SF = m_LepSFToolFastSim.get_BLP_COL_SF_fs(els[i].Pt(), els[i].Eta(), pdg, qual);
 
     if(updown != 0)
-      SF += updown * (m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2621,7 +2679,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP_fs(const ParticleList& els, int up
   int pdg = 11;
 
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ID_over_BLP should return 1.0 for bronze
@@ -2629,7 +2687,7 @@ double AnalysisBase<Base>::Get_El_ID_over_BLP_fs(const ParticleList& els, int up
 
     if(updown != 0)
       //ID_over_BLP_err should return 0.0 for bronze
-      SF += updown * (m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
+      SF = std::max(0., SF + updown * (m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual)));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2641,7 +2699,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID_fs(const ParticleList& els, int up
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // ISO_over_ID should return 1.0 for bronze
@@ -2649,7 +2707,7 @@ double AnalysisBase<Base>::Get_El_ISO_over_ID_fs(const ParticleList& els, int up
     
     if(updown != 0)
       // ISO_over_ID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2661,7 +2719,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(const ParticleList& els, int u
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     // Prompt_over_ISOID should return 1.0 for bronze
@@ -2669,7 +2727,7 @@ double AnalysisBase<Base>::Get_El_Prompt_ISOID_fs(const ParticleList& els, int u
     if(updown != 0)
 
       //Prompt_over_ISOID_err should return 0.0 for bronze
-      SF += updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2681,7 +2739,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(const ParticleList& els, i
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or bronze
@@ -2689,7 +2747,7 @@ double AnalysisBase<Base>::Get_El_NOT_Prompt_ISOID_fs(const ParticleList& els, i
     if(updown != 0)
 
       //should return 0 for gold or bronze
-      SF += updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2701,7 +2759,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(const ParticleList& els, int
   double tot_SF = 1.0;
   int pdg = 11;
   for(int i = 0; i < (int)els.size(); i++){
-    if(els[i].SourceID() > 0) continue;
+    if(els[i].SourceID() > kTau) continue;
     LepID qual = els[i].LepQual();
 
     //should return 1 for gold or silver
@@ -2709,7 +2767,7 @@ double AnalysisBase<Base>::Get_El_NOT_ID_nor_ISO_fs(const ParticleList& els, int
     if(updown != 0)
 
       //should return 0 for gold or silver
-      SF += updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(els[i].Pt(), els[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2723,11 +2781,11 @@ double AnalysisBase<Base>::Get_Mu_BLP_over_COL_fs(const ParticleList& mus, int u
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_BLP_COL_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_BLP_COL_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2739,11 +2797,11 @@ double AnalysisBase<Base>::Get_Mu_ID_over_BLP_fs(const ParticleList& mus, int up
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_ID_BLP_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_ID_BLP_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2755,11 +2813,11 @@ double AnalysisBase<Base>::Get_Mu_ISO_over_ID_fs(const ParticleList& mus, int up
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_ISO_ID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_ISO_ID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2771,11 +2829,11 @@ double AnalysisBase<Base>::Get_Mu_Prompt_ISOID_fs(const ParticleList& mus, int u
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2787,11 +2845,11 @@ double AnalysisBase<Base>::Get_Mu_NOT_Prompt_ISOID_fs(const ParticleList& mus, i
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_Prompt_ISOID_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -2803,11 +2861,11 @@ double AnalysisBase<Base>::Get_Mu_NOT_ID_nor_ISO_fs(const ParticleList& mus, int
   double tot_SF = 1.0;
   int pdg = 13;
   for(int i = 0; i < (int)mus.size(); i++){
-    if(mus[i].SourceID() > 0) continue;
+    if(mus[i].SourceID() > kTau) continue;
     LepID qual = mus[i].LepQual();
     double SF = m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs(mus[i].Pt(), mus[i].Eta(), pdg, qual);
     if(updown != 0)
-      SF += updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual);
+      SF = std::max(0., SF + updown * m_LepSFToolFastSim.get_NOT_ID_nor_ISO_SF_fs_err(mus[i].Pt(), mus[i].Eta(), pdg, qual));
     tot_SF *= SF;
   }
   return tot_SF;
@@ -3147,7 +3205,7 @@ double AnalysisBase<SUSYNANOBase>::GetElIDSFWeight(const ParticleList& els, int 
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIdEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3209,7 +3267,7 @@ double AnalysisBase<SUSYNANOBase>::GetElISOSFWeight(const ParticleList& els, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIsoEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3271,7 +3329,7 @@ double AnalysisBase<SUSYNANOBase>::GetElSIPSFWeight(const ParticleList& els, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCSipEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3335,7 +3393,7 @@ double AnalysisBase<SUSYNANOBase>::GetElVLIDSFWeight(const ParticleList& els, in
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(els[i].SourceID() > 0)
+    if(els[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCVLIdEfficiency(els[i].Pt(), els[i].Eta(), pdg, m_year);
@@ -3391,7 +3449,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuIDSFWeight(const ParticleList& mus, int 
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIdEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);
@@ -3453,7 +3511,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuISOSFWeight(const ParticleList& mus, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCIsoEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);
@@ -3515,7 +3573,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuSIPSFWeight(const ParticleList& mus, int
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCSipEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);
@@ -3579,7 +3637,7 @@ double AnalysisBase<SUSYNANOBase>::GetMuVLIDSFWeight(const ParticleList& mus, in
   double probDATA = 1.;
   
   for(int i = 0; i < Nlep; i++){
-    if(mus[i].SourceID() > 0)
+    if(mus[i].SourceID() > kTau)
       continue;
     
     EFFMC = m_LepSFTool.getMCVLIdEfficiency(mus[i].Pt(), mus[i].Eta(), pdg, m_year);
@@ -3847,11 +3905,12 @@ ParticleList AnalysisBase<SUSYNANOBase>::GetElectrons(){
   int N = nElectron;
   for(int i = 0; i < N; i++){
     // baseline lepton definition
-    if(Electron_pt[i] < 5. || fabs(Electron_eta[i]) > 2.5) // go down to 5 since no low pt ele
+    const double absEtaSC = std::fabs(Electron_eta[i] + Electron_deltaEtaSC[i]);
+    if(Electron_pt[i] < 5. || absEtaSC > 2.5) // go down to 5 since no low pt ele
       continue;
-    if(Electron_pt[i] < 10. && fabs(Electron_eta[i]) > 1.4442) // remove low pt endcap ele
+    if(Electron_pt[i] < 10. && absEtaSC > 1.4442) // remove low pt endcap ele
       continue;
-    if(fabs(Electron_eta[i]) >= 1.4442 && fabs(Electron_eta[i]) <= 1.566)
+    if(absEtaSC >= 1.4442 && absEtaSC <= 1.566)
       continue;
     if(fabs(Electron_dxy[i]) >= 0.05 || fabs(Electron_dz[i]) >= 0.1 ||
        Electron_sip3d[i] >= 6.)
@@ -4105,13 +4164,24 @@ bool AnalysisBase<NANOULBase>::GetSingleMuontrigger(){
 template <>
 bool AnalysisBase<NANOULBase>::GetDoubleElectrontrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL;
 }
 
 template <>
 bool AnalysisBase<NANOULBase>::GetDoubleMuontrigger(){
   if(IsFastSim()) return true;
-  return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) && HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL) ||
+           HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ;
+  if(m_year == 2017)
+    return ((!m_IsData || GetRunNum() < 299368) && HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ) ||
+           HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass8 ||
+           HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8;
+  if(m_year == 2018)
+    return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8;
+  return false;
 }
 
 template <>
@@ -4124,7 +4194,7 @@ template <>
 bool AnalysisBase<NANOULBase>::GetTripleMuonLowPTtrigger(){
   if(IsFastSim()) return true;
   if(m_year == 2016)
-    return HLT_TripleMu_5_3_3_DZ_Mass3p8;
+    return false;
   else if(m_year == 2017)
     return (HLT_TripleMu_5_3_3_Mass3p8to60_DZ ||
             HLT_TripleMu_5_3_3_Mass3p8to60_DCA
@@ -4157,8 +4227,7 @@ bool AnalysisBase<NANOULBase>::GetTripleMuonHighPTtrigger(){
 template <>
 bool AnalysisBase<NANOULBase>::GetDiMuEleLowPTtrigger(){
   if(IsFastSim()) return true;
-  if(m_year == 2018) return HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8;
-  else return true;
+  return (m_year == 2018) && HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8;
 }
 
 template <>
@@ -4178,18 +4247,28 @@ bool AnalysisBase<NANOULBase>::GetDiEleMutrigger(){
 template <>
 bool AnalysisBase<NANOULBase>::GetEMutrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) &&
+            (HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL || HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL)) ||
+           HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ || HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ || HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
 }
 
 template <>
 bool AnalysisBase<NANOULBase>::GetEMuMutrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) && HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL) ||
+           HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ;
 }
 
 template <>
 bool AnalysisBase<NANOULBase>::GetEMuEtrigger(){
   if(IsFastSim()) return true;
+  if(m_year == 2016)
+    return ((!m_IsData || GetRunNum() < 280919) && HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL) ||
+           HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
   return HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ;
 }
 
@@ -4267,11 +4346,12 @@ template <>
 double AnalysisBase<NANOULBase>::GetMETTriggerSFWeight(double MET, double HT, int Nele, int Nmu, int updown){
   if(IsData()) return 1.;
   if(Nele > 2) Nele = 2;
-  if(IsFastSim())
-    return m_METTriggerTool.Get_EFF_JSON(MET, m_year, Nele, updown)*
-      m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown);
-  else
-    return m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown);
+  if(IsFastSim()){
+    const double sf0 = m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, 0);
+    const double rel = (sf0 > 0.) ? (m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown) / sf0) : 1.;
+    return std::min(1., m_METTriggerTool.Get_EFF_JSON(MET, m_year, Nele, 0) * rel);
+  }
+  return m_METTriggerTool.Get_SF_JSON(MET, m_year, Nele, updown);
 }
 
 template <>
@@ -4559,11 +4639,12 @@ ParticleList AnalysisBase<NANOULBase>::GetElectrons(){
   int N = nElectron;
   for(int i = 0; i < N; i++){
     // baseline lepton definition
-    if(Electron_pt[i] < 7. || fabs(Electron_eta[i]) > 2.5)
+    const double absEtaSC = std::fabs(Electron_eta[i] + Electron_deltaEtaSC[i]);
+    if(Electron_pt[i] < 7. || absEtaSC > 2.5)
       continue;
-    if(Electron_pt[i] < 10. && fabs(Electron_eta[i]) > 1.4442) // remove low pt endcap ele
+    if(Electron_pt[i] < 10. && absEtaSC > 1.4442) // remove low pt endcap ele
       continue;
-    if(fabs(Electron_eta[i]) >= 1.4442 && fabs(Electron_eta[i]) <= 1.566)
+    if(absEtaSC >= 1.4442 && absEtaSC <= 1.566)
       continue;
     if(fabs(Electron_dxy[i]) >= 0.05 || fabs(Electron_dz[i]) >= 0.1 ||
        Electron_sip3d[i] >= 6.)
@@ -4632,11 +4713,12 @@ ParticleList AnalysisBase<NANOULBase>::GetLowPtElectrons(){
   int N1 = nLowPtElectron;
   for(int i = 0; i < N1; i++){
     // baseline lepton definition
-    if(LowPtElectron_pt[i] < 2. || LowPtElectron_pt[i] >= 7. || fabs(LowPtElectron_eta[i]) > 2.5)
+    const double absEtaSC = std::fabs(LowPtElectron_eta[i] + LowPtElectron_deltaEtaSC[i]);
+    if(LowPtElectron_pt[i] < 2. || LowPtElectron_pt[i] >= 7. || absEtaSC > 2.5)
       continue;
-    if(fabs(LowPtElectron_eta[i]) >= 1.4442 && fabs(LowPtElectron_eta[i]) <= 1.566)
+    if(absEtaSC >= 1.4442 && absEtaSC <= 1.566)
       continue;
-    if(LowPtElectron_pt[i] < 10. && fabs(LowPtElectron_eta[i]) > 1.4442) // remove low pt endcap ele
+    if(LowPtElectron_pt[i] < 10. && absEtaSC > 1.4442) // remove low pt endcap ele
       continue;
     if(LowPtElectron_convVeto[i] == 0)
       continue;
@@ -4700,12 +4782,12 @@ ParticleList AnalysisBase<NANOULBase>::GetLowPtElectrons(){
       bool passesID = false;
 
       if (pt >= 2. && pt < 4.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3.;
         else if (absEta < 0.8)
           passesID = id >= 2.6;
       } else if (pt >= 4. && pt < 7.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3.2;
         else if (absEta < 0.8)
           passesID = id >= 2.8;
@@ -4821,7 +4903,7 @@ template <>
 bool AnalysisBase<NANORun3>::PassEventFilter(){
 // https://twiki.cern.ch/twiki/bin/viewauth/CMS/MissingETOptionalFiltersRun2#Run_3_2022_and_2023_data_and_MC
    return Flag_goodVertices && 
-   Flag_globalSuperTightHalo2016Filter && 
+   (IsFastSim() || Flag_globalSuperTightHalo2016Filter) && 
    Flag_EcalDeadCellTriggerPrimitiveFilter && 
    Flag_BadPFMuonFilter && 
    Flag_BadPFMuonDzFilter && 
@@ -4882,7 +4964,7 @@ bool AnalysisBase<NANORun3>::GetDoubleElectrontrigger(){
 template <>
 bool AnalysisBase<NANORun3>::GetDoubleMuontrigger(){
   if(IsFastSim()) return true;
-  return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL;
+  return HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8 || HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass8;
 }
 
 template <>
@@ -5018,11 +5100,12 @@ double AnalysisBase<NANORun3>::GetMETTriggerSFWeight(double MET, double HT, int 
   if(Nele > 2) Nele = 2;
   int year = m_year;
   if(m_year > 2025) year = 2025;  // hack until 2025 SFs ready
-  if(IsFastSim())
-    return m_METTriggerTool.Get_EFF_JSON(MET, year, Nele, updown)*
-      m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown);
-  else
-    return m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown);
+  if(IsFastSim()){
+    const double sf0 = m_METTriggerTool.Get_SF_JSON(MET, year, Nele, 0);
+    const double rel = (sf0 > 0.) ? (m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown) / sf0) : 1.;
+    return std::min(1., m_METTriggerTool.Get_EFF_JSON(MET, year, Nele, 0) * rel);
+  }
+  return m_METTriggerTool.Get_SF_JSON(MET, year, Nele, updown);
 }
 
 template <>
@@ -5375,11 +5458,12 @@ ParticleList AnalysisBase<NANORun3>::GetElectrons(){
   int N = nElectron;
   for(int i = 0; i < N; i++){
     // baseline lepton definition
-    if(Electron_pt[i] < 7. || fabs(Electron_eta[i]) > 2.5)
+    const double absEtaSC = std::fabs(Electron_eta[i] + Electron_deltaEtaSC[i]);
+    if(Electron_pt[i] < 7. || absEtaSC > 2.5)
       continue;
-    if(Electron_pt[i] < 10. && fabs(Electron_eta[i]) > 1.4442) // remove low pt endcap ele
+    if(Electron_pt[i] < 10. && absEtaSC > 1.4442) // remove low pt endcap ele
       continue;
-    if(fabs(Electron_eta[i]) >= 1.4442 && fabs(Electron_eta[i]) <= 1.566)
+    if(absEtaSC >= 1.4442 && absEtaSC <= 1.566)
       continue;
     if(fabs(Electron_dxy[i]) >= 0.05 || fabs(Electron_dz[i]) >= 0.1 ||
        Electron_sip3d[i] >= 6.)
@@ -5448,11 +5532,12 @@ ParticleList AnalysisBase<NANORun3>::GetLowPtElectrons(){
   int N1 = nLowPtElectron;
   for(int i = 0; i < N1; i++){
     // baseline lepton definition
-    if(LowPtElectron_pt[i] < 2. || LowPtElectron_pt[i] >= 7. || fabs(LowPtElectron_eta[i]) > 2.5)
+    const double absEtaSC = std::fabs(LowPtElectron_eta[i] + LowPtElectron_deltaEtaSC[i]);
+    if(LowPtElectron_pt[i] < 2. || LowPtElectron_pt[i] >= 7. || absEtaSC > 2.5)
       continue;
-    if(fabs(LowPtElectron_eta[i]) >= 1.4442 && fabs(LowPtElectron_eta[i]) <= 1.566)
+    if(absEtaSC >= 1.4442 && absEtaSC <= 1.566)
       continue;
-    if(LowPtElectron_pt[i] < 10. && fabs(LowPtElectron_eta[i]) > 1.4442) // remove low pt endcap ele
+    if(LowPtElectron_pt[i] < 10. && absEtaSC > 1.4442) // remove low pt endcap ele
       continue;
     if(LowPtElectron_convVeto[i] == 0)
       continue;
@@ -5516,12 +5601,12 @@ ParticleList AnalysisBase<NANORun3>::GetLowPtElectrons(){
       bool passesID = false;
 
       if (pt >= 2. && pt < 5.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3;
         else if (absEta < 0.8)
           passesID = id >= 2.3;
       } else if (pt >= 5. && pt < 7.) {
-        if (absEta >= 0.8 && absEta < 1.442)
+        if (absEta >= 0.8 && absEta < 1.4442)
           passesID = id >= 3;
         else if (absEta < 0.8)
           passesID = id >= 2.3;

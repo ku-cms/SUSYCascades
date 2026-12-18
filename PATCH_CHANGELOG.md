@@ -1142,3 +1142,228 @@ is deferred to run once after all Phase 1-2 code fixes (including `C3`) land.
 executables); `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d3_btagsftool`
 (Red -> Green PASS); local `MakeHistograms.x` smoke test on 2024 MC and 2025 MC verifying
 every `num <= den` bin, zero `Inconsistent` warnings, and `BtagSFTool` load + closure check.
+
+---
+
+### C2 — Fix `LowPtElectron` barrel crack boundary typo (`1.442` -> `1.4442`)
+
+**Root cause.** `NANOULBase::GetLowPtElectrons` (`src/AnalysisBase.cc:4689,4694`) and
+`NANORun3::GetLowPtElectrons` (`src/AnalysisBase.cc:5505,5510`) checked `absEta < 1.442`
+instead of `1.4442` for the outer barrel ID bin, misclassifying low-pT electrons in
+`1.442 <= |eta| < 1.4442` as `kBronze`.
+
+**Fix.** Replace `absEta < 1.442` with `absEta < 1.4442` at all four sites in
+`src/AnalysisBase.cc`.
+
+**Expected output delta.** Only low-pT electrons with `1.442 <= |eta| < 1.4442` change
+quality (`kBronze` -> `kSilver`/`kGold`).
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C4 — Use supercluster `eta_SC` for electron ECAL crack and endcap cuts
+
+**Root cause.** `SUSYNANOBase::GetElectrons`, `NANOULBase::{GetElectrons,GetLowPtElectrons}`,
+and `NANORun3::{GetElectrons,GetLowPtElectrons}` applied the `|eta| > 2.5`,
+`pT < 10 && |eta| > 1.4442`, and ECAL transition crack `[1.4442, 1.566]` vetoes using track
+`eta` instead of supercluster `|eta + deltaEtaSC|`.
+
+**Fix.** Compute `const double absEtaSC = std::fabs(*_eta[i] + *_deltaEtaSC[i])` in all five
+methods and use `absEtaSC` for the ECAL crack and endcap cuts, while keeping track `eta` for
+`SetPtEtaPhiM` and SF/LowPt ID binning.
+
+**Expected output delta.** Gained/lost electrons occur only near `|eta| = 1.4442`, `1.566`, or `2.5`.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C3 — Add cross-collection lepton overlap removal in `GetSelectedLeptons`
+
+**Root cause.** `AnalysisBase<Base>::GetSelectedLeptons` returned `electrons` and
+`lowPtElectrons` without removing overlaps against `muons` (`dR < 0.05`) or `electrons`
+(`dR < 0.1` for low-pT electrons), allowing double-counted leptons in both `ReducedNtuple`
+and `BuildHistograms`.
+
+**Fix.** Apply `.RemoveOverlap(muons, 0.05)` to `electrons` and
+`.RemoveOverlap(muons, 0.05).RemoveOverlap(electrons, 0.1)` to `lowPtElectrons` in
+`AnalysisBase<Base>::GetSelectedLeptons` (removing any overlapping electron regardless of
+muon quality, including `Bronze` muons).
+
+**Expected output delta.** Overlapping electrons (`dR(e, mu) < 0.05`) and low-pT electrons
+(`dR(lowPtE, mu) < 0.05` or `dR(lowPtE, e) < 0.1`) are removed consistently across ntuples
+and histograms.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C7a — Fix FastSim MET trigger efficiency (`eff_data^2/eff_bkg` -> `eff_data` with MC band)
+
+**Root cause.** `NANOULBase::GetMETTriggerSFWeight` and `NANORun3::GetMETTriggerSFWeight`
+multiplied `Get_EFF_JSON(...) * Get_SF_JSON(...)` for FastSim, yielding `eff_data^2 / eff_bkg`
+instead of `eff_data`. Because data curves in `Fit_Parameters.json` carry no `"bands"`,
+`Get_EFF_JSON(..., updown)` alone would also have zero uncertainty.
+
+**Fix.** For FastSim, return `std::min(1., Get_EFF_JSON(..., 0) * rel)` where
+`rel = (sf0 > 0.) ? Get_SF_JSON(..., updown) / sf0 : 1.` preserves the relative MC band
+while evaluating nominal at `eff_data` and capping variations at `1.0`.
+
+**Expected output delta.** FullSim zero diff; FastSim nominal equals `eff_data`, with
+non-zero `_up`/`_down` variations capped at `1.0`.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C8 — Exempt Run 3 FastSim from `Flag_globalSuperTightHalo2016Filter`
+
+**Root cause.** `AnalysisBase<NANORun3>::PassEventFilter` unconditionally required
+`Flag_globalSuperTightHalo2016Filter`, unlike `SUSYNANOBase` and `NANOULBase` which exempt
+FastSim per CMS MET filter recommendations.
+
+**Fix.** Replace `Flag_globalSuperTightHalo2016Filter &&` with
+`(IsFastSim() || Flag_globalSuperTightHalo2016Filter) &&` in `NANORun3::PassEventFilter`.
+
+**Expected output delta.** Only Run 3 FastSim `EventFilter` changes (`false` -> `true`);
+Data and FullSim have zero diff.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C9 — Switch UL and Run 3 dilepton/trilepton triggers to unprescaled HLT paths
+
+**Root cause.** Several trigger getters in `NANOULBase` and `NANORun3` used prescaled HLT
+paths (`HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL` in 2016, `HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL`
+in 2016H/2017/2018/Run 3), omitted the 2016B–G non-`_DZ` `e-mu` paths, returned `true`
+unconditionally for `GetDiMuEleLowPTtrigger` in 2016–2017, or used
+`HLT_TripleMu_5_3_3_DZ_Mass3p8` in 2016 (absent in 2016 MC and 2016B–G data).
+
+**Fix.**
+- `NANOULBase::GetDoubleElectrontrigger`: use `_DZ` only in 2016; non-`_DZ` in 2017/2018.
+- `NANOULBase::GetDoubleMuontrigger`: run-gate non-`_DZ` to `GetRunNum() < 280919` in 2016
+  Data (`|| _DZ`); run-gate plain `_DZ` to `GetRunNum() < 299368` in 2017 Data
+  (`|| _DZ_Mass8 || _DZ_Mass3p8`); use `_DZ_Mass3p8` in 2018.
+- `NANOULBase::GetDiMuEleLowPTtrigger`: `return (m_year == 2018) && HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8;`.
+- `NANOULBase::GetEMu{,Mu,E}trigger`: in 2016, run-gate non-`_DZ` to `GetRunNum() < 280919`
+  on Data (`|| _DZ`); keep `_DZ` only in 2017/2018.
+- `NANOULBase::GetTripleMuonLowPTtrigger`: return `false` for `m_year == 2016` (no
+  unprescaled low-pT TripleMuon path existed in 2016 MC or 2016B–G data).
+- `NANORun3::GetDoubleMuontrigger`: `HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass3p8 || HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL_DZ_Mass8`.
+
+**Expected output delta.** Prescaled dilepton triggers no longer fire; 2016B–G `e-mu` and
+2017B `DoubleMuon` efficiencies are recovered; 2016–2017 `DiMuEleLowPT` and 2016
+`TripleMuonLowPT` no longer spuriously pass.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C10 — Use `PV_npvsGood` in `GetNPV` and `double` precision in `GetPV`
+
+**Root cause.** `AnalysisBase<Base>::GetNPV` returned `nOtherPV + 1` instead of
+`PV_npvsGood`, and `AnalysisBase<Base>::GetPV` truncated `PV_chi2`, `PV_ndof`, `PV_x`,
+`PV_y`, and `PV_z` to `int` (dropping vertices with `4.0 < PV_ndof < 5.0` and quantizing
+PV coordinates).
+
+**Fix.** Prefer `PV_npvsGood` via `if constexpr` in `GetNPV()`; use `const double` for PV
+quantities and `if(PV_ndof <= 4.)` in `GetPV(bool& good)`.
+
+**Expected output delta.** `NPV` reflects `PV_npvsGood`; `PV` coordinates retain full
+floating-point precision and vertices with `4.0 < PV_ndof < 5.0` pass.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh src/AnalysisBase.cc`.
+
+### D9 — LHE Scale & PDF Weights (Hessian Quadrature, `alpha_s` Split, `LHEScaleWeight[4]` Norm, 8-Entry Safety)
+
+**Root cause.** `GetMuFWeight` and `GetMuRWeight` indexed 9-entry `LHEScaleWeight` without
+guarding `nLHEScaleWeight == 8` vs `9` or normalizing by `LHEScaleWeight[4]`.
+`LHETool::GetWeight` inferred replica vs Hessian from `nPDFWeights == 101` alone, used
+population stddev instead of Hessian quadrature relative to `PDFWeights[0]`, included
+`alpha_s` entries `[101, 102]` in 103-entry arrays, lacked a `mean <= 0` guard, and allowed
+negative down-variations.
+
+**Fix.**
+- `AnalysisBase::GetMuFWeight` & `GetMuRWeight`: return `1.` for `updown == 0`; guard
+  `n != 8 && n != 9`; normalize by `nom = (n == 9) ? LHEScaleWeight[4] : 1.` (guarding
+  `!(nom > 0.)`); use indices `5/3` (9-entry) or `4/3` (8-entry) for MuF and `7/1`
+  (9-entry) or `6/1` (8-entry) for MuR.
+- `AnalysisBase::GetPDFWeight`: inspect `b_LHEPdfWeight->GetTitle()` (cached per title in
+  `m_pdfTitleCache`/`m_pdfIsHessian`) and query `LHAPDF::lookupPDF` / `getPDFSet().errorType()`
+  under `#ifdef _CMSSW_` to pass explicit `isHessian` to `LHETool::GetWeight`.
+- `LHETool::GetWeight`: add `bool isHessian = true`; use Hessian quadrature relative to
+  `PDFWeights[0]` excluding `alpha_s` entries `101/102` when `size == 103`; sort `[1..100]`
+  for replica sets; guard `!(mean > 0.)`; floor down-variations at `0.0`.
+
+**Expected output delta.** Accurate Hessian PDF uncertainties (excluding `alpha_s`),
+safe 8-entry/normalized scale variations, and no negative or NaN/Inf PDF weights.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d9_lhe_weights` (RED -> GREEN).
+
+### D10 — Gen / Cascades / Tau / RJR Sub-Bugs
+
+**Root cause.** Multiple gen-level, encoding, matching, and ntuple-booking bugs:
+`CascadesTreeEncoder::Decode` bit-shifts did not invert `Encode`; `GetGenSUSYNBosons`
+omitted `abs(momPDGID)` for antiparticle sparticles; `GetLepSource` missed Higgs (`25`)
+and prompt-photon (`22` with `isPrompt`) mothers while `GetGenElectrons`/`GetGenMuons`
+overwrote `momStatus == 23` breaks and mishandled out-of-bounds mother indices; jet/lepton
+gen-matching wrote stale loop indices; disabled RJR trees overwrote `m_MVa`/`m_MVb`;
+`MX2a/b_BoostT_LEP` double-swapped on `BSideIsA`; and `decayModePNet_tau` was never booked.
+
+**Fix.**
+- `src/CascadesTreeEncoder.cc`: fix `Decode` bit masks/shifts to invert `Encode`.
+- `src/AnalysisBase.cc`: use `abs(momPDGID)` in `GetGenSUSYNBosons`; fix `momStatus == 23`
+  and out-of-bounds breaks plus `GenPart_statusFlags & 1` prompt-mother check in
+  `GetGenElectrons` and `GetGenMuons`.
+- `include/Leptonic.hh` & `src/Leptonic.cc`: add `bool isPromptMother = false` to
+  `GetLepSource` and classify Higgs (`25`) and prompt photons (`22 && isPromptMother`) as `kSignal`.
+- `src/ReducedNtuple.cc`: fix `index = g` and post-loop `genmatch_jet`/`genmatch` writes;
+  swap `m_MVa_JET_ISR`/`m_MVb_JET_ISR` and `m_MVa_JET`/`m_MVb_JET` instead of `m_MVa`/`m_MVb`;
+  delete duplicate `BSideIsA` swap on `MX2a/b_BoostT_LEP`; book `decayModePNet_tau`.
+
+**Expected output delta.** Exact `CascadesTreeEncoder` round-trip, accurate gen-lepton
+source classification and jet/lepton matching indices, uncorrupted `MVa/b` and
+`MX2a/b_BoostT_LEP`, and populated `decayModePNet_tau` branch.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d10_cascades_and_lepsource` (RED -> GREEN).
+
+### D4 — Fix 2016 `preVFP`/`postVFP` FullSim Electron LepSF Era Swap
+
+**Root cause.** `AnalysisBase::AddLepSF` mapped `m_IsAPV` to `"postVFP"` and `!m_IsAPV`
+to `"preVFP"` for 2016, inverting the 2016APV (`preVFP`) and 2016 (`postVFP`) electron SF tables.
+
+**Fix.** Set `lep_era = m_IsAPV ? "preVFP" : "postVFP";` for `m_year == 2016` in `src/AnalysisBase.cc`.
+
+**Expected output delta.** 2016 and 2016APV FullSim electron LepSF branches use the correct
+VFP era tables; muon and FastSim branches are unchanged.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### D5 — Assign Lepton `SourceID` Before LepSF Evaluation & Keep `kTau` as Signal
+
+**Root cause.** `ReducedNtuple.cc` passed `Electrons`/`LowPtElectrons`/`Muons` to all LepSF
+getters before `SourceID` was assigned (leaving every lepton at default `kSignal = 0`), while
+all 32 LepSF getters in `AnalysisBase.cc` skipped `SourceID() > 0` (which would drop `kTau = 1`).
+
+**Fix.**
+- `src/ReducedNtuple.cc`: compute `GenMuons`/`GenElectrons`/`GenLeptons` immediately after
+  `GetSelectedLeptons`, run flavor-checked `nearestGen` (`|PDGID|` match, `dR < 0.1`) in-place
+  on `Electrons`, `LowPtElectrons`, and `Muons` before forming `Leptons`, and reuse `nearestGen`
+  when filling `m_Index_lep`/`genmatch`/`m_SourceID_lep`.
+- `src/AnalysisBase.cc`: update all 24 Cascades/FastSim getters and 8 legacy Run 2 getters
+  from `SourceID() > 0` to `SourceID() > kTau`.
+
+**Expected output delta.** Prompt and tau-decay leptons retain LepSFs; non-prompt/HF/fake
+leptons (`SourceID > 1`) no longer receive prompt LepSFs.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### D6 — Floor FastSim (and FullSim) LepSF Down-Variations at `0.0`
+
+**Root cause.** In low-statistics FastSim bins where `err > SF`, `SF += updown * err`
+produced negative `*_fs_weight_down` event weights.
+
+**Fix.**
+- `src/AnalysisBase.cc`: replace `SF += updown * ...;` with `SF = std::max(0., SF + updown * ...);`
+  across all 12 FastSim and 12 FullSim Cascades LepSF getters (no upper caps added; 5-era
+  FastSim table cloning unchanged).
+- `tests/audit/run.sh`: add `// NEEDS: correctionlib` support.
+
+**Expected output delta.** Zero negative `*_fs_weight_down` (or FullSim down) weights;
+nominal and up variations are unchanged.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d6_lepsf_floor` (PASS);
+`bash tests/audit/syntax_check.sh`.
