@@ -488,6 +488,23 @@ bool AnalysisBase<Base>::PassesJVM(const ParticleList& jets) const {
     throw std::runtime_error("Run 3 jet veto map is not configured");
 
   for (const auto& jet : jets) {
+    if constexpr (std::is_member_object_pointer<decltype(&Base::nMuon)>::value &&
+                  std::is_member_object_pointer<decltype(&Base::Muon_isPFcand)>::value &&
+                  std::is_member_object_pointer<decltype(&Base::Muon_eta)>::value &&
+                  std::is_member_object_pointer<decltype(&Base::Muon_phi)>::value) {
+      bool hasPFMuon = false;
+      const int nMu = static_cast<int>(this->nMuon);
+      for (int m = 0; m < nMu; ++m) {
+        if (!this->Muon_isPFcand[m]) continue;
+        const double dEta = jet.Eta() - this->Muon_eta[m];
+        const double dPhi = TVector2::Phi_mpi_pi(jet.Phi() - this->Muon_phi[m]);
+        if (std::hypot(dEta, dPhi) < 0.2) {
+          hasPFMuon = true;
+          break;
+        }
+      }
+      if (hasPFMuon) continue;
+    }
     if (m_JMETool.JetInJVM(jet.Pt(), jet.Eta(), jet.Phi(), jet.jetID(), jet.ChEmEF(), jet.NeEmEF()))
       return false; // veto event if any jet inside veto region
   }

@@ -1,5 +1,6 @@
 #pragma once
 #include <correction.h>
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -50,7 +51,6 @@ public:
 private:
     bool passMinimalSelection(const JetInputs& j) const {
         if (std::abs(j.eta) > kMaxEtaInMap) return false;
-        if (std::abs(j.phi) > kMaxPhiInMap) return false;
         if (j.jetId < kMinJetId)            return false;
         if (j.pt < kMinPt)                  return false;
         if ((j.chEmEF + j.neEmEF) >= kMaxEmFrac) return false;
@@ -59,7 +59,8 @@ private:
 
     bool insideVeto(const JetInputs& j) const {
         // By convention: 0.0 outside veto, 100.0 (or >0) inside veto
-        const double val = jvmRef_->evaluate({ jvmKeyName_, j.eta, j.phi });
+        const double clampedPhi = std::clamp(j.phi, -kMaxPhiInMap, std::nextafter(kMaxPhiInMap, 0.0));
+        const double val = jvmRef_->evaluate({ jvmKeyName_, j.eta, clampedPhi });
         return (val > 0.0);
     }
 

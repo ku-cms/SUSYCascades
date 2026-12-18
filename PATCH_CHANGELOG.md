@@ -1031,3 +1031,23 @@ semantics (`id <= 0` skips jet ID, `id = 3` applies the full cut).
 (`id = 3`) and Run 3 slices: zero diff.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+## P2A-7 (`B9`): Jet Veto Map `phi` clamp and PF-muon cleaning
+
+**Root cause.** `JvmApplication::VetoChecker::passMinimalSelection` (`include/JvmApplication.hh:53`)
+rejected jets with `|phi| > 3.1415926` as outside the veto map instead of clamping into
+`[-kMaxPhiInMap, kMaxPhiInMap]`, and `AnalysisBase::PassesJVM` (`src/AnalysisBase.cc:484-495`)
+did not exclude jets overlapping a PF muon (`dR < 0.2`) per CMS JME JVM guidelines.
+
+**Fix.** Remove the `|phi| > kMaxPhiInMap` early return in `JvmApplication.hh`, clamp `j.phi`
+with `std::clamp(j.phi, -kMaxPhiInMap, std::nextafter(kMaxPhiInMap, 0.0))` in `insideVeto`, and skip jets within
+`dR < 0.2` of any `Muon_isPFcand` muon in `PassesJVM` (guarded with `if constexpr`). Add
+ASan+UBSan regression test `tests/audit/test_b9_jvm_phi.cc`.
+
+**Expected output delta.** Only Run 3 `PassesJVM` branch changes (mostly `false -> true`
+when a veto-region jet overlaps a PF muon; rare `true -> false` for `|phi| in (3.1415926, pi]`).
+UL slices: zero diff.
+
+**Verification.** Clean build `make clean && make cmssw -j 8` (required due to
+`include/JvmApplication.hh` edit; 0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_b9_jvm_phi` (Red -> Green PASS).
