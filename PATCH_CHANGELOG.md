@@ -1017,3 +1017,18 @@ unconditionally for `GetDiMuEleLowPTtrigger` in 2016–2017, or used
 `TripleMuonLowPT` no longer spuriously pass.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### C10 — Use `PV_npvsGood` in `GetNPV` and `double` precision in `GetPV`
+
+**Root cause.** `AnalysisBase<Base>::GetNPV` returned `nOtherPV + 1` instead of
+`PV_npvsGood`, and `AnalysisBase<Base>::GetPV` truncated `PV_chi2`, `PV_ndof`, `PV_x`,
+`PV_y`, and `PV_z` to `int` (dropping vertices with `4.0 < PV_ndof < 5.0` and quantizing
+PV coordinates).
+
+**Fix.** Prefer `PV_npvsGood` via `if constexpr` in `GetNPV()`; use `const double` for PV
+quantities and `if(PV_ndof <= 4.)` in `GetPV(bool& good)`.
+
+**Expected output delta.** `NPV` reflects `PV_npvsGood`; `PV` coordinates retain full
+floating-point precision and vertices with `4.0 < PV_ndof < 5.0` pass.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh src/AnalysisBase.cc`.

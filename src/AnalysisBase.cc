@@ -1474,7 +1474,10 @@ double AnalysisBase<Base>::Get_LHE_HTIncoming(){
 
 template <class Base>
 int AnalysisBase<Base>::GetNPV(){
-  if constexpr (std::is_member_object_pointer<decltype(&Base::nOtherPV)>::value) return this->nOtherPV+1;
+  if constexpr (std::is_member_object_pointer<decltype(&Base::PV_npvsGood)>::value)
+    return static_cast<int>(this->PV_npvsGood);
+  else if constexpr (std::is_member_object_pointer<decltype(&Base::nOtherPV)>::value)
+    return this->nOtherPV + 1;
   else return 0;
 }
 
@@ -1555,11 +1558,11 @@ TVector3 AnalysisBase<Base>::GetPV(bool& good){
     std::is_member_object_pointer<decltype(&Base::PV_y)>::value && 
     std::is_member_object_pointer<decltype(&Base::PV_z)>::value){ 
 
-    int PV_chi2 = this->PV_chi2; int PV_ndof = this->PV_ndof;
-    int PV_x = this->PV_x; int PV_y = this->PV_y; int PV_z = this->PV_z;
+    const double PV_chi2 = this->PV_chi2; const double PV_ndof = this->PV_ndof;
+    const double PV_x = this->PV_x; const double PV_y = this->PV_y; const double PV_z = this->PV_z;
     if(PV_chi2 < 0.)
       return PV;
-    if(PV_ndof < 5)
+    if(PV_ndof <= 4.)
       return PV;
     if(fabs(PV_z) > 24.)
       return PV;
