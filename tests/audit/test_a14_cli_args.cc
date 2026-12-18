@@ -3,9 +3,35 @@
 // and >2000-char list entries without fixed-size stack buffer overflows.
 #include "MakeReducedNtupleCLI.hh"
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
+#include <stdexcept>
 #include <string>
+#include <unistd.h>
 #include <vector>
+
+struct TempDir {
+  std::string path;
+  std::vector<std::string> files;
+
+  TempDir() {
+    char tmpl[] = "/tmp/test_a14_cli_args_XXXXXX";
+    char* d = mkdtemp(tmpl);
+    if (!d) throw std::runtime_error("mkdtemp failed");
+    path = d;
+  }
+
+  std::string make_file(const std::string& name) {
+    std::string full = path + "/" + name;
+    files.push_back(full);
+    return full;
+  }
+
+  ~TempDir() {
+    for (const auto& f : files) std::remove(f.c_str());
+    if (!path.empty()) rmdir(path.c_str());
+  }
+};
 
 int main() {
   int fail = 0;
@@ -70,7 +96,8 @@ int main() {
   }
 
   // Long list entries (>500 and >2000 chars) + comments + blank lines
-  const std::string listPath = "/tmp/test_a14_long.list";
+  TempDir tmp;
+  const std::string listPath = tmp.make_file("test_a14_long.list");
   const std::string longLine = "root://cmsxrootd.fnal.gov//store/" + std::string(2400, 'x') + ".root";
   {
     std::ofstream out(listPath);
@@ -81,7 +108,6 @@ int main() {
   }
   std::vector<std::string> files;
   ReadFileList(listPath, files);
-  std::remove(listPath.c_str());
   if (files.size() != 2 || files[0] != longLine || files[1] != "short.root") {
     std::printf("FAIL ReadFileList mismatch (size=%zu)\n", files.size());
     fail++;

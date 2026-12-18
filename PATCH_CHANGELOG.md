@@ -870,3 +870,46 @@ dependence).
   (`lumis_2025=1443218 lumis_2026=64150 lumis_all=1507368`, plus all 4 error-path checks).
 - `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_jsontool_block`: `PASS`.
 - `python3 -m py_compile scripts/condor_submit_nano_connect_ntuples.py`: exit 0.
+## P1-13 (`A14`, `A12`, `F5` review follow-up): Extend `A14` CLI helper to all executables, branch-presence `PFMET` check + mixed-chain tau reset, `F5` snap warning
+
+**Root cause.** Follow-up nits from Phase 1 review:
+- `A14`: `src/MakeEventCount_NANO.C` and `src/MakeHistograms.C` still used fixed
+  `char[400]` CLI arrays, `sscanf("%s", ...)`, and fixed `Buffer[500]` / `MyRootFile[2000]`
+  list-reading buffers, and `tests/audit/test_a14_cli_args.cc` used a fixed `/tmp/...` path.
+- `A12`: `AnalysisBase<NANORun3>::GetAltMET()` gated `PFMET_pt`/`PFMET_phi` on `m_NanoV15`
+  instead of branch presence (`b_PFMET_pt && b_PFMET_phi`), and a mixed NanoAODv12 -> v15
+  `TChain` could carry stale `Tau_idDeepTau2017v2p1{VSe,VSjet,VSmu}` entries from a v12
+  event into subsequent v15 events.
+- `F5`: if an unbranched SMS sample had `MP` snapped onto the 25 GeV grid by `QuantizeMass`,
+  there was no runtime warning surfacing the snap.
+
+**Fix.**
+- `src/MakeEventCount_NANO.C` & `src/MakeHistograms.C`: include `MakeReducedNtupleCLI.hh`,
+  replace all fixed `char[400]` CLI buffers and `sscanf("%s", ...)` with `std::string` +
+  `GetArg`, replace `Buffer[500]` / `MyRootFile[2000]` list parsing with `ReadFileList`,
+  close `DIR*` after `DO_FOLDER` scan, and pass `.c_str()` to C/ROOT APIs.
+- `tests/audit/test_a14_cli_args.cc`: replace fixed `/tmp/test_a14_long.list` with an
+  `mkdtemp`-backed RAII `TempDir` with automatic cleanup.
+- `include/NANORun3.hh` & `src/AnalysisBase.cc`: initialize `nTau(0)`, `b_PFMET_phi(nullptr)`,
+  `b_PFMET_pt(nullptr)` in `NANORun3::NANORun3` and `NANORun3::Init()`; switch
+  `AnalysisBase<NANORun3>::GetAltMET()` to check `if (b_PFMET_pt && b_PFMET_phi)` directly;
+  in `NANORun3::ClearEvent()`, zero the previous event's `min(nTau, kNanoArrayCapacity)`
+  slots of `Tau_idDeepTau2017v2p1{VSe,VSjet,VSmu}` and reset `nTau = 0` while preserving
+  the one-time full `Init()` zeroing.
+- `src/AnalysisBase.cc` (`GetSampleIndex`, SMS branch): emit a one-time warning to
+  `std::cerr` if `std::abs(MP - 0.01 * Q_MP) > 1.0` GeV. Cascades `:2176`/`:2185` untouched.
+
+**Verification.**
+- `make clean && make cmssw -j 8`: 0 errors, 0 warnings; all 3 executables
+  (`MakeReducedNtuple_NANO.x`, `MakeEventCount_NANO.x`, `MakeHistograms.x`) built cleanly.
+- `bash tests/audit/syntax_check.sh`: 0 errors.
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh`: **7/7 PASS**.
+- `python3 tests/audit/check_header_vs_file.py` on Run 3 v12 MC, v15 MC, v15 2026 Data
+  (`NANORun3.hh`: 1709 declared branches) and UL18 MC (`NANOULBase.hh`: 1680 declared
+  branches): **0 TYPE/COUNT mismatches**.
+- `condor_submit_nano_connect_ntuples.py` dryrun (`Summer26_130X_Data_local.list`): succeeds
+  with duplicate-run guard (`runs=2971`, `total_lumis=1507368`).
+- Targeted 5-slice `uproot_diff.py` vs
+  `/ospool/cms-user/zflowers/audit_tests/runs/phase1_p1-ub-run3-2026/`: **5/5 IDENTICAL**
+  (`Run3_24_MC` 8 trees, `Run3_25_MC` 8 trees, `Run3_26_Data` 2 trees, `Run3_23BPix_MC`
+  8 trees, `Run3_SMS_Central` 435 trees).

@@ -3470,7 +3470,7 @@ Float_t            fixedGridRhoFastjetAll;
 #endif
 
 //#ifdef NANORun3_cxx
-inline NANORun3::NANORun3(TTree *tree) : fChain(0) 
+inline NANORun3::NANORun3(TTree *tree) : fChain(0), nTau(0), b_PFMET_phi(nullptr), b_PFMET_pt(nullptr)
 {
 // if parameter tree is not specified (or zero), connect the file
 // used to generate this class and read the Tree.
@@ -3521,6 +3521,9 @@ inline void NANORun3::Init(TTree *tree)
 
    // Set branch addresses and branch pointers
    if (!tree) return;
+   nTau = 0;
+   b_PFMET_phi = nullptr;
+   b_PFMET_pt = nullptr;
    std::fill_n(Tau_idDeepTau2017v2p1VSe, kNanoArrayCapacity, UChar_t(0));
    std::fill_n(Tau_idDeepTau2017v2p1VSjet, kNanoArrayCapacity, UChar_t(0));
    std::fill_n(Tau_idDeepTau2017v2p1VSmu, kNanoArrayCapacity, UChar_t(0));
@@ -5244,6 +5247,13 @@ inline void NANORun3::Init(TTree *tree)
 }
 
 inline void NANORun3::ClearEvent(){
+  if (nTau > 0) {
+    const int n = std::min(nTau, kNanoArrayCapacity);
+    std::fill_n(Tau_idDeepTau2017v2p1VSe, n, UChar_t(0));
+    std::fill_n(Tau_idDeepTau2017v2p1VSjet, n, UChar_t(0));
+    std::fill_n(Tau_idDeepTau2017v2p1VSmu, n, UChar_t(0));
+  }
+  nTau = 0;
   MET_pt = 0.f;
   MET_phi = 0.f;
   PFMET_pt = 0.f;

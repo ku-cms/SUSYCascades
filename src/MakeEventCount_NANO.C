@@ -21,6 +21,7 @@
 #include "NeventTool.hh"
 #include "SMSFlagTool.hh"
 #include "NanoArrayGuard.hh"
+#include "MakeReducedNtupleCLI.hh"
 
 using namespace std;
 using std::vector;
@@ -31,15 +32,15 @@ int main(int argc, char* argv[]) {
 
   /// Gets the list of input files and chains
   /// them into a single TChain
-  char inputFileName[400];
-  char inputListName[400];
-  char inputFolderName[400];
-  char outputFileName[400];
-  char TreeName[400];
-  char DataSet[400];
-  char FileTag[400];
-  char gitHash[400];
-  char SMSFlagFile[400];
+  std::string inputFileName;
+  std::string inputListName;
+  std::string inputFolderName;
+  std::string outputFileName;
+  std::string TreeName;
+  std::string DataSet;
+  std::string FileTag;
+  std::string gitHash;
+  std::string SMSFlagFile;
 
   bool DO_FILE = false;
   bool DO_LIST = false;
@@ -61,48 +62,30 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   for (int i=0;i<argc;i++){
-    if (strncmp(argv[i],"-ifile",6)==0){
-      sscanf(argv[i],"-ifile=%s",  inputFileName);
-      DO_FILE = true;
-    }
-    if (strncmp(argv[i],"-ilist",6)==0){
-      sscanf(argv[i],"-ilist=%s",  inputListName);
-      DO_LIST = true;
-    }
-    if (strncmp(argv[i],"-ifold",6)==0){
-      sscanf(argv[i],"-ifold=%s",  inputFolderName);
-      DO_FOLDER = true;
-    }
-    if (strncmp(argv[i],"-tree",5)==0){
-      sscanf(argv[i],"-tree=%s",  TreeName);
-      DO_TREE = true;
-    }
-    if (strncmp(argv[i],"-ofile",6)==0) sscanf(argv[i],"-ofile=%s", outputFileName);
-    if (strncmp(argv[i],"-dataset",8)==0)   sscanf(argv[i],"-dataset=%s", DataSet);
-    if (strncmp(argv[i],"-filetag",8)==0)   sscanf(argv[i],"-filetag=%s", FileTag);
+    if (GetArg(argv[i], "-ifile", inputFileName)) DO_FILE = true;
+    if (GetArg(argv[i], "-ilist", inputListName)) DO_LIST = true;
+    if (GetArg(argv[i], "-ifold", inputFolderName)) DO_FOLDER = true;
+    if (GetArg(argv[i], "-tree", TreeName)) DO_TREE = true;
+    GetArg(argv[i], "-ofile", outputFileName);
+    GetArg(argv[i], "-dataset", DataSet);
+    GetArg(argv[i], "-filetag", FileTag);
     if (strncmp(argv[i],"--sms",5)==0)  DO_SMS = true;
     if (strncmp(argv[i],"--cascades",10)==0)  DO_CASCADES = true;
     if (strncmp(argv[i],"--llp",5)==0)  DO_LLP = true;
     if (strncmp(argv[i],"--privatemc",11)==0)  DO_PRIVATEMC = true;
     if (strncmp(argv[i],"--private",9)==0)  DO_PRIVATEMC = true;
-    if (strncmp(argv[i],"-githash",8)==0)  sscanf(argv[i],"-githash=%s", gitHash);
-    if (strncmp(argv[i],"-smsflag",8)==0){
-      sscanf(argv[i],"-smsflag=%s", SMSFlagFile);
-      DO_SMSFLAG = true;
-    }
+    GetArg(argv[i], "-githash", gitHash);
+    if (GetArg(argv[i], "-smsflag", SMSFlagFile)) DO_SMSFLAG = true;
   }
 
   gROOT->ProcessLine("#include <vector>");
 
   vector<string> filenames;
 
-  char Buffer[500];
-  char MyRootFile[2000];  
-
   if(DO_FOLDER){
     DIR *dpdf;
     struct dirent *epdf;
-    dpdf = opendir(inputFolderName);
+    dpdf = opendir(inputFolderName.c_str());
     if(dpdf == NULL){
       cout << "ERROR: " << inputFolderName << " is not a directory" << endl;
       return 1;
@@ -114,19 +97,11 @@ int main(int argc, char* argv[]) {
       string name = dname+"/"+string(epdf->d_name);
       filenames.push_back(name);
     }
+    closedir(dpdf);
   }
 
   if(DO_LIST){
-    ifstream *inputFile = new ifstream(inputListName);
-    while( !(inputFile->eof()) ){
-      inputFile->getline(Buffer,500);
-      if (!strstr(Buffer,"#") && !(strspn(Buffer," ") == strlen(Buffer))){
-	sscanf(Buffer,"%s",MyRootFile);
-	filenames.push_back(MyRootFile);
-      }
-    }
-    inputFile->close();
-    delete inputFile;
+    ReadFileList(inputListName, filenames);
   }
 
   if(DO_FILE){
@@ -162,7 +137,7 @@ int main(int argc, char* argv[]) {
 
   TChain* chain;
   if(DO_TREE)
-    chain = (TChain*) new TChain(TreeName);
+    chain = (TChain*) new TChain(TreeName.c_str());
   
   int Nfile = filenames.size();
   for(int i = 0; i < Nfile; i++){
@@ -174,7 +149,7 @@ int main(int argc, char* argv[]) {
 
   bool status1 = false;
   bool status2 = false;
-  if(strcmp(TreeName,"Runs") == 0 && !DO_SMSFLAG){
+  if(TreeName == "Runs" && !DO_SMSFLAG){
     if(chain->GetListOfBranches()->FindObject("genEventSumw"))
       status1 = true;
     if(chain->GetListOfBranches()->FindObject("genEventCount"))
@@ -444,7 +419,7 @@ int main(int argc, char* argv[]) {
   if(!metaDir)
     metaDir = fout->mkdir("meta");
   metaDir->cd();
-  TNamed param("GitCommitHash", gitHash);
+  TNamed param("GitCommitHash", gitHash.c_str());
   param.Write();
   fout->cd();
   fout->Close();

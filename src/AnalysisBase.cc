@@ -2203,7 +2203,15 @@ int AnalysisBase<Base>::GetSampleIndex(){
       if(m_HashToIndex.count(hash) == 0){
         m_HashToIndex[hash] = m_Nsample;
         m_IndexToSample[m_Nsample]  = std::string(Form("SMS_%d_%d", Q_MP, Q_MC));
-        m_IndexToXsec[m_Nsample]    = m_XsecTool.GetXsec_SMS(m_DataSet, 0.01 * Q_MP, m_IsRun3); // Q_MP is in 0.01 GeV
+        const double qmp_gev = 0.01 * Q_MP;
+        static bool warned_sms_qmp = false;
+        if (!warned_sms_qmp && std::abs(MP - qmp_gev) > 1.0) {
+          warned_sms_qmp = true;
+          std::cerr << "WARNING [AnalysisBase::GetSampleIndex]: SMS parent mass MP="
+                    << MP << " GeV snapped to quantized 0.01*Q_MP=" << qmp_gev
+                    << " GeV for dataset=" << m_DataSet << std::endl;
+        }
+        m_IndexToXsec[m_Nsample]    = m_XsecTool.GetXsec_SMS(m_DataSet, qmp_gev, m_IsRun3); // Q_MP is in 0.01 GeV
         m_IndexToNevent[m_Nsample]  = m_NeventTool.GetNevent_SMS(m_DataSet, m_FileTag, Q_MP, Q_MC);
         m_IndexToNweight[m_Nsample] = m_NeventTool.GetNweight_SMS(m_DataSet, m_FileTag, Q_MP, Q_MC);
         m_Nsample++;
@@ -5332,7 +5340,7 @@ TVector3 AnalysisBase<NANORun3>::GetMET(){
 template <>
 TVector3 AnalysisBase<NANORun3>::GetAltMET(){
   TVector3 MET;
-  if(m_NanoV15)
+  if(b_PFMET_pt && b_PFMET_phi)
     MET.SetPtEtaPhi(PFMET_pt, 0.0, PFMET_phi);
   else
     MET.SetPtEtaPhi(MET_pt, 0.0, MET_phi);
