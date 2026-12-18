@@ -1647,22 +1647,32 @@ ParticleList AnalysisBase<Base>::GetGenElectrons(){
         if(mom >= 0 && mom < N){
           int momID = this->GenPart_pdgId[mom];
           int momStatus = this->GenPart_status[mom];
+          bool foundStatus23 = false;
           while(abs(momID) == 11 && (mom >= 0 && mom < N)){
             if(momStatus == 23){
               lep.SetMomPDGID(PDGID);
               lep.SetGenMomIndex(mom);
               lep.SetSourceID(GetLepSource(PDGID, PDGID, PDGID));
+              foundStatus23 = true;
               break;
             }
-            mom = this->GenPart_genPartIdxMother[mom];
-            if(mom < 0 || mom >= N)
-              continue;
+            int nextMom = this->GenPart_genPartIdxMother[mom];
+            if(nextMom < 0 || nextMom >= N)
+              break;
+            mom = nextMom;
             momID = this->GenPart_pdgId[mom];
             momStatus = this->GenPart_status[mom];
           }
-          lep.SetMomPDGID(momID);
-          lep.SetGenMomIndex(mom);
-          lep.SetSourceID(GetLepSource(PDGID, PDGID, momID));
+          if(!foundStatus23){
+            bool isPromptMother = false;
+            if constexpr (std::is_member_object_pointer<decltype(&Base::GenPart_statusFlags)>::value){
+              if(mom >= 0 && mom < N)
+                isPromptMother = (this->GenPart_statusFlags[mom] & 1) != 0;
+            }
+            lep.SetMomPDGID(momID);
+            lep.SetGenMomIndex(mom);
+            lep.SetSourceID(GetLepSource(PDGID, PDGID, momID, isPromptMother));
+          }
         }
         lep.SetCharge( (PDGID > 0 ? -1 : 1) );
         lep.SetPtEtaPhiM(this->GenPart_pt[i], this->GenPart_eta[i],
@@ -1701,22 +1711,32 @@ ParticleList AnalysisBase<Base>::GetGenMuons(){
         if(mom >= 0 && mom < N){
           int momID = this->GenPart_pdgId[mom];
           int momStatus = this->GenPart_status[mom];
+          bool foundStatus23 = false;
           while(abs(momID) == 13 && (mom >= 0 && mom < N)){
             if(momStatus == 23){
               lep.SetMomPDGID(PDGID);
               lep.SetGenMomIndex(mom);
               lep.SetSourceID(GetLepSource(PDGID, PDGID, PDGID));
+              foundStatus23 = true;
               break;
             }
-            mom = this->GenPart_genPartIdxMother[mom];
-            if(mom < 0 || mom >= N)
-              continue;
+            int nextMom = this->GenPart_genPartIdxMother[mom];
+            if(nextMom < 0 || nextMom >= N)
+              break;
+            mom = nextMom;
             momID = this->GenPart_pdgId[mom];
             momStatus = this->GenPart_status[mom];
           }
-          lep.SetMomPDGID(momID);
-          lep.SetGenMomIndex(mom);
-          lep.SetSourceID(GetLepSource(PDGID, PDGID, momID));
+          if(!foundStatus23){
+            bool isPromptMother = false;
+            if constexpr (std::is_member_object_pointer<decltype(&Base::GenPart_statusFlags)>::value){
+              if(mom >= 0 && mom < N)
+                isPromptMother = (this->GenPart_statusFlags[mom] & 1) != 0;
+            }
+            lep.SetMomPDGID(momID);
+            lep.SetGenMomIndex(mom);
+            lep.SetSourceID(GetLepSource(PDGID, PDGID, momID, isPromptMother));
+          }
         }
         lep.SetCharge( (PDGID > 0 ? -1 : 1) );
         lep.SetPtEtaPhiM(this->GenPart_pt[i], this->GenPart_eta[i],
@@ -1909,7 +1929,7 @@ int AnalysisBase<Base>::GetGenSUSYNBosons(const int& u_PDGID){
         int mom = this->GenPart_genPartIdxMother[i];
         if(mom >= 0 && mom < N){
           int momPDGID = this->GenPart_pdgId[mom];
-          if(momPDGID > 1000000 && momPDGID < 3000000)
+          if(abs(momPDGID) > 1000000 && abs(momPDGID) < 3000000)
             NBosons++;
         }
       }

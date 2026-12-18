@@ -113,7 +113,7 @@ private:
   LepSource m_Source;
 };
 
-LepSource GetLepSource(int PDGID, int genPDGID = 0, int momPDGID = 0);
+LepSource GetLepSource(int PDGID, int genPDGID = 0, int momPDGID = 0, bool isPromptMother = false);
 
 ///////////////////////////////////////////
 ////////// LepList class

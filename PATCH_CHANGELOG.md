@@ -1059,3 +1059,31 @@ safe 8-entry/normalized scale variations, and no negative or NaN/Inf PDF weights
 
 **Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings);
 `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d9_lhe_weights` (RED -> GREEN).
+
+### D10 — Gen / Cascades / Tau / RJR Sub-Bugs
+
+**Root cause.** Multiple gen-level, encoding, matching, and ntuple-booking bugs:
+`CascadesTreeEncoder::Decode` bit-shifts did not invert `Encode`; `GetGenSUSYNBosons`
+omitted `abs(momPDGID)` for antiparticle sparticles; `GetLepSource` missed Higgs (`25`)
+and prompt-photon (`22` with `isPrompt`) mothers while `GetGenElectrons`/`GetGenMuons`
+overwrote `momStatus == 23` breaks and mishandled out-of-bounds mother indices; jet/lepton
+gen-matching wrote stale loop indices; disabled RJR trees overwrote `m_MVa`/`m_MVb`;
+`MX2a/b_BoostT_LEP` double-swapped on `BSideIsA`; and `decayModePNet_tau` was never booked.
+
+**Fix.**
+- `src/CascadesTreeEncoder.cc`: fix `Decode` bit masks/shifts to invert `Encode`.
+- `src/AnalysisBase.cc`: use `abs(momPDGID)` in `GetGenSUSYNBosons`; fix `momStatus == 23`
+  and out-of-bounds breaks plus `GenPart_statusFlags & 1` prompt-mother check in
+  `GetGenElectrons` and `GetGenMuons`.
+- `include/Leptonic.hh` & `src/Leptonic.cc`: add `bool isPromptMother = false` to
+  `GetLepSource` and classify Higgs (`25`) and prompt photons (`22 && isPromptMother`) as `kSignal`.
+- `src/ReducedNtuple.cc`: fix `index = g` and post-loop `genmatch_jet`/`genmatch` writes;
+  swap `m_MVa_JET_ISR`/`m_MVb_JET_ISR` and `m_MVa_JET`/`m_MVb_JET` instead of `m_MVa`/`m_MVb`;
+  delete duplicate `BSideIsA` swap on `MX2a/b_BoostT_LEP`; book `decayModePNet_tau`.
+
+**Expected output delta.** Exact `CascadesTreeEncoder` round-trip, accurate gen-lepton
+source classification and jet/lepton matching indices, uncorrupted `MVa/b` and
+`MX2a/b_BoostT_LEP`, and populated `decayModePNet_tau` branch.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d10_cascades_and_lepsource` (RED -> GREEN).
