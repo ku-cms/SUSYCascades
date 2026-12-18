@@ -2290,34 +2290,38 @@ double AnalysisBase<Base>::GetGenEventWeight(){
 
 template <class Base>
 double AnalysisBase<Base>::GetMuFWeight(int updown){
-  if(IsData())
+  if(IsData() || updown == 0)
     return 1.;
   if constexpr (std::is_member_object_pointer<decltype(&Base::LHEScaleWeight)>::value &&
                 std::is_member_object_pointer<decltype(&Base::nLHEScaleWeight)>::value){
-    if(this->nLHEScaleWeight == 0) return 1.;
+    const unsigned int n = this->nLHEScaleWeight;
+    if(n != 8 && n != 9) return 1.;
+    const double nom = (n == 9) ? this->LHEScaleWeight[4] : 1.;
+    if(!(nom > 0.)) return 1.;
     if(updown > 0)
-      return this->LHEScaleWeight[5];
-    else if(updown < 0) 
-      return this->LHEScaleWeight[3];
+      return this->LHEScaleWeight[n == 9 ? 5 : 4] / nom;
     else
-      return this->LHEScaleWeight[4]; //nominal
+      return this->LHEScaleWeight[3] / nom;
   }
+  return 1.;
 }
 
 template <class Base>
 double AnalysisBase<Base>::GetMuRWeight(int updown){
-  if(IsData())
+  if(IsData() || updown == 0)
     return 1.;
   if constexpr (std::is_member_object_pointer<decltype(&Base::LHEScaleWeight)>::value &&
                 std::is_member_object_pointer<decltype(&Base::nLHEScaleWeight)>::value){
-    if(this->nLHEScaleWeight == 0) return 1.;
+    const unsigned int n = this->nLHEScaleWeight;
+    if(n != 8 && n != 9) return 1.;
+    const double nom = (n == 9) ? this->LHEScaleWeight[4] : 1.;
+    if(!(nom > 0.)) return 1.;
     if(updown > 0)
-      return this->LHEScaleWeight[7];
-    else if(updown < 0) 
-      return this->LHEScaleWeight[1];
+      return this->LHEScaleWeight[n == 9 ? 7 : 6] / nom;
     else
-      return this->LHEScaleWeight[4]; //nominal
+      return this->LHEScaleWeight[1] / nom;
   }
+  return 1.;
 }
 
 template <class Base>
@@ -2351,7 +2355,38 @@ double AnalysisBase<Base>::GetPDFWeight(int updown){
                 std::is_member_object_pointer<decltype(&Base::Generator_x1)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Generator_x2)>::value &&
                 std::is_member_object_pointer<decltype(&Base::Generator_scalePDF)>::value){
-    return m_LHETool.GetWeight(this->nLHEPdfWeight,this->LHEPdfWeight,this->Generator_id1,this->Generator_id2,this->Generator_x1,this->Generator_x2,this->Generator_scalePDF,this->m_year,updown);
+    bool isHessian = true;
+#ifdef _CMSSW_
+    if constexpr (std::is_member_object_pointer<decltype(&Base::b_LHEPdfWeight)>::value) {
+      if (this->b_LHEPdfWeight) {
+        const char* rawTitle = this->b_LHEPdfWeight->GetTitle();
+        std::string title = rawTitle ? rawTitle : "";
+        if (!title.empty()) {
+          if (title != m_pdfTitleCache) {
+            m_pdfTitleCache = title;
+            m_pdfIsHessian = true;
+            auto pos = title.find("LHA IDs ");
+            if (pos != std::string::npos) {
+              try {
+                int lhaid = std::stoi(title.substr(pos + 8));
+                auto pdfInfo = LHAPDF::lookupPDF(lhaid);
+                if (!pdfInfo.first.empty()) {
+                  std::string errType = LHAPDF::getPDFSet(pdfInfo.first).errorType();
+                  std::transform(errType.begin(), errType.end(), errType.begin(),
+                                 [](unsigned char c){ return std::tolower(c); });
+                  m_pdfIsHessian = (errType.find("hessian") != std::string::npos);
+                }
+              } catch (...) {
+                m_pdfIsHessian = true;
+              }
+            }
+          }
+          isHessian = m_pdfIsHessian;
+        }
+      }
+    }
+#endif
+    return m_LHETool.GetWeight(this->nLHEPdfWeight,this->LHEPdfWeight,this->Generator_id1,this->Generator_id2,this->Generator_x1,this->Generator_x2,this->Generator_scalePDF,this->m_year,updown,isHessian);
   }
   return 1.;
 }

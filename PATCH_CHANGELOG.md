@@ -1032,3 +1032,30 @@ quantities and `if(PV_ndof <= 4.)` in `GetPV(bool& good)`.
 floating-point precision and vertices with `4.0 < PV_ndof < 5.0` pass.
 
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh src/AnalysisBase.cc`.
+
+### D9 — LHE Scale & PDF Weights (Hessian Quadrature, `alpha_s` Split, `LHEScaleWeight[4]` Norm, 8-Entry Safety)
+
+**Root cause.** `GetMuFWeight` and `GetMuRWeight` indexed 9-entry `LHEScaleWeight` without
+guarding `nLHEScaleWeight == 8` vs `9` or normalizing by `LHEScaleWeight[4]`.
+`LHETool::GetWeight` inferred replica vs Hessian from `nPDFWeights == 101` alone, used
+population stddev instead of Hessian quadrature relative to `PDFWeights[0]`, included
+`alpha_s` entries `[101, 102]` in 103-entry arrays, lacked a `mean <= 0` guard, and allowed
+negative down-variations.
+
+**Fix.**
+- `AnalysisBase::GetMuFWeight` & `GetMuRWeight`: return `1.` for `updown == 0`; guard
+  `n != 8 && n != 9`; normalize by `nom = (n == 9) ? LHEScaleWeight[4] : 1.` (guarding
+  `!(nom > 0.)`); use indices `5/3` (9-entry) or `4/3` (8-entry) for MuF and `7/1`
+  (9-entry) or `6/1` (8-entry) for MuR.
+- `AnalysisBase::GetPDFWeight`: inspect `b_LHEPdfWeight->GetTitle()` (cached per title in
+  `m_pdfTitleCache`/`m_pdfIsHessian`) and query `LHAPDF::lookupPDF` / `getPDFSet().errorType()`
+  under `#ifdef _CMSSW_` to pass explicit `isHessian` to `LHETool::GetWeight`.
+- `LHETool::GetWeight`: add `bool isHessian = true`; use Hessian quadrature relative to
+  `PDFWeights[0]` excluding `alpha_s` entries `101/102` when `size == 103`; sort `[1..100]`
+  for replica sets; guard `!(mean > 0.)`; floor down-variations at `0.0`.
+
+**Expected output delta.** Accurate Hessian PDF uncertainties (excluding `alpha_s`),
+safe 8-entry/normalized scale variations, and no negative or NaN/Inf PDF weights.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings);
+`ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d9_lhe_weights` (RED -> GREEN).
