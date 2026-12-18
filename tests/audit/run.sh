@@ -22,6 +22,9 @@ sources_for(){
 needs_correctionlib(){
   grep -q '^// *NEEDS: *correctionlib' "$H/$1.cc"
 }
+needs_roofit(){
+  grep -q '^// *NEEDS: *roofit' "$H/$1.cc"
+}
 
 for t in "$H"/test_*.cc; do
   name="$(basename "$t" .cc)"
@@ -30,6 +33,9 @@ for t in "$H"/test_*.cc; do
   for s in $(sources_for "$name"); do srcs="$srcs $SRC/$s"; done
   extra_flags=""
   extra_libs=""
+  if needs_roofit "$name"; then
+    extra_libs="$extra_libs -lRooFit -lRooFitCore"
+  fi
   if needs_correctionlib "$name"; then
     if ! command -v correction >/dev/null 2>&1; then
       echo "[$name] BUILD FAILED (correctionlib requested; run cmsenv)"; rc=1; continue

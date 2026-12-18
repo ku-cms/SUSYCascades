@@ -54,6 +54,7 @@ public:
 private:
   TEfficiency* m_BtagEff[3];
   TEfficiency* m_BtagEff_FastSim[3];
+  std::string m_effKey;
 
   FormulaBins* m_SFs[3][3][3]; // [year][flavor][sys]
   FormulaBins* m_SFs_FastSim[3][3][3]; // [year][flavor][sys]

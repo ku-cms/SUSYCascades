@@ -4,6 +4,8 @@
 #include <fstream>
 #include <string>
 #include <algorithm>
+#include <memory>
+#include <stdexcept>
 
 #include <TFile.h>
 
@@ -60,8 +62,17 @@ double BtagSFTool::EFF(double pT, double eta, int flavor, bool FastSim){
   if(!eff)
     return 0.;
   const TH1* total = eff->GetTotalHistogram();
-  int bin = total->GetDimension() == 1 ?
-            total->FindFixBin(pT) : total->FindFixBin(pT, eta);
+  const TAxis* xax = total->GetXaxis();
+  const double ptClamped = std::clamp(pT, xax->GetBinCenter(1), xax->GetBinCenter(xax->GetNbins()));
+  int bin = 0;
+  if(total->GetDimension() == 1){
+    bin = total->FindFixBin(ptClamped);
+  } else {
+    // Keep signed eta [-2.4, 2.4] and clamp to valid bin-center range
+    const TAxis* yax = total->GetYaxis();
+    const double etaClamped = std::clamp(eta, yax->GetBinCenter(1), yax->GetBinCenter(yax->GetNbins()));
+    bin = total->FindFixBin(ptClamped, etaClamped);
+  }
   return eff->GetEfficiency(bin);
 }
 
@@ -72,14 +83,19 @@ double BtagSFTool::EFF(double pT, int flavor, bool FastSim){
 void BtagSFTool::SetEfficiencies(const std::string& rootfile,
                                  const std::string& dataset_filetag)
 {
+  const std::string key = rootfile + "|" + dataset_filetag;
+  if(key == m_effKey && m_BtagEff[0] != nullptr)
+    return;
+
+  std::unique_ptr<TFile> input(TFile::Open(rootfile.c_str(), "READ"));
+  if(!input || input->IsZombie() || !input->IsOpen()){
+    throw std::runtime_error("[BtagSFTool] Failed to open efficiency file: " + rootfile);
+  }
+
+  m_effKey.clear();
   for(int i = 0; i < 3; i++){
     delete m_BtagEff[i]; m_BtagEff[i] = nullptr;
     delete m_BtagEff_FastSim[i]; m_BtagEff_FastSim[i] = nullptr;
-  }
-  TFile* input = TFile::Open(rootfile.c_str(), "READ");
-  if(!input || !input->IsOpen()){
-    std::cerr << "Failed to open " << rootfile << "\n";
-    return;
   }
   for(int i = 0; i < 3; i++){
     std::string num_name = "hist_btag__" + dataset_filetag +
@@ -123,10 +139,13 @@ void BtagSFTool::SetEfficiencies(const std::string& rootfile,
       std::cout << "[BtagSFTool] Fallback: " << fallback << "\n";
       eff = (TEfficiency*)base->Clone();
     }
+    eff->SetDirectory(nullptr);
     m_BtagEff[i] = eff;
     m_BtagEff_FastSim[i] = (TEfficiency*)eff->Clone(); // set FastSim to nominal for now
+    m_BtagEff_FastSim[i]->SetDirectory(nullptr);
   }
   input->Close();
+  m_effKey = key;
 }
 
 void BtagSFTool::SetSFs(const std::string& csvfile, int year, bool FastSim){

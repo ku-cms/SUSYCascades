@@ -820,7 +820,7 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       continue;
 
     TVector3 met;
-    GetJetsMET(met);
+    ParticleList jets = GetJetsMET(met, 3);
     if (!(met.Mag() > 150.))
       continue;
 
@@ -835,6 +835,8 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       continue;
     if (leptons.size() < 2)
       continue;
+
+    jets = jets.RemoveOverlap(leptons, 0.2).PtEtaCut(20., 2.4);
 
     float MP = 0.f;
     float MC = 0.f;
@@ -899,22 +901,15 @@ std::map<std::string, HistSet> AnalysisBase<Base>::BuildHistograms(
       hs.nPU->Fill(this->Pileup_nTrueInt);
     }
 
-    for (int jet = 0; jet < static_cast<int>(this->nJet); ++jet) {
-      const double pt = this->Jet_pt[jet];
-      const double eta = this->Jet_eta[jet];
-      if (pt <= 20. || std::abs(eta) >= 2.4)
-        continue;
-
-      const int absFlavor = std::abs(static_cast<int>(this->Jet_partonFlavour[jet]));
-      const int flavor = absFlavor == 5 ? 0 : absFlavor == 4 ? 1 : 2;
+    for (int j = 0; j < static_cast<int>(jets.size()); ++j) {
+      const double pt  = jets[j].Pt();
+      const double eta = jets[j].Eta();
+      const int absFlavor = std::abs(jets[j].PDGID()); // hadronFlavour from D2
+      const int flavor = (absFlavor == 5) ? 0 : (absFlavor == 4) ? 1 : 2;
+      // Unweighted fills: genWeight can be negative and break TEfficiency::CheckConsistency
       hs.btag_den[flavor]->Fill(pt, eta);
-      if (m_year >= 2024) {
-        if (this->Jet_btagUParTAK4B[jet] > m_BtagMediumWP)
-          hs.btag_num[flavor]->Fill(pt, eta);
-      } else {
-        if (this->Jet_btagDeepFlavB[jet] > m_BtagMediumWP)
-          hs.btag_num[flavor]->Fill(pt, eta);
-      }
+      if (jets[j].BtagID() >= kMedium)
+        hs.btag_num[flavor]->Fill(pt, eta);
     }
   }
   return histMap;

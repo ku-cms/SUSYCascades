@@ -1109,3 +1109,36 @@ branches identically `1.0`. MC `Flavor_jet` now takes hadron-flavor values `{0, 
 
 **Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings across all 3
 executables); `bash tests/audit/syntax_check.sh`.
+
+## P2B-2 (`D3`): Fix `BuildHistograms` (JEC/ID/OR/`hadronFlavour`) and `BtagSFTool` (bin clamping, caching, ownership, throw on open failure)
+
+**Root cause.** (1) `AnalysisBase::BuildHistograms` (`src/AnalysisBase.cc:805-915`)
+discarded the JEC/JER-corrected, ID-filtered jets from `GetJetsMET`, looping instead over
+raw `Jet_pt`, `Jet_eta`, and `Jet_partonFlavour` without lepton overlap removal and
+duplicating the 2024+ `UParTAK4` branch check. (2) `BtagSFTool::EFF` (`src/BtagSFTool.cc:62-65`)
+did not clamp `pT`/`eta`, so jets with `pT > 1000 GeV` read the overflow bin (`EFF = 0`,
+collapsing event b-tag SF weight to `1.0`). (3) `BtagSFTool::SetEfficiencies` (`:70-130`)
+reopened `BtagEff.root` on every call (6-10x per SMS event/syst), leaked the `TFile*`, left
+`TEfficiency` objects attached to the file directory, and silently returned on failed open.
+
+**Fix.** (1) In `BuildHistograms`, capture `ParticleList jets = GetJetsMET(met, 3);`, apply
+`jets = jets.RemoveOverlap(leptons, 0.2).PtEtaCut(20., 2.4);`, and fill unweighted 2D
+`(pT, signed eta)` histograms using `jets[j].PDGID()` (hadronFlavour from `D2`) and
+`jets[j].BtagID() >= kMedium` (keeping fills unweighted so negative `genWeight` cannot
+break `TEfficiency::CheckConsistency`, and preserving signed `eta` in `[-2.4, 2.4]`).
+(2) In `BtagSFTool::EFF`, clamp `pT` and signed `eta` to `[BinCenter(1), BinCenter(Nbins)]`.
+(3) In `BtagSFTool::SetEfficiencies`, cache `m_effKey = rootfile + "|" + dataset_filetag`,
+detach `TEfficiency` objects via `SetDirectory(nullptr)`, manage `TFile` with
+`std::unique_ptr<TFile>`, and throw `std::runtime_error` on failed open. Add ASan+UBSan
+regression test `tests/audit/test_d3_btagsftool.cc`. Note: full 245-dataset 2024/2025
+Condor `BtagEff` map regeneration (`root/BtagSF/Summer24_130X_HISTS`, `Summer25_130X_HISTS`)
+is deferred to run once after all Phase 1-2 code fixes (including `C3`) land.
+
+**Expected output delta.** High-`pT` (>1000 GeV) jet MC events no longer collapse to
+`Btag{HF,LF}SFweight == 1.0`; SMS/Cascades runs avoid repeated `BtagEff.root` opens;
+`MakeHistograms.x` produces JEC/ID/OR/hadronFlavour-consistent `BtagEff` maps.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings across all 3
+executables); `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d3_btagsftool`
+(Red -> Green PASS); local `MakeHistograms.x` smoke test on 2024 MC and 2025 MC verifying
+every `num <= den` bin, zero `Inconsistent` warnings, and `BtagSFTool` load + closure check.
