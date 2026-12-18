@@ -5320,7 +5320,9 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       dUncl.SetPtEtaPhi(PuppiMET_ptUnclusteredUp, 0., PuppiMET_phiUnclusteredUp);
     else
       dUncl.SetPtEtaPhi(PuppiMET_ptUnclusteredDown, 0., PuppiMET_phiUnclusteredDown);
-    MET = dUncl;
+    TVector3 nanoNom;
+    nanoNom.SetPtEtaPhi(PuppiMET_pt, 0., PuppiMET_phi);
+    MET += dUncl - nanoNom;
   }
 
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET"))

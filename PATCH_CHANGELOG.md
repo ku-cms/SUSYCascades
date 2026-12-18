@@ -913,3 +913,23 @@ dependence).
   `/ospool/cms-user/zflowers/audit_tests/runs/phase1_p1-ub-run3-2026/`: **5/5 IDENTICAL**
   (`Run3_24_MC` 8 trees, `Run3_25_MC` 8 trees, `Run3_26_Data` 2 trees, `Run3_23BPix_MC`
   8 trees, `Run3_SMS_Central` 435 trees).
+
+
+---
+
+# Phase 2A — JME & MET (`fix/p2a-jme-met_B1-B2-B3-B4-B8-B5-B6-B7-B9-B10-B11`)
+
+## P2A-1 (`B1`): Add Run 3 unclustered MET shift instead of overwriting re-corrected MET
+
+**Root cause.** `AnalysisBase<NANORun3>::GetJetsMET` (`src/AnalysisBase.cc:5316-5324` on
+`master@606cbe41`) overwrote the re-corrected Type-1 `MET` with `dUncl`
+(`PuppiMET_{pt,phi}Unclustered{Up,Down}`), discarding all re-applied JEC/JER corrections
+and diverging from the UL implementation (`src/AnalysisBase.cc:4506-4510`).
+
+**Fix.** Compute `nanoNom` from `(PuppiMET_pt, 0., PuppiMET_phi)` and apply
+`MET += dUncl - nanoNom;` so only the unclustered energy shift is added to re-corrected MET.
+
+**Expected output delta.** Only Run 3 MC `METUncer_UnClust_{up,down}` trees change.
+Nominal, Data, UL, and all other systematic trees: zero diff.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings); `tests/audit/syntax_check.sh src/AnalysisBase.cc` (0 errors).
