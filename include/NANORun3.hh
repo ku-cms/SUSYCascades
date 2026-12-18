@@ -12,6 +12,7 @@
 #include <TChain.h>
 #include <TFile.h>
 #include "NanoArrayGuard.hh"
+#include <algorithm>
 
 // Header file for the classes stored in the TTree if any.
 
@@ -380,6 +381,8 @@ public :
    Float_t         MET_covYY;
    Float_t         MET_phi;
    Float_t         MET_pt;
+   Float_t         PFMET_phi;
+   Float_t         PFMET_pt;
    Float_t         MET_significance;
    Float_t         MET_sumEt;
    Float_t         MET_sumPtUnclustered;
@@ -2091,6 +2094,8 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_MET_covYY;   //!
    TBranch        *b_MET_phi;   //!
    TBranch        *b_MET_pt;   //!
+   TBranch        *b_PFMET_phi;   //!
+   TBranch        *b_PFMET_pt;   //!
    TBranch        *b_MET_significance;   //!
    TBranch        *b_MET_sumEt;   //!
    TBranch        *b_MET_sumPtUnclustered;   //!
@@ -3465,7 +3470,7 @@ Float_t            fixedGridRhoFastjetAll;
 #endif
 
 //#ifdef NANORun3_cxx
-inline NANORun3::NANORun3(TTree *tree) : fChain(0) 
+inline NANORun3::NANORun3(TTree *tree) : fChain(0), nTau(0), b_PFMET_phi(nullptr), b_PFMET_pt(nullptr)
 {
 // if parameter tree is not specified (or zero), connect the file
 // used to generate this class and read the Tree.
@@ -3516,6 +3521,12 @@ inline void NANORun3::Init(TTree *tree)
 
    // Set branch addresses and branch pointers
    if (!tree) return;
+   nTau = 0;
+   b_PFMET_phi = nullptr;
+   b_PFMET_pt = nullptr;
+   std::fill_n(Tau_idDeepTau2017v2p1VSe, kNanoArrayCapacity, UChar_t(0));
+   std::fill_n(Tau_idDeepTau2017v2p1VSjet, kNanoArrayCapacity, UChar_t(0));
+   std::fill_n(Tau_idDeepTau2017v2p1VSmu, kNanoArrayCapacity, UChar_t(0));
    fChain = tree;
    fCurrent = -1;
    fChain->SetMakeClass(1);
@@ -3870,6 +3881,8 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("MET_covYY", &MET_covYY, &b_MET_covYY);
    fChain->SetBranchAddress("MET_phi", &MET_phi, &b_MET_phi);
    fChain->SetBranchAddress("MET_pt", &MET_pt, &b_MET_pt);
+   fChain->SetBranchAddress("PFMET_phi", &PFMET_phi, &b_PFMET_phi);
+   fChain->SetBranchAddress("PFMET_pt", &PFMET_pt, &b_PFMET_pt);
    fChain->SetBranchAddress("MET_significance", &MET_significance, &b_MET_significance);
    fChain->SetBranchAddress("MET_sumEt", &MET_sumEt, &b_MET_sumEt);
    fChain->SetBranchAddress("MET_sumPtUnclustered", &MET_sumPtUnclustered, &b_MET_sumPtUnclustered);
@@ -5234,13 +5247,48 @@ inline void NANORun3::Init(TTree *tree)
 }
 
 inline void NANORun3::ClearEvent(){
-  // triggers for other years
+  if (nTau > 0) {
+    const int n = std::min(nTau, kNanoArrayCapacity);
+    std::fill_n(Tau_idDeepTau2017v2p1VSe, n, UChar_t(0));
+    std::fill_n(Tau_idDeepTau2017v2p1VSjet, n, UChar_t(0));
+    std::fill_n(Tau_idDeepTau2017v2p1VSmu, n, UChar_t(0));
+  }
+  nTau = 0;
+  MET_pt = 0.f;
+  MET_phi = 0.f;
+  PFMET_pt = 0.f;
+  PFMET_phi = 0.f;
+  LHE_HT = 0.f;
+  LHE_HTIncoming = 0.f;
+
+  // triggers that may be absent in some Run 3 files / eras
+  HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8 = false;
+  HLT_DiMu9_Ele9_CaloIdL_TrackIdL = false;
+  HLT_DiMu9_Ele9_CaloIdL_TrackIdL_DZ = false;
+  HLT_DoubleMu3_DZ_PFMET50_PFMHT60 = false;
+  HLT_Ele16_Ele12_Ele8_CaloIdL_TrackIdL = false;
+  HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL = false;
+  HLT_Ele30_WPTight_Gsf = false;
+  HLT_IsoMu24 = false;
+  HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL = false;
+  HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ = false;
+  HLT_Mu8_DiEle12_CaloIdL_TrackIdL = false;
+  HLT_Mu8_DiEle12_CaloIdL_TrackIdL_DZ = false;
+  HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ = false;
   HLT_PFMET120_PFMHT120_IDTight = false;
-  HLT_PFMETNoMu120_PFMHTNoMu120_IDTight = false;
   HLT_PFMET120_PFMHT120_IDTight_PFHT60 = false;
-  HLT_PFMETNoMu120_PFMHTNoMu120_IDTight_PFHT60 = false;
-  HLT_PFMET120_PFMHT120_IDTight = false;
+  HLT_PFMET130_PFMHT130_IDTight = false;
+  HLT_PFMET140_PFMHT140_IDTight = false;
   HLT_PFMETNoMu120_PFMHTNoMu120_IDTight = false;
+  HLT_PFMETNoMu120_PFMHTNoMu120_IDTight_PFHT60 = false;
+  HLT_PFMETNoMu130_PFMHTNoMu130_IDTight = false;
+  HLT_PFMETNoMu140_PFMHTNoMu140_IDTight = false;
+  HLT_TripleMu_10_5_5_DZ = false;
+  HLT_TripleMu_12_10_5 = false;
+  HLT_TripleMu_5_3_3_Mass3p8_DCA = false;
+  HLT_TripleMu_5_3_3_Mass3p8_DZ = false;
+
+  // legacy triggers for other years
   HLT_PFHT300_PFMET100 = false;
   HLT_PFHT300_PFMET110 = false;
   HLT_PFHT700_PFMET95_PFMHT95_IDTight = false;

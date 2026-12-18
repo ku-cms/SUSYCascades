@@ -23,6 +23,7 @@
 #include "SUSYNANOBase.hh"
 #include "NANOULBase.hh"
 #include "NANORun3.hh"
+#include "MakeReducedNtupleCLI.hh"
 
 using namespace std;
 using std::vector;
@@ -33,13 +34,13 @@ int main(int argc, char* argv[]) {
 
   /// Gets the list of input files and chains
   /// them into a single TChain
-  char inputFileName[400];
-  char inputListName[400];
-  char inputFolderName[400];
-  char outputFileName[400];
-  char TreeName[400];
-  char DataSet[400];
-  char FileTag[400];
+  std::string inputFileName;
+  std::string inputListName;
+  std::string inputFolderName;
+  std::string outputFileName;
+  std::string TreeName;
+  std::string DataSet;
+  std::string FileTag;
   string JMEFOLD;
   string JECFILE;
   string JVMFILE;
@@ -66,38 +67,17 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   for (int i=0;i<argc;i++){
-    if (strncmp(argv[i],"-ifile",6)==0){
-      sscanf(argv[i],"-ifile=%s",  inputFileName);
-      DO_FILE = true;
-    }
-    if (strncmp(argv[i],"-ilist",6)==0){
-      sscanf(argv[i],"-ilist=%s",  inputListName);
-      DO_LIST = true;
-    }
-    if (strncmp(argv[i],"-ifold",6)==0){
-      sscanf(argv[i],"-ifold=%s",  inputFolderName);
-      DO_FOLDER = true;
-    }
-    if (strncmp(argv[i],"-tree",5)==0){
-      sscanf(argv[i],"-tree=%s",  TreeName);
-      DO_TREE = true;
-    }
-    if (strncmp(argv[i],"-ofile",6)==0) sscanf(argv[i],"-ofile=%s", outputFileName);
-    
-    if (strncmp(argv[i],"-dataset",8)==0)   sscanf(argv[i],"-dataset=%s", DataSet);
-    if (strncmp(argv[i],"-filetag",8)==0)   sscanf(argv[i],"-filetag=%s", FileTag);
-    if (strncmp(argv[i],"-jme=",5)==0){
-      JMEFOLD = argv[i]+5;
-      DO_JME = true;
-    }
-    if (strncmp(argv[i],"-jec=",5)==0){
-      JECFILE = argv[i]+5;
-      DO_JEC = true;
-    }
-    if (strncmp(argv[i],"-jvm=",5)==0){
-      JVMFILE = argv[i]+5;
-      DO_JVM = true;
-    }
+    if (GetArg(argv[i], "-ifile", inputFileName)) DO_FILE = true;
+    if (GetArg(argv[i], "-ilist", inputListName)) DO_LIST = true;
+    if (GetArg(argv[i], "-ifold", inputFolderName)) DO_FOLDER = true;
+    if (GetArg(argv[i], "-tree", TreeName)) DO_TREE = true;
+    GetArg(argv[i], "-ofile", outputFileName);
+
+    GetArg(argv[i], "-dataset", DataSet);
+    GetArg(argv[i], "-filetag", FileTag);
+    if (GetArg(argv[i], "-jme", JMEFOLD)) DO_JME = true;
+    if (GetArg(argv[i], "-jec", JECFILE)) DO_JEC = true;
+    if (GetArg(argv[i], "-jvm", JVMFILE)) DO_JVM = true;
     
     if (strncmp(argv[i],"--sms",5)==0)  DO_SMS = true;
     if (strncmp(argv[i],"--cascades",10)==0)  DO_CASCADES = true;
@@ -116,13 +96,10 @@ int main(int argc, char* argv[]) {
 
   vector<string> filenames;
 
-  char Buffer[500];
-  char MyRootFile[2000];  
-
   if(DO_FOLDER){
     DIR *dpdf;
     struct dirent *epdf;
-    dpdf = opendir(inputFolderName);
+    dpdf = opendir(inputFolderName.c_str());
     if(dpdf == NULL){
       cout << "ERROR: " << inputFolderName << " is not a directory" << endl;
       return 1;
@@ -134,19 +111,11 @@ int main(int argc, char* argv[]) {
       string name = dname+"/"+string(epdf->d_name);
       filenames.push_back(name);
     }
+    closedir(dpdf);
   }
 
   if(DO_LIST){
-    ifstream *inputFile = new ifstream(inputListName);
-    while( !(inputFile->eof()) ){
-      inputFile->getline(Buffer,500);
-      if (!strstr(Buffer,"#") && !(strspn(Buffer," ") == strlen(Buffer))){
-	sscanf(Buffer,"%s",MyRootFile);
-	filenames.push_back(MyRootFile);
-      }
-    }
-    inputFile->close();
-    delete inputFile;
+    ReadFileList(inputListName, filenames);
   }
 
   if(DO_FILE){
@@ -155,7 +124,7 @@ int main(int argc, char* argv[]) {
 
   TChain* chain;
   if(DO_TREE)
-    chain = (TChain*) new TChain(TreeName);
+    chain = (TChain*) new TChain(TreeName.c_str());
   else
     chain = (TChain*) new TChain("Events");
   
@@ -209,7 +178,7 @@ int main(int argc, char* argv[]) {
               delete chain;
               chain = nullptr;
           }
-          chain = buildChain(filenames, srcPrefix, redirectors[attempt], TreeName, DO_TREE);
+          chain = buildChain(filenames, srcPrefix, redirectors[attempt], TreeName.c_str(), DO_TREE);
       }
   
       // try GetEntries with timeout

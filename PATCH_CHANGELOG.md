@@ -561,3 +561,355 @@ All 20 slices exit 0.
 **Not covered.** Which production a signal sample is normalised to (for example
 `TSlepSlep` uses the left-handed, single-flavour table) is unchanged and is a physics choice.
 A parent mass outside its table still gives `XSec = 0` without an error.
+
+---
+
+# Phase 1 — UB, Run 3 & 2026 fixes (`fix/p1-ub-run3-2026_A3-A5-A7-A8-D8-A10-A12-A14-A15-F1-F2-F5`)
+
+Base: `master` at `9745bce3`.
+
+## P1-1 (`A3`): Populate Run 3 `jetID` bitmask unconditionally
+
+**Root cause.** `src/AnalysisBase.cc:5263-5264` (`AnalysisBase<NANORun3>::GetJetsMET`) only
+called `jet.SetjetID(6)` when `forJVM` was true, leaving `jetID` unset for non-JVM Run 3
+jets.
+
+**Effect.** Non-JVM Run 3 jets did not record the reconstructed Tight (`2`) / TightLepVeto
+(`4`) bitmask in `Particle::jetID()`.
+
+**Fix.** Always call
+`jet.SetjetID((Jet_passJetIdTight ? 2 : 0) | (Jet_passJetIdTightLepVeto ? 4 : 0));`
+for all Run 3 jets while leaving the ID filter cuts at `:5260-5261` unchanged.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice `era_test.sh`
+regression diff vs `master@9745bce3`: **13/13 files EXACT MATCH** (0 diffs across UL,
+2022, 2023BPix, 2024, 2025, 2026).
+
+## P1-2 (`A5`): Initialize Data `weight2` and 72 new LepSF weights to `1`
+
+**Root cause.** `src/ReducedNtuple.cc:2269-2449` only computed `m_weight2` and the 72 new
+lepton scale-factor branches inside `if(!AnalysisBase<Base>::IsData())`, leaving them
+uninitialized (zero/stale) for Data events.
+
+**Effect.** Data ntuples (including `--slim` outputs) stored `0`/uninitialized values for
+`weight2` and all 72 new LepSF branches instead of `1`.
+
+**Fix.** Set `m_weight2 = 1;` in the `else` (Data) branch after `m_weight = 1;`, and move
+the 72 new LepSF getter assignments immediately after the `if/else` block (all 24 getters
+return `1.` immediately when `IsData()`).
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A3`: **12/13 files EXACT MATCH** (all MC/signal identical); `Run3_23BPix_Data` changes
+on exactly **73/397 branches** (`weight2` + 72 new LepSF weights, all `0 -> 1`; verified
+106/106 weight/SF branches equal `1.0`).
+
+## P1-3 (`A7`): Guard gen-jet index and parton flavour on `m_IsData`
+
+**Root cause.** `src/AnalysisBase.cc` read MC-only branches unconditionally in both jet
+builders: `Jet_genJetIdx[j]` (UL `:4381`, Run 3 `:5150`) to fill the JER gen match, and
+`Jet_partonFlavour[i]` (UL `:4474`, Run 3 `:5279`) for `jet.SetPDGID`. Data NanoAOD has
+neither branch, so these reads return whatever is left in the member arrays.
+
+**Effect.** On Data, `Flavor_jet` and the JER gen-match inputs come from unread memory.
+They are zero today only because the arrays happen to be zero-initialised; nothing
+guarantees it.
+
+**Fix.** `const int genIdx = m_IsData ? -1 : Jet_genJetIdx[j];` and
+`jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);` in both the UL and Run 3 builders.
+`Jet_partonFlavour` stays the flavour source; switching to `Jet_hadronFlavour` is out of
+scope here.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A5`: **13/13 files EXACT MATCH**. `Run3_23BPix_Data`: `Flavor_jet` is `0` for all 6
+jets (it was already `0`, so the only change is that the value no longer depends on
+unread memory).
+
+## P1-4 (`A8+D8`): Enable UL 2018 L1 prefiring weights and guard Data/FastSim/missing branch
+
+**Root cause.** `src/AnalysisBase.cc:4175-4181` (`AnalysisBase<NANOULBase>::GetPrefireWeight`)
+short-circuited `if(m_year >= 2018) return 1.;` (disabling UL18 muon L1 prefiring weights)
+while failing to guard Data, FastSim, or missing `L1PreFiringWeight_*` branches in UL16/UL17.
+
+**Effect.** UL18 FullSim MC always received `PrefireWeight* = 1`, whereas UL Data and
+FastSim samples without `L1PreFiringWeight_*` read unread member floats.
+
+**Fix.** Replace `if(m_year >= 2018) return 1.;` with
+`if(IsData() || IsFastSim() || !b_L1PreFiringWeight_Nom) return 1.;`.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A7`: **12/13 files EXACT MATCH** (UL16, UL17, and all Run 3 slices identical); only
+`Summer20UL18_106X` changes, and only on `PrefireWeight`, `PrefireWeight_up`,
+`PrefireWeight_down` across all 7 analysis trees with identical entry counts (nominal
+`n=32`: 28/32 events move off `1`, mean `0.996666`, min `0.990580`). Extra UL18 SMS
+FastSim slice (lacking `L1PreFiringWeight_Nom`): all 14 entries have `PrefireWeight* = 1.0`.
+
+## P1-5 (`A10`): Bounds-check `GenPart` mother/daughter indices in Cascades and LSP helpers
+
+**Root cause.** Four `GenPart` traversal helpers in `src/AnalysisBase.cc` accessed
+`GenPart_pdgId` without validating indices or updating the loop condition:
+- `GetGenCascadesDecayMode` (`:1980-1994`) dereferenced `GenPart_pdgId[GenIndex]` without
+  checking `0 <= GenIndex < N`, and never refreshed `momPDGID` inside the `while` loop
+  after stepping `mom = GenPart_genPartIdxMother[mom]`.
+- `GetGenCascadesIndex` (`:2020`) checked `mom > 0` instead of `mom >= 0`, skipping a
+  valid mother at index `0`.
+- `GetGenCascadesTree` (`:2040`) indexed `GenPart_pdgId[SlepSneu1st]` without guarding
+  `SlepSneu1st < 0 || SlepSneu2nd < 0`.
+- `GetLSPParents` (`:2228`) indexed `GenPart_pdgId[mom]` when `mom == -1` (or `>= N`).
+
+**Effect.** Out-of-bounds reads (UB) on `GenPart_pdgId[-1]` in `GetLSPParents` and
+Cascades helpers, stale `momPDGID` in decay-mode walks, and missed index-0 mothers.
+
+**Fix.** Add `0 <= GenIndex < N` guard and in-loop `momPDGID` refresh in
+`GetGenCascadesDecayMode` (preserving `else D2PDGID = ...`), change `mom > 0` to
+`mom >= 0` in `GetGenCascadesIndex`, guard `SlepSneu1st < 0 || SlepSneu2nd < 0` in
+`GetGenCascadesTree`, and push `0` when `mom < 0 || mom >= N` in `GetLSPParents`.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A8+D8`: **13/13 files EXACT MATCH** (including `Run3_Cascades_Central`,
+`Run3_Cascades_Private`, `Run3_SMS_Central`, `Run3_SMS_Private`).
+
+## P1-6 (`A12`): Bind NanoAODv15 `PFMET_*`, zero legacy `Tau_idDeepTau2017v2p1*`, and complete `ClearEvent()`
+
+**Root cause.**
+- NanoAODv15 renamed `MET_pt`/`MET_phi` to `PFMET_pt`/`PFMET_phi` and removed
+  `Tau_idDeepTau2017v2p1VS{e,jet,mu}`, leaving `AnalysisBase<NANORun3>::GetAltMET()`
+  (`src/AnalysisBase.cc:5332-5337`) reading unread `MET_pt`/`MET_phi` and `GetTaus()`
+  reading uninitialized `Tau_idDeepTau2017v2p1*` arrays.
+- `NANORun3::ClearEvent()` (`include/NANORun3.hh:5236-5248`) only cleared a subset of
+  `HLT_*` flags (with two duplicates), and `NANOULBase::ClearEvent()`
+  (`include/NANOULBase.hh:5148`) was empty, leaving `MET_*`, `LHE_HT*`, `L1PreFiringWeight_*`,
+  and missing `HLT_*` branches uninitialized or stale across files/events.
+
+**Effect.** NanoAODv15 (2024/2025/2026) ntuples wrote `0`/uninitialized values for
+`altMET` and `altMET_phi`, and files missing optional `HLT_*`/`LHE_HT*`/`L1PreFiringWeight_*`
+branches risked reading uninitialized or stale member values.
+
+**Fix.**
+- `include/NANORun3.hh`: declare and bind `PFMET_phi` and `PFMET_pt` (`Float_t` +
+  `TBranch*` + `SetBranchAddress`), zero `Tau_idDeepTau2017v2p1VS{e,jet,mu}` once in
+  `NANORun3::Init()`, and reset `MET_{pt,phi}`, `PFMET_{pt,phi}`, `LHE_HT{,Incoming}`,
+  all 25 Run 3 read `HLT_*` flags (removing duplicates), plus the 4 legacy `HLT_PFHT*`
+  flags in `NANORun3::ClearEvent()`.
+- `include/NANOULBase.hh`: reset `L1PreFiringWeight_{Nom,Up,Dn} = 1.f`, `MET_{pt,phi}`,
+  `LHE_HT{,Incoming}`, and all 35 UL read `HLT_*` flags in `NANOULBase::ClearEvent()`.
+- `src/AnalysisBase.cc:5332-5337`: use `PFMET_pt`/`PFMET_phi` in
+  `AnalysisBase<NANORun3>::GetAltMET()` when `m_NanoV15` is true.
+
+**Verification.** `make clean && make cmssw -j 8`: 0 errors, 0 warnings (clean rebuild
+required because `Makefile` does not track `NANORun3.hh` layout dependencies for
+`ReducedNtuple.o`/`NtupleBase.o`). `tests/audit/check_header_vs_file.py`: **0 TYPE / 0
+COUNT mismatches** for `NANORun3.hh` on v12 (`23BPix MC`), v15 (`2024 MC`), and v15
+(`2026 Data`) (`1709` declared branches) and for `NANOULBase.hh` on UL18 MC. Full
+13-slice regression diff vs `A10`: **11/13 files EXACT MATCH** (all UL, v12 MC/signal,
+and Data identical); only `Summer24_130X` (nominal `n=4`) and `Summer25_130X` (nominal
+`n=15`) change, and strictly on `altMET` (`0 -> 189.625`, max `292.6`/`460.5`) and
+`altMET_phi` (`0 -> 2.34668`) across all 7 analysis trees.
+
+## P1-7 (`A14`): Replace fixed-size CLI/list `char[]` buffers with `std::string` + `GetArg`
+
+**Root cause.** `src/MakeReducedNtuple_NANO.C:36-56` and `:95-134` parsed 21 CLI arguments
+into fixed `char[400]` stack arrays using unbounded `sscanf(..., "%s", ...)`, and
+`:162-194` read `-ilist` entries via `char Buffer[500]` / `char MyRootFile[2000]`.
+
+**Effect.** Any CLI argument >= 400 characters (e.g. long XRootD/EOS paths or dataset
+names) or list line >= 500 characters caused stack buffer overflow (UB / crash).
+
+**Fix.** Extract `GetArg`, `ParseMakeReducedNtupleArgs`, and `ReadFileList` into
+`include/MakeReducedNtupleCLI.hh` using `std::string`, `std::getline`, and
+`std::istringstream`; update `src/MakeReducedNtuple_NANO.C` to use them and pass `.c_str()`
+at `opendir`, `new TChain`, and `buildChain` call sites. Add standalone ASan+UBSan unit
+test `tests/audit/test_a14_cli_args.cc`.
+
+**Verification.**
+- Red -> Green ASan+UBSan on `MakeReducedNtuple_NANO.C` with a 460-char `-ifile=`:
+  unpatched fails with `AddressSanitizer: stack-buffer-overflow (WRITE of size 461 in
+  __interceptor_sscanf)`; patched runs with 0 sanitizer errors.
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_a14_cli_args`: `PASS`
+  (verifies >400-char `-ifile`/`-ofile`/`-json`/`-dataset`, >2000-char `-ilist` line,
+  exact `key=` prefix matching, and flag handling).
+- `make cmssw -j 8`: 0 errors, 0 warnings.
+- Full 13-slice regression diff vs `A12`: **13/13 files EXACT MATCH**.
+
+## P1-8 (`A15`): Reset stale RJR ISR scalars, guard finite `PTISR`/`RISR`, and preserve `L_Cand::m_hemi`
+
+**Root cause.**
+- `ReducedNtuple::ClearVariables()` (`src/ReducedNtuple.cc:931`) did not reset `m_MISR`,
+  `m_PISR`, `m_PTISR`, `m_RISR`, `m_RISRT`, or `m_leadSjet_Pt45`. When an event had
+  `Njet_ISR == 0`, those scalars stayed equal to the previous event's values and could
+  pass the `m_PTISR`/`m_RISR` selection cuts (`:1538-1543`). Furthermore, `NaN` values
+  for `m_PTISR`/`m_RISR` compare false against `< 95.` / `< 0.69` / `> 1.01` and slipped
+  past the cuts.
+- `L_Cand` copy constructor (`src/L_Cand.cc:127-130`) and `operator=` (`:143-151`) copied
+  `m_hemi` before calling `init(...)`, which unconditionally overwrote `m_hemi = false`.
+
+**Effect.** Events with `Njet_ISR == 0` leaked into reduced ntuples with stale ISR
+kinematics from the preceding event, and copying `L_Cand` silently cleared `m_hemi`.
+
+**Fix.**
+- Reset `m_MISR = m_PISR = m_PTISR = m_RISR = m_RISRT = 0.; m_leadSjet_Pt45 = false;` in
+  `ReducedNtuple::ClearVariables()` (leaving `m_EventFilter`, `m_PassesJVM`, and
+  `m_PrefireWeight*` untouched).
+- Guard `if(!std::isfinite(m_PTISR) || !std::isfinite(m_RISR)) return;` immediately
+  before the existing `master` selection cuts (`95 / 0.69 / 1.01 / 245 / 195`, untouched).
+- Assign `m_hemi = other.m_hemi;` after `init(...)` in both `L_Cand::L_Cand(const L_Cand&)`
+  and `L_Cand::operator=`.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `A14`: **13/13 files EXACT MATCH** (0 `Njet_ISR == 0` events were present in these 13
+small `era_test.sh` slices; across all `1,121` surviving entries, 0 have `Njet_ISR == 0`
+and 0 have non-finite `PTISR`/`RISR`). All `master` selection cuts (`95 / 0.69 / 1.01 /
+245 / 195`) are preserved untouched.
+
+## P1-9 (`F1`): Parse GRL with `nlohmann::json`, merge `*.txt`+`*.json` to `GRL_JSON.json`, update scripts
+
+**Root cause.**
+- `src/JSONTool.cc:97-137` used ad-hoc single-line string slicing (`getline`, `find("[[")`,
+  `sscanf`), which hung/exhausted memory on multi-line JSON files such as the 2026 golden
+  JSON (`Cert_Collisions2026_401624_403937_golden.json`).
+- `scripts/condor_submit_nano_connect_ntuples.py:465-467` concatenated only
+  `json/GoodRunList/*.txt` (excluding `*.json`) via shell `cat`+`tr` into malformed
+  multi-object `GRL_JSON.txt`.
+
+**Effect.** All 2026 Data runs were excluded from the merged GRL (yielding 0 certified
+events in `Run2026A`), and any multi-line CMS golden JSON crashed/hung `JSONTool::BuildMap`.
+
+**Fix.**
+- `src/JSONTool.cc`: replace ad-hoc string parsing with `nlohmann::json::parse(ifile)`
+  and populate `lumi_blocks` for each valid `[lumi_beg, lumi_end]` with `lumi_beg <= lumi_end`.
+- `scripts/condor_submit_nano_connect_ntuples.py`: merge all `json/GoodRunList/*.txt` and
+  `*.json` files into a single valid JSON object written to `config/GRL_JSON.json`
+  (`JSON = "./config/GRL_JSON.json"`).
+- Update all `GRL_JSON.txt` references to `GRL_JSON.json` in
+  `scripts/local_test_commands/era_test.sh` (15 occurrences) and
+  `scripts/local_test_commands/cascades_{10,20,40}.sh` (1 each).
+- Add Red -> Green ASan+UBSan unit test `tests/audit/test_f1_grl_json.cc`.
+
+**Verification.**
+- Red -> Green ASan+UBSan (`tests/audit/run.sh test_f1_grl_json`):
+  - **RED** (unpatched `src/JSONTool.cc`): fails with `AddressSanitizer: allocator is out
+    of memory` (infinite loop on multi-line 2026 JSON), exit 1.
+  - **GREEN** (patched): `PASS` with exact certified lumi counts `1,443,218` (`<=2025`
+    `*.txt`) + `64,150` (`2026` `*.json`) = `1,507,368` total (plus boundary/uncertified
+    run checks); `test_jsontool_block`: `PASS`.
+- Full end-to-end `bash scripts/local_test_commands/era_test.sh` (`make clean && make
+  cmssw -j 8`: 0 errors, 0 warnings): **12/13 slices EXACT MATCH** vs `A15`; `Run2026A`
+  Data now passes GRL at `event = 0` and immediately reaches `JecConfig::requireYear: year
+  "2026" not found for jet kind AK4` (confirming 2026 GRL certification works and exposing
+  the `F2` 2026 JME gap fixed in the next commit).
+
+## P1-10 (`F2`): Add 2026 Data JEC configuration and year flags
+
+**Root cause.** `data/JME/JecConfigAK4.json` had no `"2026"` entry, and
+`include/JecApplication.hh:18-35` omitted `"2026"` from `hasPhiDependentL2`,
+`requiresRunBasedResidual`, and `usesPuppiMet`. Once `F1` enabled 2026 GRL certification,
+2026 Data jobs aborted at the first certified event with
+`JecConfig::requireYear: year "2026" not found for jet kind AK4`.
+
+**Effect.** 2026 Data could not be processed once GRL-certified events were admitted.
+
+**Fix.**
+- `include/JecApplication.hh:18-35`: add `"2026"` to `hasPhiDependentL2`,
+  `requiresRunBasedResidual`, and `usesPuppiMet`.
+- `data/JME/JecConfigAK4.json`: add `"2026"` block pointing to
+  `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-26Prompt-Summer24-NanoAODv15/latest/jet_jerc.json.gz`
+  with `ApplyOnData -> JesNominal -> Era2026All` using
+  `Summer24Prompt26_V1_DATA_{L1FastJet,L2Relative,L2L3Residual}_AK4PFPuppi`.
+
+**Verification.** `make cmssw -j 8` (after rebuilding `JecApplication.o`, `JMETool.o`,
+`AnalysisBase.o`, `ReducedNtuple.o`): 0 errors, 0 warnings. Full 13-slice regression diff
+vs `F1`: **12/13 files EXACT MATCH**, and `Run2026A` Data (`Summer26_130X`) now succeeds
+with **1 certified event** in `KUAnalysis` (`run=401733`, `lumi=301`, `event=472416135`,
+5 jets; `Summer24Prompt26_V1_DATA_L2L3Residual_AK4PFPuppi` is non-unit on 5/5 jets, range
+`0.979731..1.026470`, mean `1.004693`; leading jet `raw_pt=89.24 GeV -> PT_jet[0]=101.30 GeV`).
+
+## P1-11 (`F5` / `RN-06`): Pass quantized `0.01 * Q_MP` to `GetXsec_SMS`
+
+**Root cause.** `src/AnalysisBase.cc:2204` (`AnalysisBase<Base>::GetSampleIndex`) cached
+the cross section for tree `SMS_<Q_MP>_<Q_MC>` using the first event's unquantized `MP`
+(`m_XsecTool.GetXsec_SMS(m_DataSet, MP, m_IsRun3)`) rather than the tree's quantized mass
+`0.01 * Q_MP`, making the lookup depend on event ordering whenever `MP` differed from the
+quantized grid mass.
+
+**Effect.** For SMS samples whose first event in a mass bin had a slightly shifted `MP`,
+the entire `SMS_<Q_MP>_<Q_MC>` tree inherited that event's cross section instead of the
+quantized mass point's cross section.
+
+**Fix.** Pass `0.01 * Q_MP` (`Q_MP` is stored in units of `0.01 GeV`) to
+`m_XsecTool.GetXsec_SMS` at `src/AnalysisBase.cc:2204`. Cascades (`GetXsec_SMS_code` at
+`:2174` and `GetXsec_Cascades` at `:2183`) are left untouched.
+
+**Verification.** `make cmssw -j 8`: 0 errors, 0 warnings. Full 13-slice regression diff
+vs `F2`: **13/13 files EXACT MATCH**. `sms_xsec_table.py` across all 17 populated nominal
+mass points in `Run3_SMS_Central` (`MP = 200..500 GeV`): 17/17 exact match (`0.0000%`
+diff, confirming `0.01 * Q_MP` preserves exact GeV grid values while removing event-order
+dependence).
+## P1-12 (`F1` review follow-up): Fail loudly on bad GRL JSON, guard duplicate runs, use unique temp paths
+
+**Root cause.** Follow-up to Phase 1 review of `F1` (`5c68e978`):
+- `JSONTool::BuildMap` previously printed to `std::cout` and returned on open/parse failure,
+  leaving `m_block == nullptr` and silently failing every `IsGood(run, lumi)` check instead
+  of aborting the job.
+- `scripts/condor_submit_nano_connect_ntuples.py` merged GRL files by extending existing
+  run lists when a run appeared in multiple files, which could violate `block::IsGood`'s
+  non-overlapping range invariant.
+- `tests/audit/test_f1_grl_json.cc` wrote to fixed `/tmp/test_f1_grl_*.json` paths and did
+  not test failure cases.
+
+**Fix.**
+- `src/JSONTool.cc`: include `<stdexcept>` and throw `std::runtime_error` in
+  `JSONTool::BuildMap` when the file cannot be opened, JSON parsing fails, or the parsed
+  JSON is not a non-empty object (`!grl.is_object() || grl.empty()`).
+- `scripts/condor_submit_nano_connect_ntuples.py`: track run provenance during GRL merge
+  and raise `ValueError` if any run number appears in more than one GRL file.
+- `tests/audit/test_f1_grl_json.cc`: use an `mkdtemp`-backed RAII `TempDir` with automatic
+  cleanup and add assertions that old-style multi-object `GRL_JSON.txt`, missing files,
+  empty `{}` objects, and non-object `[]` inputs throw `std::runtime_error`.
+
+**Verification.**
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_f1_grl_json`: `PASS`
+  (`lumis_2025=1443218 lumis_2026=64150 lumis_all=1507368`, plus all 4 error-path checks).
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_jsontool_block`: `PASS`.
+- `python3 -m py_compile scripts/condor_submit_nano_connect_ntuples.py`: exit 0.
+## P1-13 (`A14`, `A12`, `F5` review follow-up): Extend `A14` CLI helper to all executables, branch-presence `PFMET` check + mixed-chain tau reset, `F5` snap warning
+
+**Root cause.** Follow-up nits from Phase 1 review:
+- `A14`: `src/MakeEventCount_NANO.C` and `src/MakeHistograms.C` still used fixed
+  `char[400]` CLI arrays, `sscanf("%s", ...)`, and fixed `Buffer[500]` / `MyRootFile[2000]`
+  list-reading buffers, and `tests/audit/test_a14_cli_args.cc` used a fixed `/tmp/...` path.
+- `A12`: `AnalysisBase<NANORun3>::GetAltMET()` gated `PFMET_pt`/`PFMET_phi` on `m_NanoV15`
+  instead of branch presence (`b_PFMET_pt && b_PFMET_phi`), and a mixed NanoAODv12 -> v15
+  `TChain` could carry stale `Tau_idDeepTau2017v2p1{VSe,VSjet,VSmu}` entries from a v12
+  event into subsequent v15 events.
+- `F5`: if an unbranched SMS sample had `MP` snapped onto the 25 GeV grid by `QuantizeMass`,
+  there was no runtime warning surfacing the snap.
+
+**Fix.**
+- `src/MakeEventCount_NANO.C` & `src/MakeHistograms.C`: include `MakeReducedNtupleCLI.hh`,
+  replace all fixed `char[400]` CLI buffers and `sscanf("%s", ...)` with `std::string` +
+  `GetArg`, replace `Buffer[500]` / `MyRootFile[2000]` list parsing with `ReadFileList`,
+  close `DIR*` after `DO_FOLDER` scan, and pass `.c_str()` to C/ROOT APIs.
+- `tests/audit/test_a14_cli_args.cc`: replace fixed `/tmp/test_a14_long.list` with an
+  `mkdtemp`-backed RAII `TempDir` with automatic cleanup.
+- `include/NANORun3.hh` & `src/AnalysisBase.cc`: initialize `nTau(0)`, `b_PFMET_phi(nullptr)`,
+  `b_PFMET_pt(nullptr)` in `NANORun3::NANORun3` and `NANORun3::Init()`; switch
+  `AnalysisBase<NANORun3>::GetAltMET()` to check `if (b_PFMET_pt && b_PFMET_phi)` directly;
+  in `NANORun3::ClearEvent()`, zero the previous event's `min(nTau, kNanoArrayCapacity)`
+  slots of `Tau_idDeepTau2017v2p1{VSe,VSjet,VSmu}` and reset `nTau = 0` while preserving
+  the one-time full `Init()` zeroing.
+- `src/AnalysisBase.cc` (`GetSampleIndex`, SMS branch): emit a one-time warning to
+  `std::cerr` if `std::abs(MP - 0.01 * Q_MP) > 1.0` GeV. Cascades `:2176`/`:2185` untouched.
+
+**Verification.**
+- `make clean && make cmssw -j 8`: 0 errors, 0 warnings; all 3 executables
+  (`MakeReducedNtuple_NANO.x`, `MakeEventCount_NANO.x`, `MakeHistograms.x`) built cleanly.
+- `bash tests/audit/syntax_check.sh`: 0 errors.
+- `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh`: **7/7 PASS**.
+- `python3 tests/audit/check_header_vs_file.py` on Run 3 v12 MC, v15 MC, v15 2026 Data
+  (`NANORun3.hh`: 1709 declared branches) and UL18 MC (`NANOULBase.hh`: 1680 declared
+  branches): **0 TYPE/COUNT mismatches**.
+- `condor_submit_nano_connect_ntuples.py` dryrun (`Summer26_130X_Data_local.list`): succeeds
+  with duplicate-run guard (`runs=2971`, `total_lumis=1507368`).
+- Targeted 5-slice `uproot_diff.py` vs
+  `/ospool/cms-user/zflowers/audit_tests/runs/phase1_p1-ub-run3-2026/`: **5/5 IDENTICAL**
+  (`Run3_24_MC` 8 trees, `Run3_25_MC` 8 trees, `Run3_26_Data` 2 trees, `Run3_23BPix_MC`
+  8 trees, `Run3_SMS_Central` 435 trees).

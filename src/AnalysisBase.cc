@@ -1978,6 +1978,7 @@ std::pair<int,int> AnalysisBase<Base>::GetGenCascadesDecayMode(const int& GenInd
     std::is_member_object_pointer<decltype(&Base::GenPart_genPartIdxMother)>::value){
 
     int N = this->nGenPart;
+    if(GenIndex < 0 || GenIndex >= N) return std::pair<int,int>(0,0);
     int mom, momPDGID;
     int D1PDGID = 0, D2PDGID = 0; // Daughter PDG IDs
     for(int i = 0; i < N; i++){
@@ -1991,6 +1992,7 @@ std::pair<int,int> AnalysisBase<Base>::GetGenCascadesDecayMode(const int& GenInd
             else             D2PDGID = this->GenPart_pdgId[i];
           }
           mom = this->GenPart_genPartIdxMother[mom];
+          if(mom >= 0 && mom < N) momPDGID = this->GenPart_pdgId[mom];
         }
       }
     }
@@ -2017,7 +2019,7 @@ int AnalysisBase<Base>::GetGenCascadesIndex(const int& u_momIndex, const int& u_
     for(int i = 0; i < N; i++){
       if(this->GenPart_pdgId[i] != u_PDGID) continue;
       mom = this->GenPart_genPartIdxMother[i];
-      while(mom > 0 && mom < N){
+      while(mom >= 0 && mom < N){
         if(mom == u_momIndex) return i;
         mom = this->GenPart_genPartIdxMother[mom];
       }
@@ -2037,7 +2039,7 @@ uint16_t AnalysisBase<Base>::GetGenCascadesTree(){
     int SlepSneu1st = -1;
     int SlepSneu2nd = -1;
     int prod_mode = GetGenCascadesProduction(SlepSneu1st, SlepSneu2nd);
-    if(prod_mode == 0) return 0;
+    if(prod_mode == 0 || SlepSneu1st < 0 || SlepSneu2nd < 0) return 0;
 
     if(prod_mode == 1 || prod_mode == 5) // SlepSlep prods
       if(this->GenPart_pdgId[SlepSneu1st] < 0) // Slep^{-} is always '1st' or 'left' side of tree
@@ -2201,7 +2203,15 @@ int AnalysisBase<Base>::GetSampleIndex(){
       if(m_HashToIndex.count(hash) == 0){
         m_HashToIndex[hash] = m_Nsample;
         m_IndexToSample[m_Nsample]  = std::string(Form("SMS_%d_%d", Q_MP, Q_MC));
-        m_IndexToXsec[m_Nsample]    = m_XsecTool.GetXsec_SMS(m_DataSet, MP, m_IsRun3);
+        const double qmp_gev = 0.01 * Q_MP;
+        static bool warned_sms_qmp = false;
+        if (!warned_sms_qmp && std::abs(MP - qmp_gev) > 1.0) {
+          warned_sms_qmp = true;
+          std::cerr << "WARNING [AnalysisBase::GetSampleIndex]: SMS parent mass MP="
+                    << MP << " GeV snapped to quantized 0.01*Q_MP=" << qmp_gev
+                    << " GeV for dataset=" << m_DataSet << std::endl;
+        }
+        m_IndexToXsec[m_Nsample]    = m_XsecTool.GetXsec_SMS(m_DataSet, qmp_gev, m_IsRun3); // Q_MP is in 0.01 GeV
         m_IndexToNevent[m_Nsample]  = m_NeventTool.GetNevent_SMS(m_DataSet, m_FileTag, Q_MP, Q_MC);
         m_IndexToNweight[m_Nsample] = m_NeventTool.GetNweight_SMS(m_DataSet, m_FileTag, Q_MP, Q_MC);
         m_Nsample++;
@@ -2225,7 +2235,7 @@ vector<int> AnalysisBase<Base>::GetLSPParents(){
     for(int i = 0; i < N; i++){
       if(this->GenPart_pdgId[i] != 1000022) continue;
       mom = this->GenPart_genPartIdxMother[i];
-      LSPParents.push_back(this->GenPart_pdgId[mom]);
+      LSPParents.push_back((mom >= 0 && mom < N) ? this->GenPart_pdgId[mom] : 0);
     }
 
   }
@@ -4173,7 +4183,7 @@ bool AnalysisBase<NANOULBase>::GetEMuEtrigger(){
 
 template <>
 double AnalysisBase<NANOULBase>::GetPrefireWeight(int updown){
-  if(m_year >= 2018) return 1.;
+  if(IsData() || IsFastSim() || !b_L1PreFiringWeight_Nom) return 1.;
   if(updown == 0) return this->L1PreFiringWeight_Nom;
   else if(updown > 0) return this->L1PreFiringWeight_Up;
   else if(updown < 0) return this->L1PreFiringWeight_Dn;
@@ -4378,7 +4388,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     // JER inputs for MET propagation
     JecApplication::JerInputs jerIn;
     jerIn.event = static_cast<unsigned long long>(EventNum);
-    const int genIdx = Jet_genJetIdx[j];
+    const int genIdx = m_IsData ? -1 : Jet_genJetIdx[j];
     if (genIdx > -1 && static_cast<UInt_t>(genIdx) < static_cast<UInt_t>(nGenJet)) {
       jerIn.hasGen = true;
       jerIn.genPt  = GenJet_pt[genIdx];
@@ -4471,7 +4481,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     else if (jet.Btag() > m_BtagMediumWP) jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)  jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(Jet_partonFlavour[i]);
+    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
 
     // JER
     if (!m_IsData) {
@@ -5147,7 +5157,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     // JER inputs for MET propagation
     JecApplication::JerInputs jerIn;
     jerIn.event = static_cast<unsigned long long>(EventNum);
-    const int genIdx = Jet_genJetIdx[j];
+    const int genIdx = m_IsData ? -1 : Jet_genJetIdx[j];
     if (genIdx > -1 && static_cast<UInt_t>(genIdx) < static_cast<UInt_t>(nGenJet)) {
       jerIn.hasGen = true;
       jerIn.genPt  = GenJet_pt[genIdx];
@@ -5260,8 +5270,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     if (id >= 3 && !Jet_passJetIdTightLepVeto) continue;
     else if (id < 3 && id > 0 && !Jet_passJetIdTight) continue;
 
-    if (forJVM)
-      jet.SetjetID(6);
+    jet.SetjetID((Jet_passJetIdTight ? 2 : 0) | (Jet_passJetIdTightLepVeto ? 4 : 0));
 
     // --- B-tagging ---
     // 2024 and later (NanoAODv15): the working points and scale factors are the UParTAK4 ones,
@@ -5276,7 +5285,7 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     else if (jet.Btag() > m_BtagMediumWP)    jet.SetBtagID(kMedium);
     else if (jet.Btag() > m_BtagLooseWP)     jet.SetBtagID(kLoose);
 
-    jet.SetPDGID(Jet_partonFlavour[i]);
+    jet.SetPDGID(m_IsData ? 0 : Jet_partonFlavour[i]);
 
     // --- JER: apply per-jet (nominal or up/down) ---
     if (!m_IsData) {
@@ -5331,7 +5340,10 @@ TVector3 AnalysisBase<NANORun3>::GetMET(){
 template <>
 TVector3 AnalysisBase<NANORun3>::GetAltMET(){
   TVector3 MET;
-  MET.SetPtEtaPhi(MET_pt,0.0,MET_phi);
+  if(b_PFMET_pt && b_PFMET_phi)
+    MET.SetPtEtaPhi(PFMET_pt, 0.0, PFMET_phi);
+  else
+    MET.SetPtEtaPhi(MET_pt, 0.0, MET_phi);
 
   return MET;
 }

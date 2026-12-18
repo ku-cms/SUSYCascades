@@ -5146,6 +5146,49 @@ inline void NANOULBase::Init(TTree *tree)
 }
 
 inline void NANOULBase::ClearEvent(){
+  L1PreFiringWeight_Nom = 1.f;
+  L1PreFiringWeight_Up = 1.f;
+  L1PreFiringWeight_Dn = 1.f;
+  MET_pt = 0.f;
+  MET_phi = 0.f;
+  LHE_HT = 0.f;
+  LHE_HTIncoming = 0.f;
+
+  HLT_DiMu4_Ele9_CaloIdL_TrackIdL_DZ_Mass3p8 = false;
+  HLT_DiMu9_Ele9_CaloIdL_TrackIdL = false;
+  HLT_DiMu9_Ele9_CaloIdL_TrackIdL_DZ = false;
+  HLT_DoubleMu3_DZ_PFMET50_PFMHT60 = false;
+  HLT_DoubleMu3_PFMET50 = false;
+  HLT_Ele16_Ele12_Ele8_CaloIdL_TrackIdL = false;
+  HLT_Ele23_Ele12_CaloIdL_TrackIdL_IsoVL = false;
+  HLT_Ele27_WPTight_Gsf = false;
+  HLT_Ele32_WPTight_Gsf = false;
+  HLT_Ele35_WPTight_Gsf = false;
+  HLT_IsoMu24 = false;
+  HLT_Mu17_TrkIsoVVL_Mu8_TrkIsoVVL = false;
+  HLT_Mu23_TrkIsoVVL_Ele12_CaloIdL_TrackIdL_IsoVL_DZ = false;
+  HLT_Mu8_DiEle12_CaloIdL_TrackIdL = false;
+  HLT_Mu8_DiEle12_CaloIdL_TrackIdL_DZ = false;
+  HLT_Mu8_TrkIsoVVL_Ele23_CaloIdL_TrackIdL_IsoVL_DZ = false;
+  HLT_PFMET90_PFMHT90_IDTight = false;
+  HLT_PFMET100_PFMHT100_IDTight = false;
+  HLT_PFMET120_PFMHT120_IDTight = false;
+  HLT_PFMET120_PFMHT120_IDTight_PFHT60 = false;
+  HLT_PFMET130_PFMHT130_IDTight = false;
+  HLT_PFMET140_PFMHT140_IDTight = false;
+  HLT_PFMETNoMu90_PFMHTNoMu90_IDTight = false;
+  HLT_PFMETNoMu100_PFMHTNoMu100_IDTight = false;
+  HLT_PFMETNoMu120_PFMHTNoMu120_IDTight = false;
+  HLT_PFMETNoMu120_PFMHTNoMu120_IDTight_PFHT60 = false;
+  HLT_PFMETNoMu130_PFMHTNoMu130_IDTight = false;
+  HLT_PFMETNoMu140_PFMHTNoMu140_IDTight = false;
+  HLT_TripleMu_10_5_5_DZ = false;
+  HLT_TripleMu_12_10_5 = false;
+  HLT_TripleMu_5_3_3_DZ_Mass3p8 = false;
+  HLT_TripleMu_5_3_3_Mass3p8_DCA = false;
+  HLT_TripleMu_5_3_3_Mass3p8_DZ = false;
+  HLT_TripleMu_5_3_3_Mass3p8to60_DCA = false;
+  HLT_TripleMu_5_3_3_Mass3p8to60_DZ = false;
 }
 
 inline Bool_t NANOULBase::Notify()
