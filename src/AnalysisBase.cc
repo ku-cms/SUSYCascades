@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "AnalysisBase.hh"
+#include "ElectronVIDHelper.hh"
 #include "ParticleList.hh"
 #include "TMatrixDSym.h"
 #include "TVectorD.h"
@@ -1267,26 +1268,7 @@ void AnalysisBase<Base>::MomTensorCalc(vector<TLorentzVector>& input, vector<dou
 
 template <class Base>
 bool AnalysisBase<Base>::minus_iso_hoe(int WPBitMap, int threshold, std::function<bool(int, int)> comp){
-  if(!m_IsRun3) return true; // not needed for run2
-  // Define the bit shifts corresponding to each cut
-  std::pair<std::string, int> cuts[] = {
-    {"MinPtCut", 0},
-    {"GsfEleSCEtaMultiRangeCut", 3},
-    {"GsfEleDEtaInSeedCut", 6},
-    {"GsfEleDPhiInCut", 9},
-    {"GsfEleFull5x5SigmaIEtaIEtaCut", 12},
-    {"GsfEleEInverseMinusPInverseCut", 18},
-    {"GsfEleConversionVetoCut", 24},
-    {"GsfEleMissingHitsCut", 27}
-  };
-
-  // Check if all required bits pass threshold check
-  for (const auto& cut : cuts) {
-    int value = (WPBitMap >> cut.second) & 0b111;  // Extract 3-bit value
-    if (!comp(value, threshold))
-      return false;
-  }
-  return true; 
+  return ElectronVIDHelper::minus_iso_hoe(m_IsRun3, m_IsUL, WPBitMap, threshold, comp);
 }
 
 template <class Base>
