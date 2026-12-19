@@ -1447,3 +1447,17 @@ nominal and up variations are unchanged.
   6. `scripts/DO_hadd.py:130` and `scripts/DO_hadd_Meta.py:153` passed `target+str(i)` instead of `target+"_"+str(i)+".root"` to `is_target_running(...)`.
 - **Fix:** Switched exact boolean CLI flags in `include/MakeReducedNtupleCLI.hh` to `std::strcmp` (including `--privateMC`); widened `NEVENT`, `e`, and `mymod` to `Long64_t` in `src/MakeEventCount_NANO.C`; fixed all five bugs in `scripts/condor_submit_nano_connect_ntuples.py` (redirecting `TARGET` to `_dryrun/` only when `TARGET` already exists so `era_test.sh` works cleanly while protecting existing targets); fixed the threshold floor in `python/CheckFiles.py`; fixed `checkInternalDASCount` and its inverted caller in `python/new_countEvents.py`; and fixed `is_target_running` arguments in `scripts/DO_hadd.py` and `scripts/DO_hadd_Meta.py`.
 - **Checks:** Red->Green ASan+UBSan `tests/audit/test_a14_cli_args.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `tests/audit/syntax_check.sh`; full `tests/audit/run.sh` (15/15 PASS); `py_compile` on all 5 Python scripts; `--help` usage check; `--dry-run` sentinel safety test; and `new_countEvents.py -t -d` functional test with good, truncated, and PrivateMC ROOT files.
+
+---
+
+### TRIG-01: Clamp unphysical MET trigger efficiencies at `1.0` and fix `JSON_EvalEFF` comment
+
+- **Problem:**
+  1. `src/METTriggerTool.cc` (`JSON_EvalEFF` and legacy CSV `Get_EFF`) returned raw `eff` for `updown == 0` without clamping at `1.0`. Because `Electron2__Data_DoubleElectron_2016Comb` in `csv/METTrigger/Fit_Parameters.json` has `norm > 1.0`, `Get_EFF_JSON(500, 2016, 2, 0)` returned `~1.019` and `Get_EFF_JSON(1000, 2016, 2, 0)` returned `~1.080` (unphysical efficiency `> 1.0`).
+  2. The `JSON_EvalEFF` header comment at `src/METTriggerTool.cc:385` documented `CDF(x, sigma, mean+scale)` instead of the actual `CDF(x, sigma+scale, mean)` formula.
+- **Fix:**
+  - Added `if (eff > 1.0) eff = 1.0; // clamp un-physical efficiencies` in `JSON_EvalEFF` (before `if (updown == 0) return eff;`) and the matching `if (EFF > 1.0) EFF = 1.0;` clamp in legacy CSV `METTriggerTool::Get_EFF`. `Get_SF_JSON` (`eff_data / eff_bkg`) remains unclamped since scale factors can legitimately exceed `1.0`.
+  - Fixed the `JSON_EvalEFF` comment from `mean+scale` to `sigma+scale`.
+  - Added standalone ASan+UBSan regression test `tests/audit/test_trig01_met_trigger.cc`.
+  - **Note (deferred data decision):** `csv/METTrigger/Fit_Parameters.json` is intentionally untouched; `Electron0__Data_DoubleMuon_2018` non-monotonic `fDGauss` (`sigma+scale < 0`) remains in `Fit_Parameters.json` pending Zach's decision on refitting vs `fGauss` fallback.
+- **Checks:** Red->Green ASan+UBSan `tests/audit/test_trig01_met_trigger.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (16/16 PASS); `tests/audit/check_header_vs_file.py` (0 mismatches); 13-slice `era_test.sh` + `uproot_diff.py` vs `phase3_p3c-prod-scripts`.

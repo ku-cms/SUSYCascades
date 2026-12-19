@@ -157,6 +157,7 @@ double METTriggerTool::Get_EFF(string name, double MET, int updown){
   } else {
     EFF = m_map[name][6]*(TMath::Cos(m_map[name][10])*TMath::Cos(m_map[name][10])*ROOT::Math::normal_cdf(MET, m_map[name][8], m_map[name][7])+TMath::Sin(m_map[name][10])*TMath::Sin(m_map[name][10])*ROOT::Math::normal_cdf(MET, m_map[name][8]*m_map[name][9], m_map[name][7]));
   }
+  if (EFF > 1.0) EFF = 1.0; // clamp un-physical efficiencies
   
   if(updown == 0)
     return EFF;
@@ -382,7 +383,7 @@ void METTriggerTool::BuildMapJSON(const std::string& jsonFile) {
 // -----------------------------------------------------------------------------
 // JSON_EvalEFF: evaluates the Add-formula double-Gaussian CDF used by the
 // fitting code (Double_Gaussian_CDF_Func_Add):
-//   norm * ( cos²(w)*CDF(x, sigma, mean) + sin²(w)*CDF(x, sigma, mean+scale) )
+//   norm * ( cos²(w)*CDF(x, sigma, mean) + sin²(w)*CDF(x, sigma+scale, mean) )
 // Single Gaussian when scale==0 && weight==0.
 // v layout: [0]=a1 [1]=a2 [2]=b1 [3]=b2 [4]=c1 [5]=c2
 //           [6]=norm [7]=sigma [8]=mean [9]=scale [10]=weight
@@ -401,6 +402,7 @@ static double JSON_EvalEFF(const std::vector<double>& v, double MET, int updown)
             + sin2 * ROOT::Math::normal_cdf(MET, sigma + scale, mean)
         );
     }
+    if (eff > 1.0) eff = 1.0; // clamp un-physical efficiencies
     if (updown == 0) return eff;
     if (updown > 0)
         return std::min(1., eff * (v[4] + (MET < v[2] ? v[0]*(MET-v[2])*(MET-v[2]) : 0.)));
