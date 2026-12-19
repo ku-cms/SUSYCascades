@@ -669,7 +669,8 @@ void AnalysisBase<Base>::AddJECFile(const std::string& jecfile) {
 
 template <class Base>
 void AnalysisBase<Base>::AddJVMFile(const std::string& jvmfile) {
-  JvmConfigReader::setConfigPath(jvmfile);
+  if (!jvmfile.empty())
+    JvmConfigReader::setConfigPath(jvmfile);
 }
 
 template <class Base>
@@ -691,11 +692,11 @@ void AnalysisBase<Base>::AddJMEFolder(const std::string& jmefold) {
     m_cset_METPhi = correction::CorrectionSet::from_file(METPhi_file);
     m_jmeYearKey = getJMEYearKey();
     m_JMEera = getJMEDataEra();
-    if (m_year >= 2022) {
-      // Run 3 analyses require a configured jet veto map.
+    if (m_year >= 2022 || (m_year < 2019 && m_IsUL)) {
+      // Run 3 and Run 2 UL analyses require a configured jet veto map.
       auto jvm = JvmConfigReader::getJvmForYear(m_jmeYearKey);
       if (!jvm.use)
-        throw std::runtime_error("No jet veto map configured for Run 3 year key " + m_jmeYearKey);
+        throw std::runtime_error("No jet veto map configured for year key " + m_jmeYearKey);
       m_JMETool.SetupJVM(jvm);
     }
   }
@@ -4545,6 +4546,25 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     if (jet.Pt() < 15. || fabs(Jet_eta[i]) > 5.) continue;
     if (id > 0 && (!(Jet_jetId[i] & (1 << 1)) || Jet_muEF[i] >= 0.8 || Jet_chEmEF[i] >= 0.8))
       continue;
+
+    // Run 2 UL jet-level veto map (A3): veto individual jets (not the event),
+    // leaving jetsForMet/MET untouched; skipped for KUAnalysis_NoJVM tree.
+    if (m_year < 2019 && m_IsUL && !CurrentSystematic().IsNoJVM() && m_JMETool.IsJVMEnabled()) {
+      bool hasPFMuon = false;
+      const int nMu = static_cast<int>(this->nMuon);
+      for (int m = 0; m < nMu; ++m) {
+        if (!this->Muon_isPFcand[m]) continue;
+        const double dEta = Jet_eta[i] - this->Muon_eta[m];
+        const double dPhi = TVector2::Phi_mpi_pi(Jet_phi[i] - this->Muon_phi[m]);
+        if (std::hypot(dEta, dPhi) < 0.2) {
+          hasPFMuon = true;
+          break;
+        }
+      }
+      if (!hasPFMuon &&
+          m_JMETool.JetInJVM(jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_jetId[i], Jet_chEmEF[i], Jet_neEmEF[i]))
+        continue;
+    }
 
     // ensure jet meta-info filled for data & MC
     jet.SetjetID(Jet_jetId[i]);

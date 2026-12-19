@@ -28,15 +28,21 @@ const Systematic& Systematic::Down() const {
 }
 
 bool Systematic::IsUp() const {
+  if (IsNoJVM()) return false;
   return m_IsUp;
 }
 
 bool Systematic::IsDown() const {
+  if (IsNoJVM()) return false;
   return !m_IsUp;
 }
 
 bool Systematic::IsDefault() const {
   return IsSame("Default");
+}
+
+bool Systematic::IsNoJVM() const {
+  return IsSame("NoJVM");
 }
  
 bool Systematic::IsSame(const string& label) const {
@@ -80,7 +86,7 @@ bool Systematic::operator > (const Systematic& sys) const {
 }
 
 std::string Systematic::TreeName(const string& name) const {
-  if(m_Label.compare("METUncer_GenMET") == 0)
+  if(m_Label.compare("METUncer_GenMET") == 0 || m_Label.compare("NoJVM") == 0)
     return name+"_"+m_Label;
   if(this->IsDefault())
     return name;
@@ -92,7 +98,12 @@ Systematic& Systematic::Default(){
   return Systematic::m_Default;
 }
 
+Systematic& Systematic::NoJVM(){
+  return Systematic::m_NoJVM;
+}
+
 Systematic Systematic::m_Default;
+Systematic Systematic::m_NoJVM("NoJVM");
 
 ///////////////////////////////////////////
 ////////// Systematics class
