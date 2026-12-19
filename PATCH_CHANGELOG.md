@@ -1367,3 +1367,32 @@ nominal and up variations are unchanged.
 **Verification.** `make cmssw -j 8` (0 errors, 0 new warnings);
 `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_d6_lepsf_floor` (PASS);
 `bash tests/audit/syntax_check.sh`.
+
+## Phase 3A — Cross-Section Tool Audit (`E1`, `E2`, `E3`)
+
+### E1/E2/E3 (Core) — Log-Log Interpolation, Routing, XSDB Conflict Resolution, and Run 3 Signal Tables
+
+**Root cause.**
+- `src/XsecTool.cc:132-133` (`InterpolateXsec_SMS`): used semi-log interpolation, introducing +7–8% bias at 50 GeV Run 3 midpoints (e.g. 125 GeV).
+- `src/XsecTool.cc:31-106` (`GetXsec_SMS`): independent `if` statements allowed `"T5"`/`"T1"` substrings to overwrite electroweakino/slepton labels; lacked `C1N2_hino_Run3`/`N1N2_hino_Run3` tables and 1505–2000 GeV `StopStop` entries.
+- `src/XsecTool.cc:722-765` (`IsMCMMatchFileTag`, `ResolveXsecConflict`): ranked `"unknown"` (`3`) above `"NNLO"` (`2`), and searched for the full `m_FileTag` (including `_130X`/`_106X`) inside XSDB `MCM` strings (0/784 matches across all 13 `knowntags`).
+- `src/XsecTool.cc:278-298` (`GetXsec_Higgsino`): lacked `C1C1_higgsino` routing and `+1 GeV` fallback for CMS NanoAOD `526/576 -> 525/575` GeV rounding.
+
+**Fix.**
+- `src/XsecTool.cc`: replaced semi-log formula inside `InterpolateXsec_SMS` (preserving `mass.size() != xsec.size()` runtime check) with piecewise log-log interpolation; converted `GetXsec_SMS` routing to mutually exclusive `if / else if` with double-`_Run3` guard; fixed `GetXsec_Cascades` fallback to sum `112 + 212 + 211 + 113` (while preserving all three explicit `SlepSnuCascade_*` `56.26` entries per Zach's exception); added `C1N2_hino_Run3`, `N1N2_hino_Run3`, 381-point `StopStop`, 4 Run 2 wino endpoint fixes, `C1C1_higgsino` routing, and `526/576` GeV fallback; fixed `accuracy_order` (`unknown=-1 < LO=0 < NLO=1 < NNLO=2`) and era-stripping `IsMCMMatchFileTag` with `EE`/`BPix`/`APV` collision guard.
+
+**Expected output delta.** Signal `XSec` at off-grid mass points shifts from semi-log to log-log (up to ~7% at 125 GeV Run 3 midpoints); XSDB-loaded background datasets with conflicting entries now select highest accuracy then matching era campaign.
+
+**Verification.** `make cmssw -j 8` (0 errors, 0 new warnings).
+
+### E3 (Background Overrides) — 106 Cited Run 2 UL & Run 3 Background Cross-Section Overrides
+
+**Root cause.** `src/XsecTool.cc` (`InitMap_Xsec_BKG`) and XSDB contained raw pre-BR Powheg/aMC@NLO cross sections, missing combinatorial factor-of-2 in `GluGluHToWWToLNuQQ`, LO/NLO `ttbar` era discontinuities, and missing Higgs/tW/t-channel/s-channel branching ratios.
+
+**Fix.**
+- `src/XsecTool.cc` (`InitMap_Xsec_BKG`): applied 106 cited Run 2 UL (LHCHXSWG YR4, CMS TOP WG, CMS UL XSDB) and Run 3 13.6 TeV (LHCHWG-2024-001, arXiv:2503.15043, LHCtopWG TOP++ 2.0) background cross-section overrides (all three `SlepSnuCascade_*` `56.26` entries kept unchanged).
+- `tests/audit/test_xsec_tables.cc`: added ASan+UBSan regression checks for log-log interpolation, `else if` routing, Run 3 Higgsino/`StopStop`, `526/576` GeV fallback, XSDB conflict resolution, Zach `56.26` guard, and background overrides.
+
+**Expected output delta.** Affected background datasets (`ST_tW`, `WZTo3LNu`, `ZZTo2L2Nu`, `TTJets_*`, `TTto*`, `ttH*`/`TTH*`, `GluGluH*`, `VH*`/`WplusH*`/`WminusH*`/`ZH*`, Run 3 single-top) receive updated `XSec` and `weight`.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh src/XsecTool.cc`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_xsec_tables` (PASS); full pinned XSDB diff table in `/ospool/cms-user/zflowers/audit_tests/logs/xsec_diff_phase3_3a_vs_master.tsv`.
