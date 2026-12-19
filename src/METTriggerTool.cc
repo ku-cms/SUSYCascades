@@ -157,6 +157,7 @@ double METTriggerTool::Get_EFF(string name, double MET, int updown){
   } else {
     EFF = m_map[name][6]*(TMath::Cos(m_map[name][10])*TMath::Cos(m_map[name][10])*ROOT::Math::normal_cdf(MET, m_map[name][8], m_map[name][7])+TMath::Sin(m_map[name][10])*TMath::Sin(m_map[name][10])*ROOT::Math::normal_cdf(MET, m_map[name][8]*m_map[name][9], m_map[name][7]));
   }
+  if (EFF > 1.0) EFF = 1.0; // clamp un-physical efficiencies
   
   if(updown == 0)
     return EFF;
@@ -289,6 +290,45 @@ static bool JSON_DecodeKey(const std::string& key,
     return false;
 }
  
+static std::string JSON_UnquoteTrim(const std::string& raw) {
+    std::string s = raw;
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
+        s = s.substr(1, s.size() - 2);
+    size_t a = 0;
+    while (a < s.size() && std::isspace((unsigned char)s[a])) ++a;
+    size_t b = s.size();
+    while (b > a && std::isspace((unsigned char)s[b - 1])) --b;
+    return s.substr(a, b - a);
+}
+
+// Parses a nested fit block (fGauss_<key> or fDGauss_<key>):
+//   { "status": "SUCCESSFUL", "parameters": { "Mean": {"value": ...}, ... } }
+static bool JSON_ParseFitBlock(const std::string& blob,
+                               std::string& statusOut,
+                               std::map<std::string, double>& paramsOut) {
+    size_t p = 0;
+    std::map<std::string, std::string> obj;
+    JSON_ParseObject(blob, p, obj);
+    auto stIt = obj.find("status");
+    if (stIt == obj.end()) return false;
+    statusOut = JSON_UnquoteTrim(stIt->second);
+    auto pIt = obj.find("parameters");
+    if (pIt != obj.end()) {
+        size_t pp = 0;
+        std::map<std::string, std::string> pObj;
+        JSON_ParseObject(pIt->second, pp, pObj);
+        for (const auto& kv : pObj) {
+            std::map<std::string, double> valErr;
+            JSON_ParseDoubles(kv.second, valErr);
+            auto vIt = valErr.find("value");
+            if (vIt != valErr.end()) {
+                paramsOut[kv.first] = vIt->second;
+            }
+        }
+    }
+    return true;
+}
+
 void METTriggerTool::BuildMapJSON(const std::string& jsonFile) {
     std::ifstream ifs(jsonFile);
     if (!ifs.is_open()) {
@@ -300,6 +340,7 @@ void METTriggerTool::BuildMapJSON(const std::string& jsonFile) {
  
     // Collect all top-level entries.
     struct RawEntry {
+        std::string entryKey;
         int  Nele;
         int  year;
         bool isData;
@@ -327,6 +368,7 @@ void METTriggerTool::BuildMapJSON(const std::string& jsonFile) {
         std::string blob = JSON_CaptureValue(src, pos);
  
         RawEntry e;
+        e.entryKey = entryKey;
         if (!JSON_DecodeKey(entryKey, e.Nele, e.year, e.isData, e.isComb))
             continue;
  
@@ -370,6 +412,41 @@ void METTriggerTool::BuildMapJSON(const std::string& jsonFile) {
             v[8]  = JSON_Get(fitMap, "mean",   0.);
             v[9]  = JSON_Get(fitMap, "scale",  0.);
             v[10] = JSON_Get(fitMap, "weight", 0.);
+
+            // If the selected fit failed while the other fit succeeded, fall back
+            // to the successful fit's parameters.
+            auto fdIt = e.fields.find("fDGauss_" + e.entryKey);
+            auto fgIt = e.fields.find("fGauss_" + e.entryKey);
+            if (fdIt != e.fields.end() && fgIt != e.fields.end()) {
+                std::string fdStatus, fgStatus;
+                std::map<std::string, double> fdParams, fgParams;
+                bool hasFD = JSON_ParseFitBlock(fdIt->second, fdStatus, fdParams);
+                bool hasFG = JSON_ParseFitBlock(fgIt->second, fgStatus, fgParams);
+                if (hasFD && hasFG) {
+                    bool fdOk = (fdStatus == "SUCCESSFUL");
+                    bool fgOk = (fgStatus == "SUCCESSFUL");
+                    bool usingDGauss = (v[9] != 0. || v[10] != 0.);
+                    if (!fdOk && fgOk && usingDGauss &&
+                        fgParams.count("Norm") && fgParams.count("Sigma") && fgParams.count("Mean")) {
+                        v[6]  = fgParams.at("Norm");
+                        v[7]  = fgParams.at("Sigma");
+                        v[8]  = fgParams.at("Mean");
+                        v[9]  = 0.;
+                        v[10] = 0.;
+                        std::cout << "[METTriggerTool] Fallback to successful fGauss for "
+                                  << e.entryKey << std::endl;
+                    } else if (!fgOk && fdOk && !usingDGauss &&
+                               fdParams.count("Norm") && fdParams.count("Sigma") && fdParams.count("Mean")) {
+                        v[6]  = fdParams.at("Norm");
+                        v[7]  = fdParams.at("Sigma");
+                        v[8]  = fdParams.at("Mean");
+                        v[9]  = JSON_Get(fdParams, "Scale", 0.);
+                        v[10] = JSON_Get(fdParams, "Weight", 0.);
+                        std::cout << "[METTriggerTool] Fallback to successful fDGauss for "
+                                  << e.entryKey << std::endl;
+                    }
+                }
+            }
  
             m_map[storeKey] = v;
         }
@@ -382,7 +459,7 @@ void METTriggerTool::BuildMapJSON(const std::string& jsonFile) {
 // -----------------------------------------------------------------------------
 // JSON_EvalEFF: evaluates the Add-formula double-Gaussian CDF used by the
 // fitting code (Double_Gaussian_CDF_Func_Add):
-//   norm * ( cos²(w)*CDF(x, sigma, mean) + sin²(w)*CDF(x, sigma, mean+scale) )
+//   norm * ( cos²(w)*CDF(x, sigma, mean) + sin²(w)*CDF(x, sigma+scale, mean) )
 // Single Gaussian when scale==0 && weight==0.
 // v layout: [0]=a1 [1]=a2 [2]=b1 [3]=b2 [4]=c1 [5]=c2
 //           [6]=norm [7]=sigma [8]=mean [9]=scale [10]=weight
@@ -401,6 +478,7 @@ static double JSON_EvalEFF(const std::vector<double>& v, double MET, int updown)
             + sin2 * ROOT::Math::normal_cdf(MET, sigma + scale, mean)
         );
     }
+    if (eff > 1.0) eff = 1.0; // clamp un-physical efficiencies
     if (updown == 0) return eff;
     if (updown > 0)
         return std::min(1., eff * (v[4] + (MET < v[2] ? v[0]*(MET-v[2])*(MET-v[2]) : 0.)));

@@ -1459,3 +1459,17 @@ nominal and up variations are unchanged.
 - **Root cause**: `TZQB-ZtoLL-TtoL-CPV_TuneCP5_13p6TeV_madgraph-pythia8` is a BSM/EFT dataset that was inadvertently included in Run 3 SM background lists (`Summer22`–`Summer25`).
 - **Fix**: Removed all 6 `samples/NANO/Summer{22,22EE,23,23BPix,24,25}_130X/TZQB-ZtoLL-TtoL-CPV_TuneCP5_13p6TeV_madgraph-pythia8.txt` files and stripped every `TZQB-ZtoLL-TtoL-CPV` reference across all Run 3 `.list` files under `samples/NANO/Lists/` (verified 0 remaining `TZQB` hits under `samples/NANO/`).
 - **Output delta**: Zero impact on any compiled binary or existing `era_test.sh` slices.
+
+---
+
+### TRIG-01: Clamp unphysical MET trigger efficiencies at `1.0` and fix `JSON_EvalEFF` comment
+
+- **Problem:**
+  1. `src/METTriggerTool.cc` (`JSON_EvalEFF` and legacy CSV `Get_EFF`) returned raw `eff` for `updown == 0` without clamping at `1.0`. Because `Electron2__Data_DoubleElectron_2016Comb` in `csv/METTrigger/Fit_Parameters.json` has `norm > 1.0`, `Get_EFF_JSON(500, 2016, 2, 0)` returned `~1.019` and `Get_EFF_JSON(1000, 2016, 2, 0)` returned `~1.080` (unphysical efficiency `> 1.0`).
+  2. The `JSON_EvalEFF` header comment at `src/METTriggerTool.cc:385` documented `CDF(x, sigma, mean+scale)` instead of the actual `CDF(x, sigma+scale, mean)` formula.
+- **Fix:**
+  - Added `if (eff > 1.0) eff = 1.0; // clamp un-physical efficiencies` in `JSON_EvalEFF` (before `if (updown == 0) return eff;`) and the matching `if (EFF > 1.0) EFF = 1.0;` clamp in legacy CSV `METTriggerTool::Get_EFF`. `Get_SF_JSON` (`eff_data / eff_bkg`) remains unclamped since scale factors can legitimately exceed `1.0`.
+  - Fixed the `JSON_EvalEFF` comment from `mean+scale` to `sigma+scale`.
+  - Added standalone ASan+UBSan regression test `tests/audit/test_trig01_met_trigger.cc`.
+  - Implemented general failed-fit fallback in `METTriggerTool::BuildMapJSON` (`src/METTriggerTool.cc`, leaving `csv/METTrigger/Fit_Parameters.json` untouched): when the selected `fit` corresponds to a fit whose `status != "SUCCESSFUL"` while the alternate fit (`fGauss` or `fDGauss`) has `status == "SUCCESSFUL"`, `BuildMapJSON` overrides `(norm, sigma, mean, scale, weight)` from the successful fit's `parameters` (resolving `Electron0__Data_DoubleMuon_2018`, `Electron0__bkg_2018`, `Electron0__bkg_2025`, and `Electron2__Data_SingleElectron_2023BPix`). Extended `tests/audit/test_trig01_met_trigger.cc` to verify monotonicity and `[0, 1]` bounds across all 42 active `(Nele, year, isData)` curves.
+- **Checks:** Red->Green ASan+UBSan `tests/audit/test_trig01_met_trigger.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (16/16 PASS); `tests/audit/check_header_vs_file.py` (0 mismatches); 13-slice `era_test.sh` + `uproot_diff.py` vs `phase3_p3c-prod-scripts`.
