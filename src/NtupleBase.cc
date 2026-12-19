@@ -105,6 +105,9 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
   }
 
   if(fill_trees) {
+    if (AnalysisBase<Base>::m_year < 2019 && AnalysisBase<Base>::m_IsUL) {
+      AnalysisBase<Base>::m_Systematics.Add(Systematic::NoPUID());
+    }
     int Nsys = AnalysisBase<Base>::m_Systematics.GetN();
 
     cout << "looping between " << N0 << " " << N1 << endl;
@@ -129,6 +132,11 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
             m_Label2Tree[sample].push_back(tree);
             m_Trees.push_back(tree);
           }
+          else if(AnalysisBase<Base>::m_Systematics[s].IsNoPUID()){
+            TTree* tree = InitOutputTree(AnalysisBase<Base>::m_Systematics[s].TreeName(sample), do_slim, false);
+            m_Label2Tree[sample].push_back(tree);
+            m_Trees.push_back(tree);
+          }
           else{
             TTree* tree = InitOutputTree(AnalysisBase<Base>::m_Systematics[s].Up().TreeName(sample), do_slim, s > 0);
             m_Label2Tree[sample].push_back(tree);
@@ -147,6 +155,12 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
       for(int s = 0; s < Nsys; s++){
         if(AnalysisBase<Base>::m_Systematics[s].Label().compare("METUncer_GenMET") == 0 && !AnalysisBase<Base>::IsFastSim())
           continue;
+
+        if(AnalysisBase<Base>::m_Systematics[s].IsNoPUID()){
+          FillOutputTree(m_Label2Tree[sample][isys], AnalysisBase<Base>::m_Systematics[s], do_slim);
+          isys++;
+          continue;
+        }
 
         FillOutputTree(m_Label2Tree[sample][isys], AnalysisBase<Base>::m_Systematics[s].Up(), do_slim);
         isys++;

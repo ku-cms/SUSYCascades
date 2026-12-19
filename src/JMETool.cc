@@ -3,6 +3,7 @@
 #include <iostream>
 #include <fstream>
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 using std::string;
@@ -31,6 +32,25 @@ void JMETool::SetupJVM(const JvmConfigReader::Jvm& jvm) {
     } else {
         m_JvmEnabled = false;
     }
+}
+
+void JMETool::SetupPUJetID(const std::string& jmarJsonPath) {
+    if (jmarJsonPath.empty()) {
+        m_PuIdEnabled = false;
+        m_PuIdCorr = nullptr;
+        m_PuIdCset.reset();
+        return;
+    }
+    m_PuIdCset = correction::CorrectionSet::from_file(jmarJsonPath);
+    m_PuIdCorr = m_PuIdCset->at("PUJetID_eff");
+    m_PuIdEnabled = true;
+}
+
+double JMETool::GetPUJetIDSF(double eta, double pt, const std::string& syst, const std::string& wp) const {
+    if (!m_PuIdEnabled || !m_PuIdCorr) return 1.0;
+    if (!(pt >= 20.0 && pt < 50.0 && std::fabs(eta) < 5.0)) return 1.0;
+    const double val = m_PuIdCorr->evaluate({eta, pt, syst, wp});
+    return std::isfinite(val) ? val : 1.0;
 }
 
 double JMETool::GetJESFactor(int year, const string& name, double pT, double Eta, double A, double rho) const {

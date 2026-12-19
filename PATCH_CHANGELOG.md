@@ -1482,3 +1482,22 @@ nominal and up variations are unchanged.
 - **Fix:** Extracted the pure inline helper `ElectronVIDHelper::minus_iso_hoe` in `include/ElectronVIDHelper.hh`, called directly from `AnalysisBase::minus_iso_hoe`, and tightened the early-return guard from `if (!m_IsRun3) return true;` to `if (!isRun3 && !isUL) return true; // pre-UL only`. Added Red->Green ASan+UBSan unit test `tests/audit/test_c1_minus_iso_hoe.cc` covering pre-UL bypass, Run 2 UL enforcement of all 8 non-Iso/non-H/E shifts (while ignoring shifts `15` and `21`), and Run 3 parity.
 - **Affected eras & expected physics delta:** Only Run 2 UL (`UL16APV`, `UL16`, `UL17`, `UL18`) is affected; pre-UL (bypassed) and all Run 3 eras (`2022`–`2026`, already enforced) are bit-identical. In Run 2 UL, electrons failing the non-Iso/non-H/E VID cuts at `threshold=2` (Bronze/Silver baseline) are rejected, and electrons failing `threshold=4` are demoted from Gold to Silver/Bronze, tightening electron ID quality and reducing fake/mis-ID electrons.
 - **Checks:** Red->Green ASan+UBSan `tests/audit/test_c1_minus_iso_hoe.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (16/16 PASS); `check_header_vs_file.py`; 13-slice `era_test.sh` + `uproot_diff.py` confirming 10/10 Run 3 slices bit-identical; `plot_lepton_id_eff.py` UL vs Run 3 diagnostics.
+
+---
+
+## Phase 5 / JME Feedback — Run 2 UL CHS Pileup Jet ID (`A4`)
+
+### A4 — Apply Run 2 UL Loose Pileup Jet ID, `PUJetID_eff` Method 1a Scale Factors, and `KUAnalysis_NoPUID` Tree
+
+- **Problem:** Run 2 UL (`UL16APV`, `UL16`, `UL17`, `UL18`) AK4 CHS jets with `pT < 50 GeV` did not apply the JMAR Loose Pileup Jet ID (`Jet_puId`) or compute the corresponding `PUJetID_eff` Method 1a efficiency scale factors.
+- **Fix:**
+  - Added pure inline helper `include/PuidHelper.hh`:
+    - `PassesRun2ULPuId(year, puId, pt, wp)`: jets with `pT >= 50 GeV` always pass; decodes the empirically verified NanoAODv9 bitmask (`2016`: bit 0 = L, bit 1 = M, bit 2 = T; `2017`/`2018`: bit 2 = L, bit 1 = M, bit 0 = T).
+    - `Method1aJetFactor(passes, sf, mcEff)`: Method 1a per-jet factor (`SF` for passing jets; `max(0.0, 1.0 - SF * mcEff) / (1.0 - mcEff)` for failing jets with `1.0 - mcEff <= 1e-9` guard).
+    - `JmarJsonPathForYear(jmeFolder, year, isAPV)`: resolves `<jmeFolder>/Run2-{2016preVFP,2016postVFP,2017,2018}-UL-NanoAODv9/latest/jmar.json.gz`.
+  - Extended `JMETool` (`SetupPUJetID`, `IsPUJetIDEnabled`, `GetPUJetIDSF`) to load `PUJetID_eff` from CVMFS `jmar.json.gz` via the existing `-jme` path, strictly guarding against the `pt < 20`, `pt >= 50`, and `|eta| >= 5.0` padding bins (returning `1.0`).
+  - Applied Loose PU Jet ID in `AnalysisBase<NANOULBase>::GetJetsMET` strictly for Run 2 UL (`m_year < 2019 && m_IsUL`), Data and FullSim MC (`!m_IsFastSim`), leaving Type-1 MET (`jetsForMet`), FastSim, pre-UL 102X, and Run 3 untouched. Recorded baseline-ID jet candidates per event so `AnalysisBase::GetPUJetIDSFWeight` evaluates Method 1a on gen-matched (`Jet_genJetIdx >= 0`) jets in `20 <= pT < 50`, `|eta| <= 2.4` after Jet–Lepton OR (`dR >= 0.2`).
+  - Added output branches `PUJetIDSFweight`, `PUJetIDSFweight_up`, `PUJetIDSFweight_down` to `ReducedNtuple` (initialized to `1.0`; equal to `1.0` on Data, FastSim, Run 3, pre-UL, and `KUAnalysis_NoPUID`; `m_weight` untouched).
+  - Added single-sided `Systematic::NoPUID()` (`IsNoPUID()`, `TreeName("KUAnalysis") == "KUAnalysis_NoPUID"`, excluded from `GetTreeSystematics()`) and auto-registered it in `NtupleBase::WriteNtuple` strictly for `m_year < 2019 && m_IsUL` (`tree_is_sys = false`, no `EventCount` double-counting).
+  - Added Red->Green ASan+UBSan regression test `tests/audit/test_a4_run2_puid.cc`.
+- **Checks:** Red->Green ASan+UBSan `tests/audit/test_a4_run2_puid.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (18/18 PASS); `tests/audit/check_header_vs_file.py`; 13-slice `era_test.sh` + `uproot_diff.py` + dedicated A4 `KUAnalysis` vs `KUAnalysis_NoPUID` vs baseline & FastSim checks.
