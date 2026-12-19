@@ -1396,3 +1396,23 @@ nominal and up variations are unchanged.
 **Expected output delta.** Affected background datasets (`ST_tW`, `WZTo3LNu`, `ZZTo2L2Nu`, `TTJets_*`, `TTto*`, `ttH*`/`TTH*`, `GluGluH*`, `VH*`/`WplusH*`/`WminusH*`/`ZH*`, Run 3 single-top) receive updated `XSec` and `weight`.
 
 **Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh src/XsecTool.cc`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_xsec_tables` (PASS); full pinned XSDB diff table in `/ospool/cms-user/zflowers/audit_tests/logs/xsec_diff_phase3_3a_vs_master.tsv`.
+
+## Phase 3B — EventCount, ctau Parsing, FilterEff Fallback, and Signed Cascade Charge (`E5`, `F3`)
+
+### E5 — LLP `ctau` Double Parsing, Median `FilterEff` Fallback, and PrivateMC `genWeight`
+
+**Root cause.**
+- `include/NeventTool.hh`: `LLPBranchInfo::ctau` and `ParseLLPBranchName` parsed `ctau` with `std::stoi` into an `int`, truncating displaced branches such as `ctau0p10` to `0` so `InitializeLLPBranches` accepted displaced events as prompt.
+- `src/NeventTool.cc`: `GetFilterEff` fell back to `1.0` whenever a lumiblock was absent from the `FilterEff` tree even for datasets present in the file, over-weighting missing lumiblocks instead of using the dataset median.
+- `src/AnalysisBase.cc`: `GetEventWeight` ignored `genWeight` for PrivateMC (`1./Nevent` instead of `genWeight/Nweight`) even though all 5 `*Private*` `EventCount` ROOT files store real, non-zero `Nweight`.
+
+**Fix.**
+- `include/NeventTool.hh`: changed `LLPBranchInfo::ctau` and `ParseLLPBranchName`'s `ctau` parameter to `double`, replaced `std::stoi` with `std::stod`, and checked `if (info.ctau != 0.0) continue;` in `InitializeLLPBranches`.
+- `src/NeventTool.cc`: computed the per-dataset median efficiency in `Initialize_FE` into `m_Label2FilterEff[label][-1]` (preserving `1.0` fallback for datasets absent from the `FilterEff` file) and counted/logged median fallback uses cleanly in `~NeventTool()`.
+- `src/AnalysisBase.cc`: unified `GetEventWeight` so PrivateMC uses `this->genWeight / m_IndexToNweight[m_SampleIndex]`.
+- `tests/audit/test_e5_llp_and_fe.cc`: added Red->Green ASan+UBSan unit test for `ctau0p10` vs `ctau0p00`, `InitializeLLPBranches`, and median vs absent-dataset `FilterEff` fallback.
+- **Note (deferred input regeneration):** Code-ready only; regeneration of Higgsino LLP `EventCount` and `BtagEff` input ROOT files is deferred to a later production pass (do not mix newly generated Higgsino ntuples with old Higgsino `EventCount` files until regenerated).
+
+**Expected output delta.** Displaced LLP branches (`ctau0p10`, etc.) are now rejected from prompt Higgsino selection; missing lumiblocks in known `FilterEff` datasets receive the dataset median efficiency instead of `1.0`; PrivateMC events use signed `genWeight / Nweight`.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_e5_llp_and_fe` (RED on `master@d3f0e851` -> GREEN after `E5`).

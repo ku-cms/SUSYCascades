@@ -1,5 +1,6 @@
 #include "../include/NeventTool.hh"
 
+#include <algorithm>
 #include <string>
 
 using std::string;
@@ -22,7 +23,13 @@ NeventTool::NeventTool(){
 }
 
 NeventTool::~NeventTool(){
-
+  for (const auto& kv : m_FEFallbackCount) {
+    if (kv.second > 0) {
+      std::cout << "[NeventTool] FilterEff median fallback used " << kv.second
+                << " time(s) for dataset " << kv.first
+                << " (median=" << m_Label2FilterEff[kv.first][-1] << ")" << std::endl;
+    }
+  }
 }
 
 void NeventTool::BuildMap(const std::string& rootfile){
@@ -229,6 +236,15 @@ void NeventTool::Initialize_FE(const std::string& dataset, const std::string& fi
       
     }
   }
+
+  if (!m_Label2FilterEff[label].empty()) {
+    std::vector<double> eff;
+    eff.reserve(m_Label2FilterEff[label].size());
+    for (const auto& kv : m_Label2FilterEff[label])
+      eff.push_back(kv.second);
+    std::nth_element(eff.begin(), eff.begin() + eff.size() / 2, eff.end());
+    m_Label2FilterEff[label][-1] = eff[eff.size() / 2];
+  }
 }
 
 double NeventTool::GetNevent_BKG(const std::string& dataset, const std::string& filetag) const {
@@ -332,6 +348,8 @@ double NeventTool::GetFilterEff(const std::string& dataset, const std::string& f
   
   if(m_Label2FilterEff[dataset].count(-1) == 0)
     m_Label2FilterEff[dataset][-1] = 1.;
+  else if(m_Label2FilterEff[dataset].size() > 1)
+    ++m_FEFallbackCount[dataset];
 
   return m_Label2FilterEff[dataset][-1];
 }
