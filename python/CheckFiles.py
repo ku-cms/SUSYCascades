@@ -240,7 +240,7 @@ def makeSubmitScript(tuple_pairs, submitName, resubmit, maxResub, DataSetName):
             print(f"If you are confident you want to resubmit, then you should rerun this script with '-l {resubmitFiles}'.", flush=True)
             print(f"Or run condor_submit {newFileName}", flush=True)
         else:
-            condor_monitor = CondorJobCountMonitor(threshold=0.99*get_auto_THRESHOLD()+resubmitFiles, verbose=False)
+            condor_monitor = CondorJobCountMonitor(threshold=max(1, 0.99*get_auto_THRESHOLD()-resubmitFiles), verbose=False)
             condor_monitor.wait_until_jobs_below()
             os.system(f"condor_submit {newFileName}")
     return resubmitFiles

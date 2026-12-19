@@ -92,23 +92,24 @@ inline void ParseMakeReducedNtupleArgs(int argc, char* argv[], MakeReducedNtuple
     GetArg(argv[i], "-xsjsonfile", opts.XSJSONFILE);
     GetArg(argv[i], "-xscsvfile", opts.XSCSVFILE);
 
-    if (std::strncmp(argv[i], "--sms", 5) == 0) opts.DO_SMS = true;
-    if (std::strncmp(argv[i], "--llp", 5) == 0) opts.DO_LLP = true;
-    if (std::strncmp(argv[i], "--data", 6) == 0) opts.IS_DATA = true;
-    if (std::strncmp(argv[i], "--fastsim", 9) == 0) opts.IS_FASTSIM = true;
-    if (std::strncmp(argv[i], "--cascades", 10) == 0) opts.DO_CASCADES = true;
-    if (std::strncmp(argv[i], "--privatemc", 11) == 0) opts.DO_PRIVATEMC = true;
-    if (std::strncmp(argv[i], "--private", 9) == 0) opts.DO_PRIVATEMC = true;
+    if (std::strcmp(argv[i], "--sms") == 0) opts.DO_SMS = true;
+    if (std::strcmp(argv[i], "--llp") == 0) opts.DO_LLP = true;
+    if (std::strcmp(argv[i], "--data") == 0) opts.IS_DATA = true;
+    if (std::strcmp(argv[i], "--fastsim") == 0) opts.IS_FASTSIM = true;
+    if (std::strcmp(argv[i], "--cascades") == 0) opts.DO_CASCADES = true;
+    if (std::strcmp(argv[i], "--privatemc") == 0) opts.DO_PRIVATEMC = true;
+    if (std::strcmp(argv[i], "--privateMC") == 0) opts.DO_PRIVATEMC = true;
+    if (std::strcmp(argv[i], "--private") == 0) opts.DO_PRIVATEMC = true;
 
-    if (std::strncmp(argv[i], "--slim", 6) == 0) opts.DO_slim = true;
-    if (std::strncmp(argv[i], "--hists", 7) == 0) opts.DO_HISTS = true;
+    if (std::strcmp(argv[i], "--slim") == 0) opts.DO_slim = true;
+    if (std::strcmp(argv[i], "--hists") == 0) opts.DO_HISTS = true;
 
-    if (std::strncmp(argv[i], "--sys", 5) == 0) opts.DO_SYS = true;
-    if (std::strncmp(argv[i], "--sysJES", 8) == 0) opts.DO_SYS_JES = true;
-    if (std::strncmp(argv[i], "--sysJER", 8) == 0) opts.DO_SYS_JER = true;
-    if (std::strncmp(argv[i], "--sysMET", 8) == 0) opts.DO_SYS_MET = true;
-    if (std::strncmp(argv[i], "--sysMMS", 8) == 0) opts.DO_SYS_MMS = true;
-    if (std::strncmp(argv[i], "--sysEES", 8) == 0) opts.DO_SYS_EES = true;
+    if (std::strcmp(argv[i], "--sys") == 0) opts.DO_SYS = true;
+    if (std::strcmp(argv[i], "--sysJES") == 0) opts.DO_SYS_JES = true;
+    if (std::strcmp(argv[i], "--sysJER") == 0) opts.DO_SYS_JER = true;
+    if (std::strcmp(argv[i], "--sysMET") == 0) opts.DO_SYS_MET = true;
+    if (std::strcmp(argv[i], "--sysMMS") == 0) opts.DO_SYS_MMS = true;
+    if (std::strcmp(argv[i], "--sysEES") == 0) opts.DO_SYS_EES = true;
 
     if (std::strncmp(argv[i], "-split", 6) == 0) {
       std::sscanf(argv[i], "-split=%d,%d", &opts.ICHUNK, &opts.NCHUNK);

@@ -1433,3 +1433,17 @@ nominal and up variations are unchanged.
 **Expected output delta.** Output `EventCount` trees now contain non-zero `Nweight`, `int32` `NDAS` summing to the true chunk DAS count across mass rows, zero empty `TTree`s in ntuples, multi-run `Runs` sums in `MakeEventCount_NANO.x`, and properly signed `is_plus` cascade codes across both `MakeEventCount_NANO.x` and `MakeReducedNtuple_NANO.x`.
 
 **Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (15/15 PASS); `MakeEventCount_NANO.x` smoke test into `/tmp/p3_audit/f3_smoke/`.
+
+---
+
+### F4: Exact CLI flag matching, `Long64_t` event loop counters, and production script fixes
+
+- **Problem:**
+  1. `include/MakeReducedNtupleCLI.hh:95-111` used `std::strncmp(..., "--sys", 5)` (and `strncmp` for other exact boolean flags), causing `--sysJES`/`--sysJER`/`--sysMET`/`--sysMMS`/`--sysEES` to also set `opts.DO_SYS = true`.
+  2. `src/MakeEventCount_NANO.C:158,255-256` used `int` for `NEVENT`, `e`, and `mymod` instead of `Long64_t`.
+  3. `scripts/condor_submit_nano_connect_ntuples.py` had five bugs: `sys.argv(0)` (`TypeError` on `--help` at L268); `--dry-run` wiped real `TARGET` and `OUT_DIR` folders (L416, L696, L704); `BtagEff` `hadd` glob used `extra_EC_str` and a trailing `*` instead of `extra_BTAG_str + _HISTS` (L525); `MIN_JOBS_SUB` scaling recomputed `factor` inside the loop (L682-690); and broken `f"{0}".format(...)` CSV formatting (L811).
+  4. `python/CheckFiles.py:243` added `+resubmitFiles` instead of subtracting `-resubmitFiles` from the Condor job threshold.
+  5. `python/new_countEvents.py:115-118,599` had an inverted `if event_count.checkInternalDASCount(...)` condition and did not handle PrivateMC (`NDAS == 0`) or LLP (`0 < Nevent <= NDAS`) files.
+  6. `scripts/DO_hadd.py:130` and `scripts/DO_hadd_Meta.py:153` passed `target+str(i)` instead of `target+"_"+str(i)+".root"` to `is_target_running(...)`.
+- **Fix:** Switched exact boolean CLI flags in `include/MakeReducedNtupleCLI.hh` to `std::strcmp` (including `--privateMC`); widened `NEVENT`, `e`, and `mymod` to `Long64_t` in `src/MakeEventCount_NANO.C`; fixed all five bugs in `scripts/condor_submit_nano_connect_ntuples.py` (redirecting `TARGET` to `_dryrun/` only when `TARGET` already exists so `era_test.sh` works cleanly while protecting existing targets); fixed the threshold floor in `python/CheckFiles.py`; fixed `checkInternalDASCount` and its inverted caller in `python/new_countEvents.py`; and fixed `is_target_running` arguments in `scripts/DO_hadd.py` and `scripts/DO_hadd_Meta.py`.
+- **Checks:** Red->Green ASan+UBSan `tests/audit/test_a14_cli_args.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `tests/audit/syntax_check.sh`; full `tests/audit/run.sh` (15/15 PASS); `py_compile` on all 5 Python scripts; `--help` usage check; `--dry-run` sentinel safety test; and `new_countEvents.py -t -d` functional test with good, truncated, and PrivateMC ROOT files.

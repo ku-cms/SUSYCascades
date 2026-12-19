@@ -265,7 +265,7 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME,sm
 
 if __name__ == "__main__":
     if not len(sys.argv) > 1 or '-h' in sys.argv or '--help' in sys.argv:
-        print (f"Usage: {sys.argv(0)} [-q queue] [-tree treename] [-list listfile.list] [-split S] [--sms] [--data] [--sys] [--fastsim] [--slim] [--dry-run] [--verbose] [--count] [--csv]")
+        print (f"Usage: {sys.argv[0]} [-q queue] [-tree treename] [-list listfile.list] [-split S] [--sms] [--data] [--sys] [--fastsim] [--slim] [--dry-run] [--verbose] [--count] [--csv]")
         sys.exit(1)
 
     argv_pos     = 1
@@ -413,8 +413,13 @@ if __name__ == "__main__":
     
     # create and organize output folders
     TARGET = RUN_DIR+"/"+NAME+"/"
-    if not COUNT:
+    if DRY_RUN and os.path.exists(TARGET):
+        TARGET = RUN_DIR+"/"+NAME+"_dryrun/"
+        print(f"[DRY_RUN] Existing target preserved; writing dry-run files to {TARGET}")
+    if not COUNT and not DRY_RUN:
         os.system("rm -rf "+TARGET)
+        os.system("mkdir -p "+TARGET)
+    elif not COUNT and DRY_RUN:
         os.system("mkdir -p "+TARGET)
     listdir = TARGET+"list/"
     srcdir  = TARGET+"src/"
@@ -522,7 +527,7 @@ if __name__ == "__main__":
             elif DO_CASCADES:
                 extra_BTAG_str = "*Cascade*"
             os.system("mkdir -p "+config+"/BtagSF/")
-            os.system("hadd "+config+"/BtagSF/BtagEff.root root/BtagSF/*"+filetag+extra_EC_str+"*/*.root > /dev/null")
+            os.system("hadd "+config+"/BtagSF/BtagEff.root root/BtagSF/*"+filetag+extra_BTAG_str+"_HISTS/*.root > /dev/null")
         BTAGFOLD = "./config/BtagSF/"
 
         # copy LEP SF files
@@ -680,10 +685,10 @@ if __name__ == "__main__":
             
             # scale up if dataset_jobs is below MIN_JOBS_SUB
             if dataset_jobs < MIN_JOBS_SUB:
+                base_jobs = max(1, sum(max(1, s) for _, s, _ in file_splits))
+                factor = math.ceil(MIN_JOBS_SUB / base_jobs)
                 dataset_jobs = 0
                 for root_index, split, max_split in file_splits:
-                    current_jobs = max(1, split)
-                    factor = math.ceil(MIN_JOBS_SUB / max(1, dataset_jobs or current_jobs))
                     new_split = min(max_split, max(1, split * factor), 200)
                     dataset_split[f"{dataset}_{filetag}_{root_index}"] = new_split
                     dataset_jobs += new_split
@@ -693,7 +698,7 @@ if __name__ == "__main__":
 
             if len(datasetlist) == 0:
                 datasetlist.append((dataset,filetag,rootlist))
-                if not COUNT:
+                if not COUNT and not DRY_RUN:
                     os.system("rm -rf "+OUT_DIR+dataset+"_"+filetag+"/")
                     os.system("mkdir -p "+OUT_DIR+dataset+"_"+filetag+"/")
                 continue
@@ -701,7 +706,7 @@ if __name__ == "__main__":
             tagtuple = [item for item in datasetlist if item[0] == dataset]
             if len(tagtuple) == 0:
                 datasetlist.append((dataset,filetag,rootlist))
-                if not COUNT:
+                if not COUNT and not DRY_RUN:
                     os.system("rm -rf "+OUT_DIR+dataset+"_"+filetag+"/")
                     os.system("mkdir -p "+OUT_DIR+dataset+"_"+filetag+"/")
                 continue
@@ -808,7 +813,7 @@ if __name__ == "__main__":
             print(f" - number of jobs        = {n_jobs}", flush=True)
             # make sure that "clusterid" has been filled to avoid key error
             if not DRY_RUN and not COUNT and CSV:
-                f_csv.write(f"{0}".format(f+","+input_info[f]["clusterid"].replace('.\n','')+",{0}".format(n_jobs)+'\n'))
+                f_csv.write(f+","+input_info[f]["clusterid"].replace('.\n','')+","+str(n_jobs)+'\n')
 
     # Close csv file
     if CSV:

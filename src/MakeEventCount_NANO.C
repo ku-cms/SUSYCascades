@@ -155,7 +155,7 @@ int main(int argc, char* argv[]) {
     if(chain->GetListOfBranches()->FindObject("genEventCount"))
       status2 = true;
   }
-  int NEVENT = 0;
+  Long64_t NEVENT = 0;
 
   if(status1 && status2){
     chain->SetBranchAddress("genEventSumw", &genEventSumw, &b_genEventSumw);
@@ -252,8 +252,8 @@ int main(int argc, char* argv[]) {
     }
 
     int checkedTree = -1;
-    for(int e = 0; e < NEVENT; e++){
-      int mymod = NEVENT/10;
+    for(Long64_t e = 0; e < NEVENT; e++){
+      Long64_t mymod = NEVENT/10;
       if(mymod < 1)
         mymod = 1;
 
