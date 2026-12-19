@@ -155,7 +155,7 @@ int main(int argc, char* argv[]) {
     if(chain->GetListOfBranches()->FindObject("genEventCount"))
       status2 = true;
   }
-  int NEVENT = 0;
+  Long64_t NEVENT = 0;
 
   if(status1 && status2){
     chain->SetBranchAddress("genEventSumw", &genEventSumw, &b_genEventSumw);
@@ -178,9 +178,14 @@ int main(int argc, char* argv[]) {
   }
   bool passed_DAS = true;
   if(status1 && status2){
-    chain->GetEntry(0);
-    Nevent = genEventCount;
-    Nweight = genEventSumw;
+    const Long64_t nRuns = chain->GetEntries();
+    Nevent = 0.;
+    Nweight = 0.;
+    for (Long64_t r = 0; r < nRuns; ++r) {
+      chain->GetEntry(r);
+      Nevent  += genEventCount;
+      Nweight += genEventSumw;
+    }
     if(!DO_PRIVATEMC && NDAS != Nevent){
       passed_DAS = false;
       Nevent = 0;
@@ -247,8 +252,8 @@ int main(int argc, char* argv[]) {
     }
 
     int checkedTree = -1;
-    for(int e = 0; e < NEVENT; e++){
-      int mymod = NEVENT/10;
+    for(Long64_t e = 0; e < NEVENT; e++){
+      Long64_t mymod = NEVENT/10;
       if(mymod < 1)
         mymod = 1;
 
@@ -303,7 +308,7 @@ int main(int argc, char* argv[]) {
         if(DO_CASCADES && DO_SMS){
           if (abs(PDGID) % 10000 == 11 || abs(PDGID) % 10000 == 13) {
             has_Slep = true;
-            if (PDGID > 0) is_plus = false;
+            if (GenPart_pdgId[i] > 0) is_plus = false;
           } 
           else if (abs(PDGID) % 10000 == 12 || abs(PDGID) % 10000 == 14) {
               has_Snu = true;
@@ -396,10 +401,11 @@ int main(int argc, char* argv[]) {
 
   if(DO_SMS || DO_LLP || DO_SMSFLAG){
     int Nmass = masses.size();
+    const int chunkNDAS = NDAS;
     for(int i = 0; i < Nmass; i++){
       Nweight = mapNweight[masses[i]];
       Nevent = mapNevent[masses[i]];
-      NDAS = Nevent; // since we already passed DAS check above, set NDAS to Nevent for filling tree
+      NDAS = (i == 0) ? chunkNDAS : 0;
       Code    = std::get<0>(masses[i]);
       Q_MP    = std::get<1>(masses[i]);
       Q_MC    = std::get<2>(masses[i]);

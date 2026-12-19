@@ -150,7 +150,7 @@ def main():
                 hadd_sml_processes.append(pop(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE))
 
         for i, hadd_sml in enumerate(hadd_sml_processes):
-            if not is_target_running(target+str(i)):
+            if not is_target_running(target+"_"+str(i)+".root"):
                 out, err = hadd_sml.communicate()  # Waits for completion & captures output
                 err = err.decode("utf-8")  # Convert bytes to string
                 if err.strip():  # Check if error message is non-empty

@@ -113,6 +113,32 @@ int main() {
     fail++;
   }
 
+  // Exact boolean flag matching: --sysJES alone must NOT set DO_SYS
+  {
+    std::string b0 = "./MakeReducedNtuple_NANO.x";
+    std::string b1 = "--sysJES";
+    std::vector<char*> argv_jes = {b0.data(), b1.data()};
+    MakeReducedNtupleArgs opts_jes;
+    ParseMakeReducedNtupleArgs(static_cast<int>(argv_jes.size()), argv_jes.data(), opts_jes);
+    if (!opts_jes.DO_SYS_JES || opts_jes.DO_SYS) {
+      std::printf("FAIL --sysJES alone: DO_SYS_JES=%d DO_SYS=%d (expected 1, 0)\n",
+                  int(opts_jes.DO_SYS_JES), int(opts_jes.DO_SYS));
+      fail++;
+    }
+  }
+  {
+    std::string c0 = "./MakeReducedNtuple_NANO.x";
+    std::string c1 = "--sys";
+    std::vector<char*> argv_sys = {c0.data(), c1.data()};
+    MakeReducedNtupleArgs opts_sys;
+    ParseMakeReducedNtupleArgs(static_cast<int>(argv_sys.size()), argv_sys.data(), opts_sys);
+    if (!opts_sys.DO_SYS || opts_sys.DO_SYS_JES) {
+      std::printf("FAIL --sys alone: DO_SYS=%d DO_SYS_JES=%d (expected 1, 0)\n",
+                  int(opts_sys.DO_SYS), int(opts_sys.DO_SYS_JES));
+      fail++;
+    }
+  }
+
   std::printf(fail ? "test_a14_cli_args: %d FAILURES\n" : "test_a14_cli_args: PASS\n", fail);
   return fail ? 1 : 0;
 }

@@ -167,11 +167,14 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
       }
       int smsFlag = AnalysisBase<Base>::GetSMSFlag();
       masses = std::make_tuple(Q_MP, Q_MC, smsFlag);
+      const double genW = AnalysisBase<Base>::GetGenEventWeight();
       if(m_mapNevent.count(masses) == 0){
         m_masses.push_back(masses);
         m_mapNevent[masses] = 1.;
+        m_mapNweight[masses] = genW;
       } else {
         m_mapNevent[masses] += 1.;
+        m_mapNweight[masses] += genW;
       }
     }
 
@@ -179,7 +182,8 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
     cout << "Ntree " << Ntree << endl;
     for(int i = 0; i < Ntree; i++){
       outfile->cd();
-      m_Trees[i]->Write("",TObject::kOverwrite);
+      if(m_Trees[i]->GetEntries() > 0)
+        m_Trees[i]->Write("",TObject::kOverwrite);
       delete m_Trees[i];
       m_Trees[i] = nullptr;
     }
@@ -219,9 +223,11 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
       if(isLLP) std::cout << "  Nevent_tot (prompt only, sum over mass points): " << Nevent_tot << std::endl;
     }
     // Loop to fill tree
+    const int chunkNDAS = NDAS;
     for(int i = 0; i < Nmass; i++){
       Nevent  = m_mapNevent[m_masses[i]];
-      NDAS    = Nevent; // since we already passed DAS check above, set NDAS to Nevent for filling tree
+      Nweight = m_mapNweight[m_masses[i]];
+      NDAS    = (i == 0) ? chunkNDAS : 0;
       MP      = std::get<0>(m_masses[i]);
       MC      = std::get<1>(m_masses[i]);
       SMSFlag = std::get<2>(m_masses[i]);
@@ -242,6 +248,9 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
 
   m_Trees.clear();
   m_Label2Tree.clear();
+  m_masses.clear();
+  m_mapNevent.clear();
+  m_mapNweight.clear();
   std::cout << "Finished\n";
   return passed_DAS;
 }

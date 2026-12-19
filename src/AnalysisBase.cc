@@ -2175,7 +2175,7 @@ int AnalysisBase<Base>::GetSampleIndex(){
       if(m_IsCascades && m_IsSMS){
         if (abs(PDGID) % 10000 == 11 || abs(PDGID) % 10000 == 13) {
           has_Slep = true;
-          if (PDGID > 0) is_plus = false;
+          if (this->GenPart_pdgId[i] > 0) is_plus = false;
         } 
         else if (abs(PDGID) % 10000 == 12 || abs(PDGID) % 10000 == 14) {
             has_Snu = true;
@@ -2286,10 +2286,7 @@ double AnalysisBase<Base>::GetEventWeight(){
     if constexpr (std::is_member_object_pointer<decltype(&Base::genWeight)>::value && 
                   std::is_member_object_pointer<decltype(&Base::luminosityBlock)>::value){
       double weight = m_IndexToXsec[m_SampleIndex];
-      if(m_IsPrivateMC)
-        weight *= 1./m_IndexToNevent[m_SampleIndex];
-      else 
-        weight *= this->genWeight/m_IndexToNweight[m_SampleIndex];
+      weight *= this->genWeight/m_IndexToNweight[m_SampleIndex];
       if(m_IsSMS)
         weight *= m_NeventTool.GetFilterEff(m_DataSet,m_FileTag,this->luminosityBlock);
       if(weight == 0. || weight == 1.){

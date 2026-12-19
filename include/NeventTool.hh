@@ -104,7 +104,9 @@ private:
   void Initialize_SMS(const std::string& dataset, const std::string& filetag) const;
   void Initialize_SMS_code(const std::string& dataset, const std::string& filetag) const;
   void Initialize_FE(const std::string& dataset, const std::string& filetag) const;
-  
+
+  mutable std::map<std::string, long long> m_FEFallbackCount;
+
 };
 
 // Helper: build a new TChain and add files, optionally replacing a src prefix with dstPrefix.
@@ -207,13 +209,13 @@ struct LLPBranchInfo {
   bool value;
   int MP;
   int MC;
-  int ctau;
+  double ctau;
 };
 
 inline bool ParseLLPBranchName(const std::string& name,
                         int& MP,
                         int& MC,
-                        int& ctau)
+                        double& ctau)
 {
     // Example:
     // GenModel_SMS_N2C1_higgsino_mN2250_mN1249p20_ctau0p00
@@ -226,13 +228,13 @@ inline bool ParseLLPBranchName(const std::string& name,
     if (!std::regex_match(name, match, re))
         return false;
 
-    auto convert = [](std::string s) -> int {
+    auto convert = [](std::string s) -> double {
         std::replace(s.begin(), s.end(), 'p', '.');
-        return std::stoi(s);
+        return std::stod(s);
     };
 
-    MP  = convert(match[1]);
-    MC  = convert(match[2]);
+    MP   = static_cast<int>(convert(match[1]));
+    MC   = static_cast<int>(convert(match[2]));
     ctau = convert(match[3]);
 
     return true;
@@ -257,7 +259,7 @@ inline bool InitializeLLPBranches(TTree* tree,
         if (!ParseLLPBranchName(branch->GetName(),info.MP,info.MC,info.ctau))
             continue;
         // Only keep prompt samples
-        if (info.ctau != 0.f)
+        if (info.ctau != 0.0)
             continue;
 
         info.name = branch->GetName();

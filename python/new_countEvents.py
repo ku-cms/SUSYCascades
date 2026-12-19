@@ -113,9 +113,25 @@ class EventCount:
         return self.GetPara_NDAS(root_file)
 
     def checkInternalDASCount(self, file):
-        NDAS = self.GetDASCount(file)   
+        NDAS = self.GetDASCount(file)
         Nevent = self.countTotalEvents(file)
-        return NDAS == Nevent
+        is_private = ("PrivateMC" in file) or ("private" in os.path.basename(file).lower())
+        if not is_private:
+            try:
+                rf = ROOT.TFile.Open(file, "READ")
+                if rf and not rf.IsZombie():
+                    p = rf.Get("IsPrivateMC")
+                    if p and hasattr(p, "GetVal") and bool(p.GetVal()):
+                        is_private = True
+                    rf.Close()
+            except Exception:
+                pass
+        if NDAS == 0 and is_private:
+            return Nevent > 0
+        is_llp = ("Higgsino" in file) or ("ctau" in file) or ("LLP" in file)
+        if is_llp:
+            return 0 < Nevent <= NDAS
+        return NDAS == Nevent and Nevent > 0
 
     def getDASDatasetsHelper(self, u_file):
         dataset_dict = {}
@@ -596,7 +612,7 @@ def run():
             for dirpath, _, files in os.walk(directory):
                 for file in files:
                     if file.endswith('.root'):
-                        if event_count.checkInternalDASCount(os.path.join(dirpath, file)): print(os.path.join(dirpath, file),"fails the DAS check!")
+                        if not event_count.checkInternalDASCount(os.path.join(dirpath, file)): print(os.path.join(dirpath, file),"fails the DAS check!")
         # Check that the filetag is set.
         elif not filetag:
             print("You asked to check event count (--eventCount) but did not provide the required option filetag (--filetag FILETAG).")

@@ -1396,3 +1396,54 @@ nominal and up variations are unchanged.
 **Expected output delta.** Affected background datasets (`ST_tW`, `WZTo3LNu`, `ZZTo2L2Nu`, `TTJets_*`, `TTto*`, `ttH*`/`TTH*`, `GluGluH*`, `VH*`/`WplusH*`/`WminusH*`/`ZH*`, Run 3 single-top) receive updated `XSec` and `weight`.
 
 **Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh src/XsecTool.cc`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_xsec_tables` (PASS); full pinned XSDB diff table in `/ospool/cms-user/zflowers/audit_tests/logs/xsec_diff_phase3_3a_vs_master.tsv`.
+
+## Phase 3B — EventCount, ctau Parsing, FilterEff Fallback, and Signed Cascade Charge (`E5`, `F3`)
+
+### E5 — LLP `ctau` Double Parsing, Median `FilterEff` Fallback, and PrivateMC `genWeight`
+
+**Root cause.**
+- `include/NeventTool.hh`: `LLPBranchInfo::ctau` and `ParseLLPBranchName` parsed `ctau` with `std::stoi` into an `int`, truncating displaced branches such as `ctau0p10` to `0` so `InitializeLLPBranches` accepted displaced events as prompt.
+- `src/NeventTool.cc`: `GetFilterEff` fell back to `1.0` whenever a lumiblock was absent from the `FilterEff` tree even for datasets present in the file, over-weighting missing lumiblocks instead of using the dataset median.
+- `src/AnalysisBase.cc`: `GetEventWeight` ignored `genWeight` for PrivateMC (`1./Nevent` instead of `genWeight/Nweight`) even though all 5 `*Private*` `EventCount` ROOT files store real, non-zero `Nweight`.
+
+**Fix.**
+- `include/NeventTool.hh`: changed `LLPBranchInfo::ctau` and `ParseLLPBranchName`'s `ctau` parameter to `double`, replaced `std::stoi` with `std::stod`, and checked `if (info.ctau != 0.0) continue;` in `InitializeLLPBranches`.
+- `src/NeventTool.cc`: computed the per-dataset median efficiency in `Initialize_FE` into `m_Label2FilterEff[label][-1]` (preserving `1.0` fallback for datasets absent from the `FilterEff` file) and counted/logged median fallback uses cleanly in `~NeventTool()`.
+- `src/AnalysisBase.cc`: unified `GetEventWeight` so PrivateMC uses `this->genWeight / m_IndexToNweight[m_SampleIndex]`.
+- `tests/audit/test_e5_llp_and_fe.cc`: added Red->Green ASan+UBSan unit test for `ctau0p10` vs `ctau0p00`, `InitializeLLPBranches`, and median vs absent-dataset `FilterEff` fallback.
+- **Note (deferred input regeneration):** Code-ready only; regeneration of Higgsino LLP `EventCount` and `BtagEff` input ROOT files is deferred to a later production pass (do not mix newly generated Higgsino ntuples with old Higgsino `EventCount` files until regenerated).
+
+**Expected output delta.** Displaced LLP branches (`ctau0p10`, etc.) are now rejected from prompt Higgsino selection; missing lumiblocks in known `FilterEff` datasets receive the dataset median efficiency instead of `1.0`; PrivateMC events use signed `genWeight / Nweight`.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_e5_llp_and_fe` (RED on `master@d3f0e851` -> GREEN after `E5`).
+
+### F3 — True Chunk `NDAS` & `Nweight`, Multi-Run `EventCount` Loop, Signed Cascade Charge, and Skip Empty Trees
+
+**Root cause.**
+- `src/NtupleBase.cc` / `include/NtupleBase.hh`: `NtupleBase::WriteNtuple` never populated `Nweight` (leaving it `0.`), overwrote `NDAS = Nevent` on every mass row (breaking DAS chunk totals when prompt LLP selection filters events), wrote empty `TTree`s with `0` entries, and did not clear `m_masses` / `m_mapNevent` at the end of `WriteNtuple`.
+- `src/MakeEventCount_NANO.C`: only read `chain->GetEntry(0)` from the `Runs` tree (dropping `genEventCount` / `genEventSumw` from entries `1..N-1` in multi-run/multi-file chains) and overwrote `NDAS = Nevent` in multi-mass `EventCount` fills.
+- `src/AnalysisBase.cc` (`GetSampleIndex`) and `src/MakeEventCount_NANO.C`: checked `if (PDGID > 0)` after `PDGID = fabs(GenPart_pdgId[i])`, making `is_plus` unconditionally `false` (whereas `BuildHistograms` already checked the signed `pdgId`).
+
+**Fix.**
+- `include/NtupleBase.hh` & `src/NtupleBase.cc`: added `m_mapNweight`, accumulated `AnalysisBase<Base>::GetGenEventWeight()` per `(Q_MP, Q_MC, SMSFlag)`, wrote `Nweight` and preserved true chunk `NDAS` in row 0 (`NDAS = (i == 0) ? chunkNDAS : 0`, keeping `int` branch type), skipped writing empty `TTree`s (`GetEntries() > 0`), and cleared `m_masses`, `m_mapNevent`, `m_mapNweight` at the end of `WriteNtuple`.
+- `src/MakeEventCount_NANO.C`: looped over all `Runs` entries (`0 .. chain->GetEntries()-1`) summing `genEventCount` and `genEventSumw`, applied row-0 `chunkNDAS` in multi-mass `EventCount` fills, and checked signed `GenPart_pdgId[i] > 0` for `is_plus`.
+- `src/AnalysisBase.cc`: checked signed `this->GenPart_pdgId[i] > 0` for `is_plus` in `GetSampleIndex` (matching `BuildHistograms`).
+- **Note (EventCount regeneration required before production):** Existing `root/EventCount/` files generated under the old code — specifically Higgsino LLP `EventCount` files (which included displaced `ctau` branches and overwritten `NDAS`), SlepSnuCascade `EventCount` files (which had all-negative `is_plus` codes), and any multi-run `EventCount` files produced by `MakeEventCount_NANO.x` — must be regenerated before production physics plots.
+
+**Expected output delta.** Output `EventCount` trees now contain non-zero `Nweight`, `int32` `NDAS` summing to the true chunk DAS count across mass rows, zero empty `TTree`s in ntuples, multi-run `Runs` sums in `MakeEventCount_NANO.x`, and properly signed `is_plus` cascade codes across both `MakeEventCount_NANO.x` and `MakeReducedNtuple_NANO.x`.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (15/15 PASS); `MakeEventCount_NANO.x` smoke test into `/tmp/p3_audit/f3_smoke/`.
+
+---
+
+### F4: Exact CLI flag matching, `Long64_t` event loop counters, and production script fixes
+
+- **Problem:**
+  1. `include/MakeReducedNtupleCLI.hh:95-111` used `std::strncmp(..., "--sys", 5)` (and `strncmp` for other exact boolean flags), causing `--sysJES`/`--sysJER`/`--sysMET`/`--sysMMS`/`--sysEES` to also set `opts.DO_SYS = true`.
+  2. `src/MakeEventCount_NANO.C:158,255-256` used `int` for `NEVENT`, `e`, and `mymod` instead of `Long64_t`.
+  3. `scripts/condor_submit_nano_connect_ntuples.py` had five bugs: `sys.argv(0)` (`TypeError` on `--help` at L268); `--dry-run` wiped real `TARGET` and `OUT_DIR` folders (L416, L696, L704); `BtagEff` `hadd` glob used `extra_EC_str` and a trailing `*` instead of `extra_BTAG_str + _HISTS` (L525); `MIN_JOBS_SUB` scaling recomputed `factor` inside the loop (L682-690); and broken `f"{0}".format(...)` CSV formatting (L811).
+  4. `python/CheckFiles.py:243` added `+resubmitFiles` instead of subtracting `-resubmitFiles` from the Condor job threshold.
+  5. `python/new_countEvents.py:115-118,599` had an inverted `if event_count.checkInternalDASCount(...)` condition and did not handle PrivateMC (`NDAS == 0`) or LLP (`0 < Nevent <= NDAS`) files.
+  6. `scripts/DO_hadd.py:130` and `scripts/DO_hadd_Meta.py:153` passed `target+str(i)` instead of `target+"_"+str(i)+".root"` to `is_target_running(...)`.
+- **Fix:** Switched exact boolean CLI flags in `include/MakeReducedNtupleCLI.hh` to `std::strcmp` (including `--privateMC`); widened `NEVENT`, `e`, and `mymod` to `Long64_t` in `src/MakeEventCount_NANO.C`; fixed all five bugs in `scripts/condor_submit_nano_connect_ntuples.py` (redirecting `TARGET` to `_dryrun/` only when `TARGET` already exists so `era_test.sh` works cleanly while protecting existing targets); fixed the threshold floor in `python/CheckFiles.py`; fixed `checkInternalDASCount` and its inverted caller in `python/new_countEvents.py`; and fixed `is_target_running` arguments in `scripts/DO_hadd.py` and `scripts/DO_hadd_Meta.py`.
+- **Checks:** Red->Green ASan+UBSan `tests/audit/test_a14_cli_args.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `tests/audit/syntax_check.sh`; full `tests/audit/run.sh` (15/15 PASS); `py_compile` on all 5 Python scripts; `--help` usage check; `--dry-run` sentinel safety test; and `new_countEvents.py -t -d` functional test with good, truncated, and PrivateMC ROOT files.
