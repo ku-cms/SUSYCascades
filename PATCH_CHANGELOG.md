@@ -1482,3 +1482,16 @@ nominal and up variations are unchanged.
 - **Fix:** Extracted the pure inline helper `ElectronVIDHelper::minus_iso_hoe` in `include/ElectronVIDHelper.hh`, called directly from `AnalysisBase::minus_iso_hoe`, and tightened the early-return guard from `if (!m_IsRun3) return true;` to `if (!isRun3 && !isUL) return true; // pre-UL only`. Added Red->Green ASan+UBSan unit test `tests/audit/test_c1_minus_iso_hoe.cc` covering pre-UL bypass, Run 2 UL enforcement of all 8 non-Iso/non-H/E shifts (while ignoring shifts `15` and `21`), and Run 3 parity.
 - **Affected eras & expected physics delta:** Only Run 2 UL (`UL16APV`, `UL16`, `UL17`, `UL18`) is affected; pre-UL (bypassed) and all Run 3 eras (`2022`–`2026`, already enforced) are bit-identical. In Run 2 UL, electrons failing the non-Iso/non-H/E VID cuts at `threshold=2` (Bronze/Silver baseline) are rejected, and electrons failing `threshold=4` are demoted from Gold to Silver/Bronze, tightening electron ID quality and reducing fake/mis-ID electrons.
 - **Checks:** Red->Green ASan+UBSan `tests/audit/test_c1_minus_iso_hoe.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (16/16 PASS); `check_header_vs_file.py`; 13-slice `era_test.sh` + `uproot_diff.py` confirming 10/10 Run 3 slices bit-identical; `plot_lepton_id_eff.py` UL vs Run 3 diagnostics.
+
+---
+
+## Phase 5 / `A1.1` — 2026 MC JES + JER Configuration (`fix/jme-a1-2026-jerc`)
+
+- **Problem:** `data/JME/JecConfigAK4.json` wired 2026 Data JES (`Era2026All`, `Summer24Prompt26_V1_DATA_*`) but omitted the `"ApplyOnMC"` block under `"2026"`, causing `Applier::McAK4(..., "2026")` and MC JES/JER uncertainty lookups to throw.
+- **Fix:** Added the complete `"ApplyOnMC"` block under `"2026"` in `data/JME/JecConfigAK4.json` mirroring `"2025"` 1-to-1 against `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-26Prompt-Summer24-NanoAODv15/latest/jet_jerc.json.gz`:
+  - `JesNominal`: `Summer24Prompt26_V1_MC_{L1FastJet,L2Relative}_AK4PFPuppi`
+  - `JerNominal`: `Summer24Prompt26_RunBD_JRV1_MC_{PtResolution,ScaleFactor,SFUncertainty}_AK4PFPuppi` (`Run2026C` is low-PU with 0 runs in the 2026 Golden JSON; `RunBD_JRV1` per JME contact)
+  - `JesUncertaintySet`: 27 `Full` sources (`_2026`), 11 `Reduced` (`Regrouped_*_2026_AK4PFPuppi`), and 1 `Total` (`Summer24Prompt26_V1_MC_Total_AK4PFPuppi`)
+  - `JerUncertaintySet`: 6 `Full` bins (`CMS_res_j_*_2026`) and 1 `Total` (`CMS_res_j_2026`)
+  - Added standalone ASan+UBSan regression test `tests/audit/test_a1_2026_jerc.cc` verifying 2026 Data IOV parity (`Run2026A == Run2026B != Run2026D`), 2025 Data IOV parity (`Run2025B == Run2025C`), and 2026 MC JES/JER nominal + uncertainties + EE-horn rule.
+- **Checks:** Red->Green ASan+UBSan `tests/audit/test_a1_2026_jerc.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (18/18 PASS); `tests/audit/check_header_vs_file.py` (0 mismatches); 13-slice `era_test.sh` + `uproot_diff.py` vs `baseline_master_b7a2160a` (0 diffs across all 13 slices).
