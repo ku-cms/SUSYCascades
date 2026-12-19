@@ -1447,3 +1447,15 @@ nominal and up variations are unchanged.
   6. `scripts/DO_hadd.py:130` and `scripts/DO_hadd_Meta.py:153` passed `target+str(i)` instead of `target+"_"+str(i)+".root"` to `is_target_running(...)`.
 - **Fix:** Switched exact boolean CLI flags in `include/MakeReducedNtupleCLI.hh` to `std::strcmp` (including `--privateMC`); widened `NEVENT`, `e`, and `mymod` to `Long64_t` in `src/MakeEventCount_NANO.C`; fixed all five bugs in `scripts/condor_submit_nano_connect_ntuples.py` (redirecting `TARGET` to `_dryrun/` only when `TARGET` already exists so `era_test.sh` works cleanly while protecting existing targets); fixed the threshold floor in `python/CheckFiles.py`; fixed `checkInternalDASCount` and its inverted caller in `python/new_countEvents.py`; and fixed `is_target_running` arguments in `scripts/DO_hadd.py` and `scripts/DO_hadd_Meta.py`.
 - **Checks:** Red->Green ASan+UBSan `tests/audit/test_a14_cli_args.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `tests/audit/syntax_check.sh`; full `tests/audit/run.sh` (15/15 PASS); `py_compile` on all 5 Python scripts; `--help` usage check; `--dry-run` sentinel safety test; and `new_countEvents.py -t -d` functional test with good, truncated, and PrivateMC ROOT files.
+
+### Phase 4 / `E4`: Remove 4 empty sample lists
+- **Branch**: `fix/p4-e4-empty-lists_E4`
+- **Root cause**: 4 zero-entry sample list files (`samples/NANO/Summer25_130X/GJ_Bin-PTG-100to200_TuneCP5_13p6TeV_amcatnlo-pythia8.txt`, `samples/NANO/Summer25_130X/GJ_Bin-PTG-200to400_TuneCP5_13p6TeV_amcatnlo-pythia8.txt`, `samples/NANO/Summer25_130X/GJ_Bin-PTG-400to600_TuneCP5_13p6TeV_amcatnlo-pythia8.txt`, and `samples/NANO/Lists/Additional_Lists/Autumn18_102X_SMS_FullSim_Quick.list`) had 0 active entries (empty `.txt` / all-comment `.list`) and 0 active references in `samples/NANO/Lists/`.
+- **Confirmed untouched (per Zach)**: legacy `102X` `_ext` lists (0 UL/Run 3 `_ext` filenames), intentional cross-era proxy lists, and minor SM diffs (missing HToTauTau centrally, QCD).
+- **Output delta**: Zero impact on any compiled binary or ntuple (`era_test.sh` unaffected).
+
+### Phase 4 / `E4`: Remove `TZQB-ZtoLL-TtoL-CPV` EFT dataset from Run 3 SM lists
+- **Branch**: `fix/p4-e4-empty-lists_E4`
+- **Root cause**: `TZQB-ZtoLL-TtoL-CPV_TuneCP5_13p6TeV_madgraph-pythia8` is a BSM/EFT dataset that was inadvertently included in Run 3 SM background lists (`Summer22`–`Summer25`).
+- **Fix**: Removed all 6 `samples/NANO/Summer{22,22EE,23,23BPix,24,25}_130X/TZQB-ZtoLL-TtoL-CPV_TuneCP5_13p6TeV_madgraph-pythia8.txt` files and stripped every `TZQB-ZtoLL-TtoL-CPV` reference across all Run 3 `.list` files under `samples/NANO/Lists/` (verified 0 remaining `TZQB` hits under `samples/NANO/`).
+- **Output delta**: Zero impact on any compiled binary or existing `era_test.sh` slices.
