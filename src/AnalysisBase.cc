@@ -2175,7 +2175,7 @@ int AnalysisBase<Base>::GetSampleIndex(){
       if(m_IsCascades && m_IsSMS){
         if (abs(PDGID) % 10000 == 11 || abs(PDGID) % 10000 == 13) {
           has_Slep = true;
-          if (PDGID > 0) is_plus = false;
+          if (this->GenPart_pdgId[i] > 0) is_plus = false;
         } 
         else if (abs(PDGID) % 10000 == 12 || abs(PDGID) % 10000 == 14) {
             has_Snu = true;

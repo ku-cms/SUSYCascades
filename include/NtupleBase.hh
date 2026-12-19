@@ -26,6 +26,7 @@ private:
   // for event count bookkeeping: (Q_MP, Q_MC, SMSFlag)
   std::vector<std::tuple<int,int,int> > m_masses;
   std::map<std::tuple<int,int,int>,double > m_mapNevent;
+  std::map<std::tuple<int,int,int>,double > m_mapNweight;
 
 };
 

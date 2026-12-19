@@ -1416,3 +1416,20 @@ nominal and up variations are unchanged.
 **Expected output delta.** Displaced LLP branches (`ctau0p10`, etc.) are now rejected from prompt Higgsino selection; missing lumiblocks in known `FilterEff` datasets receive the dataset median efficiency instead of `1.0`; PrivateMC events use signed `genWeight / Nweight`.
 
 **Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh test_e5_llp_and_fe` (RED on `master@d3f0e851` -> GREEN after `E5`).
+
+### F3 — True Chunk `NDAS` & `Nweight`, Multi-Run `EventCount` Loop, Signed Cascade Charge, and Skip Empty Trees
+
+**Root cause.**
+- `src/NtupleBase.cc` / `include/NtupleBase.hh`: `NtupleBase::WriteNtuple` never populated `Nweight` (leaving it `0.`), overwrote `NDAS = Nevent` on every mass row (breaking DAS chunk totals when prompt LLP selection filters events), wrote empty `TTree`s with `0` entries, and did not clear `m_masses` / `m_mapNevent` at the end of `WriteNtuple`.
+- `src/MakeEventCount_NANO.C`: only read `chain->GetEntry(0)` from the `Runs` tree (dropping `genEventCount` / `genEventSumw` from entries `1..N-1` in multi-run/multi-file chains) and overwrote `NDAS = Nevent` in multi-mass `EventCount` fills.
+- `src/AnalysisBase.cc` (`GetSampleIndex`) and `src/MakeEventCount_NANO.C`: checked `if (PDGID > 0)` after `PDGID = fabs(GenPart_pdgId[i])`, making `is_plus` unconditionally `false` (whereas `BuildHistograms` already checked the signed `pdgId`).
+
+**Fix.**
+- `include/NtupleBase.hh` & `src/NtupleBase.cc`: added `m_mapNweight`, accumulated `AnalysisBase<Base>::GetGenEventWeight()` per `(Q_MP, Q_MC, SMSFlag)`, wrote `Nweight` and preserved true chunk `NDAS` in row 0 (`NDAS = (i == 0) ? chunkNDAS : 0`, keeping `int` branch type), skipped writing empty `TTree`s (`GetEntries() > 0`), and cleared `m_masses`, `m_mapNevent`, `m_mapNweight` at the end of `WriteNtuple`.
+- `src/MakeEventCount_NANO.C`: looped over all `Runs` entries (`0 .. chain->GetEntries()-1`) summing `genEventCount` and `genEventSumw`, applied row-0 `chunkNDAS` in multi-mass `EventCount` fills, and checked signed `GenPart_pdgId[i] > 0` for `is_plus`.
+- `src/AnalysisBase.cc`: checked signed `this->GenPart_pdgId[i] > 0` for `is_plus` in `GetSampleIndex` (matching `BuildHistograms`).
+- **Note (EventCount regeneration required before production):** Existing `root/EventCount/` files generated under the old code — specifically Higgsino LLP `EventCount` files (which included displaced `ctau` branches and overwritten `NDAS`), SlepSnuCascade `EventCount` files (which had all-negative `is_plus` codes), and any multi-run `EventCount` files produced by `MakeEventCount_NANO.x` — must be regenerated before production physics plots.
+
+**Expected output delta.** Output `EventCount` trees now contain non-zero `Nweight`, `int32` `NDAS` summing to the true chunk DAS count across mass rows, zero empty `TTree`s in ntuples, multi-run `Runs` sums in `MakeEventCount_NANO.x`, and properly signed `is_plus` cascade codes across both `MakeEventCount_NANO.x` and `MakeReducedNtuple_NANO.x`.
+
+**Verification.** `make clean && make cmssw -j 8` (0 errors, 0 new warnings); `bash tests/audit/syntax_check.sh`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (15/15 PASS); `MakeEventCount_NANO.x` smoke test into `/tmp/p3_audit/f3_smoke/`.
