@@ -101,13 +101,64 @@ int main() {
     ++nfail;
   }
 
+  // Monotonicity + [0, 1] check across ALL 42 active (Nele, year, isData) curves
+  // (21 data curves via Get_EFF_JSON and 21 bkg curves via eff_data / Get_SF_JSON).
+  int n_mono_curves = 0;
+  for (int year : years) {
+    for (int nele : neles) {
+      double prev_data = -1.0;
+      double prev_bkg  = -1.0;
+      for (double met : mets) {
+        double eff_data = tool.Get_EFF_JSON(met, year, nele, 0);
+        double sf       = tool.Get_SF_JSON(met, year, nele, 0);
+        double eff_bkg  = (sf > 0.0) ? (eff_data / sf) : -1.0;
+        if (!std::isfinite(eff_data) || eff_data < 0.0 || eff_data > 1.0) {
+          if (nfail < 20)
+            std::printf("FAIL: data curve (year=%d, Nele=%d) MET=%.1f eff=%.6f out of [0,1]\n",
+                        year, nele, met, eff_data);
+          ++nfail;
+        }
+        if (!std::isfinite(eff_bkg) || eff_bkg < 0.0 || eff_bkg > 1.0 + 1e-9) {
+          if (nfail < 20)
+            std::printf("FAIL: bkg curve (year=%d, Nele=%d) MET=%.1f eff=%.6f out of [0,1]\n",
+                        year, nele, met, eff_bkg);
+          ++nfail;
+        }
+        if (prev_data >= 0.0 && eff_data < prev_data - 1e-9) {
+          if (nfail < 20)
+            std::printf("FAIL: non-monotonic data curve (year=%d, Nele=%d) at MET=%.1f: %.6f < prev %.6f\n",
+                        year, nele, met, eff_data, prev_data);
+          ++nfail;
+        }
+        if (prev_bkg >= 0.0 && eff_bkg < prev_bkg - 1e-9) {
+          if (nfail < 20)
+            std::printf("FAIL: non-monotonic bkg curve (year=%d, Nele=%d) at MET=%.1f: %.6f < prev %.6f\n",
+                        year, nele, met, eff_bkg, prev_bkg);
+          ++nfail;
+        }
+        prev_data = eff_data;
+        prev_bkg  = eff_bkg;
+      }
+      n_mono_curves += 2;
+    }
+  }
+
+  // Explicit regression check for Electron0__data_2018 (failed fDGauss -> fGauss fallback)
+  double eff_2018_e0_300  = tool.Get_EFF_JSON(300.0, 2018, 0, 0);
+  double eff_2018_e0_1000 = tool.Get_EFF_JSON(1000.0, 2018, 0, 0);
+  if (eff_2018_e0_1000 < eff_2018_e0_300) {
+    std::printf("FAIL: Electron0__data_2018 non-monotonic: eff(1000)=%.6f < eff(300)=%.6f\n",
+                eff_2018_e0_1000, eff_2018_e0_300);
+    ++nfail;
+  }
+
   if (nfail > 0) {
     std::printf("FAIL: test_trig01_met_trigger (%d failures out of %d eff checks; eff_2016_500=%.6f eff_2016_1000=%.6f eff_2018_200=%.6f)\n",
                 nfail, nchecks, eff_500, eff_1000, eff_2018_norm);
     return 1;
   }
 
-  std::printf("test_trig01_met_trigger: PASS (%d eff checks, eff_2016_500=%.6f, eff_2016_1000=%.6f, eff_2018_200=%.6f, sf_gt_1=%d)\n",
-              nchecks, eff_500, eff_1000, eff_2018_norm, n_sf_gt_1);
+  std::printf("test_trig01_met_trigger: PASS (%d eff checks, %d monotonic curves, eff_2016_500=%.6f, eff_2016_1000=%.6f, eff_2018_e0_300=%.6f, eff_2018_e0_1000=%.6f, eff_2018_200=%.6f, sf_gt_1=%d)\n",
+              nchecks, n_mono_curves, eff_500, eff_1000, eff_2018_e0_300, eff_2018_e0_1000, eff_2018_norm, n_sf_gt_1);
   return 0;
 }
