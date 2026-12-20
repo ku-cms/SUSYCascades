@@ -35,6 +35,10 @@ public:
   void SetupJVM(const JvmConfigReader::Jvm& jvm);
   bool JetInJVM(const double& pt, const double& eta, const double& phi, const int& jetID, const double& ChEmEF, const double& NeEmEF) const;
 
+  void SetupPUJetID(const std::string& jmarJsonPath);
+  bool IsPUJetIDEnabled() const { return m_PuIdEnabled; }
+  double GetPUJetIDSF(double eta, double pt, const std::string& syst = "nom", const std::string& wp = "L") const;
+
   // JER based on https://github.com/cms-nanoAOD/nanoAOD-tools/blob/master/python/postprocessing/modules/jme/jetmetUncertainties.py
   // with values taken from https://twiki.cern.ch/twiki/bin/viewauth/CMS/JetResolution 
   // and https://github.com/cms-jet/JRDatabase/tree/master/textFiles
@@ -58,6 +62,10 @@ private:
 
   bool m_JvmEnabled{false};
   std::unique_ptr<JvmApplication::VetoChecker> m_JvmChecker{nullptr};
+
+  bool m_PuIdEnabled{false};
+  std::unique_ptr<correction::CorrectionSet> m_PuIdCset{nullptr};
+  correction::Correction::Ref m_PuIdCorr{nullptr};
 };
 
 #endif

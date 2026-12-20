@@ -54,6 +54,10 @@ private:
   double m_BtagLFSFweight_uncorr_up;
   double m_BtagLFSFweight_uncorr_down;
 
+  double m_PUJetIDSFweight;
+  double m_PUJetIDSFweight_up;
+  double m_PUJetIDSFweight_down;
+
   // new LepSF here
   double m_elBLP_over_COL_SFweight;
   double m_elBLP_over_COL_SFweight_up;

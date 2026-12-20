@@ -216,6 +216,7 @@ protected:
   virtual double GetMuFWeight(int updown = 0);
   virtual double GetMuRWeight(int updown = 0);
   virtual double GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown = 0, ParticleIDType tag = kMedium, bool uncorrelated = false);
+  virtual double GetPUJetIDSFWeight(const ParticleList& leptons, int updown = 0);
 
   // new LepSF here
   virtual double Get_El_BLP_over_COL(const ParticleList& els, int updown = 0);
@@ -308,6 +309,14 @@ private:
   LepSFToolCascades   m_LepSFToolCascades; //new LepSF here
   LepSFTool_FastSim   m_LepSFToolFastSim; //new LepSF FASTSIM here
   JMETool             m_JMETool;
+  struct PuidJetCandidate {
+    double pt;
+    double eta;
+    double phi;
+    bool genMatched;
+    bool passPuId;
+  };
+  std::vector<PuidJetCandidate> m_PuidCandidates;
   SystematicsTool     m_SysTool;
   METTriggerTool      m_METTriggerTool;
   PrefireTool         m_PrefireTool;

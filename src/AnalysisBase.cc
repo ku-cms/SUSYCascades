@@ -3,6 +3,8 @@
 #include <stdexcept>
 
 #include "AnalysisBase.hh"
+#include "PuidHelper.hh"
+#include <TVector2.h>
 #include "ElectronVIDHelper.hh"
 #include "ParticleList.hh"
 #include "TMatrixDSym.h"
@@ -692,6 +694,12 @@ void AnalysisBase<Base>::AddJMEFolder(const std::string& jmefold) {
     m_cset_METPhi = correction::CorrectionSet::from_file(METPhi_file);
     m_jmeYearKey = getJMEYearKey();
     m_JMEera = getJMEDataEra();
+    if (m_year < 2019 && m_IsUL) {
+      const std::string jmarPath = PuidHelper::JmarJsonPathForYear(use_jmefold, m_year, m_IsAPV);
+      if (!jmarPath.empty()) {
+        m_JMETool.SetupPUJetID(jmarPath);
+      }
+    }
     if (m_year >= 2022 || (m_year < 2019 && m_IsUL)) {
       // Run 3 and Run 2 UL analyses require a configured jet veto map.
       auto jvm = JvmConfigReader::getJvmForYear(m_jmeYearKey);
@@ -972,6 +980,34 @@ bool AnalysisBase<Base>::IsHEM(Particle part){
 template <class Base>
 double AnalysisBase<Base>::GetBtagSFWeight(const ParticleList& jets, bool HForLF, int updown, ParticleIDType tag, bool /*uncorrelated*/){
   return 1;
+}
+
+template <class Base>
+double AnalysisBase<Base>::GetPUJetIDSFWeight(const ParticleList& leptons, int updown){
+  if (m_IsData || m_IsFastSim || !(m_year < 2019 && m_IsUL) ||
+      CurrentSystematic().IsNoPUID() || !m_JMETool.IsPUJetIDEnabled()) {
+    return 1.0;
+  }
+  const std::string syst = (updown > 0) ? "up" : ((updown < 0) ? "down" : "nom");
+  double weight = 1.0;
+  for (const auto& cand : m_PuidCandidates) {
+    if (!cand.genMatched) continue;
+    if (!(cand.pt >= 20.0 && cand.pt < 50.0 && std::fabs(cand.eta) <= 2.4)) continue;
+    bool overlapsLep = false;
+    for (const auto& lep : leptons) {
+      const double dEta = cand.eta - lep.Eta();
+      const double dPhi = TVector2::Phi_mpi_pi(cand.phi - lep.Phi());
+      if (std::hypot(dEta, dPhi) < 0.2) {
+        overlapsLep = true;
+        break;
+      }
+    }
+    if (overlapsLep) continue;
+    const double sf = m_JMETool.GetPUJetIDSF(cand.eta, cand.pt, syst, "L");
+    const double mcEff = cand.passPuId ? 1.0 : m_JMETool.GetPUJetIDSF(cand.eta, cand.pt, "MCEff", "L");
+    weight *= PuidHelper::Method1aJetFactor(cand.passPuId, sf, mcEff);
+  }
+  return weight;
 }
 
 template <class Base>
@@ -4412,6 +4448,7 @@ void AnalysisBase<NANOULBase>::ApplyMETPhiCorrections(TLorentzVector &metOut, in
 template <>
 ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
   ParticleList list;
+  if (id > 0) m_PuidCandidates.clear();
   int Njet = nJet;
 
   // Current systematic label + cache key (yearKey|label)
@@ -4564,6 +4601,17 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
       if (!hasPFMuon &&
           m_JMETool.JetInJVM(jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_jetId[i], Jet_chEmEF[i], Jet_neEmEF[i]))
         continue;
+    }
+
+    // A4: Run 2 UL CHS Pileup Jet ID (Loose WP for pT < 50 GeV, Data & FullSim MC only)
+    if (id > 0 && m_year < 2019 && m_IsUL && !m_IsFastSim && !CurrentSystematic().IsNoPUID()) {
+      const bool passPuId = PuidHelper::PassesRun2ULPuId(m_year, Jet_puId[i], jet.Pt(), 'L');
+      if (!m_IsData) {
+        const int genIdx = Jet_genJetIdx[i];
+        const bool genMatched = (genIdx >= 0 && static_cast<UInt_t>(genIdx) < static_cast<UInt_t>(nGenJet));
+        m_PuidCandidates.push_back({jet.Pt(), jet.Eta(), jet.Phi(), genMatched, passPuId});
+      }
+      if (!passPuId) continue;
     }
 
     // ensure jet meta-info filled for data & MC

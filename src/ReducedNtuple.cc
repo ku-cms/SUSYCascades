@@ -281,6 +281,9 @@ TTree* ReducedNtuple<Base>::InitOutputTree(const string& sample, bool do_slim, b
   tree->Branch("BtagLFSFweight_down", &m_BtagLFSFweight_down);
   tree->Branch("BtagLFSFweight_uncorr_up", &m_BtagLFSFweight_uncorr_up);
   tree->Branch("BtagLFSFweight_uncorr_down", &m_BtagLFSFweight_uncorr_down);
+  tree->Branch("PUJetIDSFweight", &m_PUJetIDSFweight);
+  tree->Branch("PUJetIDSFweight_up", &m_PUJetIDSFweight_up);
+  tree->Branch("PUJetIDSFweight_down", &m_PUJetIDSFweight_down);
 
   // new LepSF here
   tree->Branch("elBLP_over_COL_SFweight",      &m_elBLP_over_COL_SFweight);
@@ -915,6 +918,10 @@ TTree* ReducedNtuple<Base>::InitOutputTree(const string& sample, bool do_slim, b
 
 template <class Base>
 void ReducedNtuple<Base>::ClearVariables(){
+
+  m_PUJetIDSFweight = 1.;
+  m_PUJetIDSFweight_up = 1.;
+  m_PUJetIDSFweight_down = 1.;
 
   m_event_skipped = false;
   m_SMSFlag = 0;
@@ -2300,6 +2307,9 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_BtagLFSFweight_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, -1, kMedium, false);
     m_BtagLFSFweight_uncorr_up = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, 1, kMedium, true);
     m_BtagLFSFweight_uncorr_down = AnalysisBase<Base>::GetBtagSFWeight(BtagJets, false, -1, kMedium, true);
+    m_PUJetIDSFweight = AnalysisBase<Base>::GetPUJetIDSFWeight(Leptons, 0);
+    m_PUJetIDSFweight_up = AnalysisBase<Base>::GetPUJetIDSFWeight(Leptons, 1);
+    m_PUJetIDSFweight_down = AnalysisBase<Base>::GetPUJetIDSFWeight(Leptons, -1);
 
     m_MetTrigSFweight = AnalysisBase<Base>::GetMETTriggerSFWeight(m_MET, m_HT_eta5, m_Nele+m_Nlele, m_Nmu, 0);
     m_MetTrigSFweight_up = AnalysisBase<Base>::GetMETTriggerSFWeight(m_MET, m_HT_eta5, m_Nele+m_Nlele, m_Nmu, 1);
@@ -2362,6 +2372,9 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
     m_BtagLFSFweight_down = 1;
     m_BtagLFSFweight_uncorr_up = 1;
     m_BtagLFSFweight_uncorr_down = 1;
+    m_PUJetIDSFweight = 1.;
+    m_PUJetIDSFweight_up = 1.;
+    m_PUJetIDSFweight_down = 1.;
     m_elIDSFweight = 1;
     m_elIDSFweight_up = 1;
     m_elIDSFweight_down = 1;
