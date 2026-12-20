@@ -116,6 +116,7 @@ public:
   virtual int GetNpartons();
 
   virtual bool PassEventFilter();
+  virtual bool PassEcalBadCalibFilter() { return true; }
   virtual bool FastSimEventVeto(const ParticleList& GenJets);
   virtual double EGvalue(int jetIndex, int updown);
   virtual double GetPrefireWeight(int updown);

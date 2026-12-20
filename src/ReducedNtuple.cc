@@ -397,6 +397,7 @@ TTree* ReducedNtuple<Base>::InitOutputTree(const string& sample, bool do_slim, b
   tree->Branch("MetTrigSFCurveIndex", &m_MetTrigSFCurveIndex);
 
   tree->Branch("EventFilter", &m_EventFilter);
+  tree->Branch("Flag_ecalBadCalibFilter", &m_Flag_ecalBadCalibFilter);
   tree->Branch("PassesJVM", &m_PassesJVM);
   tree->Branch("FastSimEventVeto", &m_FastSimEventVeto);
   tree->Branch("PrefireWeight", &m_PrefireWeight);
@@ -1012,6 +1013,7 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
   AnalysisBase<Base>::SetSystematic(sys);
 
   m_EventFilter = AnalysisBase<Base>::PassEventFilter();
+  m_Flag_ecalBadCalibFilter = AnalysisBase<Base>::PassEcalBadCalibFilter();
 
   if(AnalysisBase<Base>::IsData())
     if(!AnalysisBase<Base>::IsGoodEvent())

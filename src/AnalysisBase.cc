@@ -4119,10 +4119,14 @@ bool AnalysisBase<NANOULBase>::PassEventFilter(){
       Flag_EcalDeadCellTriggerPrimitiveFilter &&
       Flag_BadPFMuonFilter &&
       Flag_BadPFMuonDzFilter &&
-      Flag_eeBadScFilter && 
-      Flag_ecalBadCalibFilter;
+      Flag_eeBadScFilter;
   }
   return true;
+}
+
+template <>
+bool AnalysisBase<NANOULBase>::PassEcalBadCalibFilter(){
+  return Flag_ecalBadCalibFilter;
 }
 
 template <>
@@ -4660,7 +4664,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
 
     // Run 2 UL jet-level veto map (A3): veto individual jets (not the event),
     // leaving jetsForMet/MET untouched; skipped for KUAnalysis_NoJVM tree.
-    if (m_year < 2019 && m_IsUL && !CurrentSystematic().IsNoJVM() && m_JMETool.IsJVMEnabled()) {
+    if (id > 0 && m_year < 2019 && m_IsUL && !CurrentSystematic().IsNoJVM() && m_JMETool.IsJVMEnabled()) {
       bool hasPFMuon = false;
       const int nMu = static_cast<int>(this->nMuon);
       for (int m = 0; m < nMu; ++m) {
@@ -5034,8 +5038,12 @@ bool AnalysisBase<NANORun3>::PassEventFilter(){
    Flag_BadPFMuonFilter && 
    Flag_BadPFMuonDzFilter && 
    Flag_hfNoisyHitsFilter && 
-   Flag_eeBadScFilter && 
-   Flag_ecalBadCalibFilter;
+   Flag_eeBadScFilter;
+}
+
+template <>
+bool AnalysisBase<NANORun3>::PassEcalBadCalibFilter(){
+  return Flag_ecalBadCalibFilter;
 }
 
 template <>

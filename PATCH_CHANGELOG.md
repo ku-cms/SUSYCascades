@@ -1554,3 +1554,25 @@ nominal and up variations are unchanged.
   - Appended `CorrT1METJet_*` (after `0..nAk4Jets-1` to preserve reco-jet `jerFactor` index alignment) to `jetsForMet`/`jersForMet` in both `AnalysisBase<NANOULBase>::GetJetsMET` (with FastSim L1/L2 overrides when `useFastSimJec` is active) and `AnalysisBase<NANORun3>::GetJetsMET`, matching MC `CorrT1METJet` to the closest `GenJet` within `dR < 0.2` for hybrid JER propagation.
   - Added Red->Green ASan+UBSan regression test `tests/audit/test_b2_corrt1metjet.cc`.
 - **Checks:** Red->Green ASan+UBSan `tests/audit/test_b2_corrt1metjet.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; `check_header_vs_file.py` (0 TYPE / 0 COUNT mismatches on UL18, UL16APV, Summer22, Summer24); full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (22/22 PASS); 13-slice `era_test.sh` + UL18/Summer24 FastSim + MET physics diagnostics vs `baseline_master_94e5ff05`.
+
+---
+
+### B3 — Add Single-Pass `MET_NoJER` and `MET_NoJER_phi` Branches (`fix/jme-b3-b4-met-nojer-ecalcalib`)
+
+- **Problem:** `ReducedNtuple` stored only JER-propagated Type-1 `MET` / `MET_phi`, preventing direct JME closure comparisons of pre-JER vs. post-JER MET propagation on MC.
+- **Fix:**
+  - Extended `JecApplication::Applier::correctedMet` and `JMETool::GetCorrectedMET` with an optional trailing `TLorentzVector* metNoJerOut = nullptr` parameter that accumulates the pre-JER Type-1 MET (`ptCorrNoJer > 15.0`, `|eta| < 5.2`, `emEF < 0.9`, subtracting `ptCorrNoJer - ptCorrL1`) in a single pass over `jetsForMet` with zero extra `correctionlib` calls.
+  - Stored `m_MET_NoJER` in `AnalysisBase` (`GetMETNoJER()`), propagating identical `METUncer_UnClust` and `METUncer_GenMET` shifts, guarding `NANORun3::GetJetsMET` with `if (!forJVM)` so the Run 3 JVM pass never overwrites `m_MET_NoJER`, and setting `m_MET_NoJER = MET` in legacy `SUSYNANOBase`.
+  - Branched `MET_NoJER` and `MET_NoJER_phi` unconditionally alongside `MET` / `MET_phi` in `ReducedNtuple` (both `--slim` and non-slim, nominal and sys trees).
+  - Added Red->Green ASan+UBSan regression test `tests/audit/test_b3_met_nojer.cc`.
+
+---
+
+### B4 & A3×B7 — Factor `Flag_ecalBadCalibFilter` into Standalone Branch + `id > 0` Guard on Run 2 UL JVM (`fix/jme-b3-b4-met-nojer-ecalcalib`)
+
+- **Problem:** `Flag_ecalBadCalibFilter` was hardcoded inside `EventFilter` for 2017–2018 and Run 3 (preventing independent downstream toggling per JME recommendations), and A3's Run 2 UL jet-level veto map ran on `id == 0` (`Jets_noID`), masking 2018 `hem1516` jets from `HEM_Veto` on `KUAnalysis`.
+- **Fix:**
+  - Removed `Flag_ecalBadCalibFilter` from `AnalysisBase<NANOULBase>::PassEventFilter()` (`2017`–`2018`) and `AnalysisBase<NANORun3>::PassEventFilter()` (`Run 3`), added `PassEcalBadCalibFilter()` returning `Flag_ecalBadCalibFilter` on both `NANOULBase` and `NANORun3`, and branched `Flag_ecalBadCalibFilter` unconditionally next to `EventFilter` in `ReducedNtuple` (lossless factorization: `EventFilter && Flag_ecalBadCalibFilter` reproduces pre-B4 `EventFilter` 100%).
+  - Added `id > 0 &&` to A3's Run 2 UL JVM jet veto in `AnalysisBase<NANOULBase>::GetJetsMET` so `Jets_noID` / `HEM_Veto` stays identical between `KUAnalysis` and `KUAnalysis_NoJVM`.
+  - Added Red->Green ASan+UBSan regression test `tests/audit/test_b4_ecalbadcalib.cc`.
+- **Checks:** Red->Green ASan+UBSan `test_b3_met_nojer` & `test_b4_ecalbadcalib`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `syntax_check.sh`; `check_header_vs_file.py` (0/0 mismatches); full `tests/audit/run.sh` (24/24 PASS); 13-slice `era_test.sh` + UL18/Summer24 FastSim + full parity & MET_NoJER diagnostics vs `baseline_master_08485a1f`.

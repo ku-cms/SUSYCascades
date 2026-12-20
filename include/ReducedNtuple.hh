@@ -224,6 +224,7 @@ private:
   bool m_leadSjet_Pt45;
   
   bool m_EventFilter;
+  bool m_Flag_ecalBadCalibFilter;
   bool m_FastSimEventVeto;
   bool m_PassesJVM;
 
