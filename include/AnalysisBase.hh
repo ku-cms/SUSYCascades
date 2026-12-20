@@ -160,6 +160,7 @@ public:
   virtual ParticleList GetTaus();
 
   virtual TVector3 GetAltMET();
+  virtual TVector3 GetMETNoJER() const { return m_MET_NoJER; }
   
   virtual double Get_LHE_HT();
   virtual double Get_LHE_HTIncoming();
@@ -273,6 +274,7 @@ protected:
   string m_DataSet;
   string m_FileTag;
   int m_year;
+  TVector3 m_MET_NoJER;
   bool m_IsAPV = false;
   bool m_IsUL = false;
   bool m_IsEE = false;

@@ -438,6 +438,8 @@ TTree* ReducedNtuple<Base>::InitOutputTree(const string& sample, bool do_slim, b
 
   tree->Branch("MET", &m_MET);
   tree->Branch("MET_phi", &m_MET_phi);
+  tree->Branch("MET_NoJER", &m_MET_NoJER);
+  tree->Branch("MET_NoJER_phi", &m_MET_NoJER_phi);
 
   tree->Branch("leadSjet_Pt45", &m_leadSjet_Pt45);
 
@@ -2269,6 +2271,9 @@ void ReducedNtuple<Base>::FillOutputTree(TTree* tree, const Systematic& sys, boo
   
   m_MET     = ETMiss.Pt();
   m_MET_phi = ETMiss.Phi();
+  TVector3 ETMiss_NoJER = AnalysisBase<Base>::GetMETNoJER();
+  m_MET_NoJER     = ETMiss_NoJER.Pt();
+  m_MET_NoJER_phi = ETMiss_NoJER.Phi();
 
   if(!AnalysisBase<Base>::IsData()){
     m_weight = AnalysisBase<Base>::GetEventWeight();

@@ -202,6 +202,8 @@ private:
   
   double m_MET;
   double m_MET_phi;
+  double m_MET_NoJER;
+  double m_MET_NoJER_phi;
 
   double m_altMET;
   double m_altMET_phi;

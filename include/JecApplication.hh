@@ -156,7 +156,8 @@ public:
                                 const std::vector<JetForMet>& jets,
                                 const std::vector<JerInputs>& jers, // same size for MC
                                 double rhoForJets,
-                                const SystematicOptions& syst = {}) const;
+                                const SystematicOptions& syst = {},
+                                TLorentzVector* metNoJerOut = nullptr) const;
 
 private:
     explicit Applier(JecConfigReader::JecConfig& cfg, JecContext ctx)

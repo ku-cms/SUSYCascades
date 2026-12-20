@@ -231,9 +231,12 @@ TLorentzVector Applier::correctedMet(const MetInputs& met,
                                      const std::vector<JetForMet>& jets,
                                      const std::vector<JerInputs>& jers,
                                      double rhoForJets,
-                                     const SystematicOptions& syst) const {
+                                     const SystematicOptions& syst,
+                                     TLorentzVector* metNoJerOut) const {
     double metPx = met.metPt * std::cos(met.metPhi);
     double metPy = met.metPt * std::sin(met.metPhi);
+    double metNoJerPx = metPx;
+    double metNoJerPy = metPy;
     dbg(ctx_.isDebug, "====> MET start: pt=" + std::to_string(met.metPt) +
                       ", phi=" + std::to_string(met.metPhi));
 
@@ -307,6 +310,18 @@ TLorentzVector Applier::correctedMet(const MetInputs& met,
                               ", ptAfterJESsyst=" + std::to_string(ptCorr));
         }
 
+        // --- Pre-JER Type-1 MET accumulation (B3 single-pass) ---
+        if (metNoJerOut != nullptr) {
+            const bool passSelNoJer = (ptCorr > 15.0 &&
+                                       std::abs(v.eta) < 5.2 &&
+                                       (v.chEmEf + v.neEmEf) < 0.9);
+            if (passSelNoJer) {
+                const double dptNoJer = (ptCorr - ptCorrL1);
+                metNoJerPx -= dptNoJer * std::cos(v.phi);
+                metNoJerPy -= dptNoJer * std::sin(v.phi);
+            }
+        }
+
         // --- JER (MC only) ---
         if (!ctx_.isData) {
             double sJer = v.jerFactor;
@@ -340,6 +355,11 @@ TLorentzVector Applier::correctedMet(const MetInputs& met,
     const double metPhi = std::atan2(metPy, metPx);
     dbg(ctx_.isDebug, "====> MET final: pt=" + std::to_string(metPt) +
                       ", phi=" + std::to_string(metPhi));
+
+    if (metNoJerOut != nullptr) {
+        metNoJerOut->SetPtEtaPhiM(std::hypot(metNoJerPx, metNoJerPy), 0.0,
+                                  std::atan2(metNoJerPy, metNoJerPx), 0.0);
+    }
 
     TLorentzVector p4; p4.SetPtEtaPhiM(metPt, 0.0, metPhi, 0.0);
     return p4;
