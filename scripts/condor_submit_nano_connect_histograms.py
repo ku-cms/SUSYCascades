@@ -331,8 +331,13 @@ if __name__ == "__main__":
     
     # create and organize output folders
     TARGET = RUN_DIR+"/"+NAME+"_HISTS/"
-    if not COUNT:
+    if DRY_RUN and os.path.exists(TARGET):
+        TARGET = RUN_DIR+"/"+NAME+"_HISTS_dryrun/"
+        print(f"[DRY_RUN] Existing target preserved; writing dry-run files to {TARGET}")
+    if not COUNT and not DRY_RUN:
         os.system("rm -rf "+TARGET)
+        os.system("mkdir -p "+TARGET)
+    elif not COUNT and DRY_RUN:
         os.system("mkdir -p "+TARGET)
     listdir = TARGET+"list/"
     srcdir  = TARGET+"src/"

@@ -301,10 +301,77 @@ def test_hist_checkfiles():
         assert len(re.findall(r"(?:^|\s)-t\s", line)) <= 1, f"hist_checkfiles.sh:{lineno}: duplicate -t"
 
 
+def test_dryrun_preserves_existing_target():
+    env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ds_txt = os.path.join(tmp, "DummyDataset.txt")
+        with open(ds_txt, "w") as fh:
+            fh.write("root://cmseos.fnal.gov//store/user/dummy/Summer24_130X/DummyDataset.root\n")
+
+        list_path = os.path.join(tmp, "Summer24_130X_DryRunTest.list")
+        with open(list_path, "w") as fh:
+            fh.write(ds_txt + "\n")
+
+        # Pre-create existing TARGET dirs with sentinel files
+        ec_target = os.path.join(tmp, "Summer24_130X_DryRunTest_EventCount")
+        ec_sentinel = os.path.join(ec_target, "sentinel.txt")
+        os.makedirs(ec_target)
+        with open(ec_sentinel, "w") as fh:
+            fh.write("keep-ec\n")
+
+        hist_target = os.path.join(tmp, "Summer24_130X_DryRunTest_HISTS")
+        hist_sentinel = os.path.join(hist_target, "sentinel.txt")
+        os.makedirs(hist_target)
+        with open(hist_sentinel, "w") as fh:
+            fh.write("keep-hist\n")
+
+        run_env = env.copy()
+        run_env["PWD"] = tmp
+
+        ec_proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(REPO_ROOT, "scripts", "condor_submit_nano_cmslpc_eventCount.py"),
+                "--connect",
+                "-list", list_path,
+                "--dry-run",
+            ],
+            cwd=REPO_ROOT,
+            env=run_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        assert ec_proc.returncode == 0, f"EventCount --dry-run failed: {ec_proc.stderr}\n{ec_proc.stdout}"
+        assert os.path.isfile(ec_sentinel), "EventCount --dry-run deleted existing TARGET dir!"
+        assert os.path.isdir(ec_target + "_dryrun"), "EventCount --dry-run did not redirect to _dryrun dir"
+
+        hist_proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(REPO_ROOT, "scripts", "condor_submit_nano_connect_histograms.py"),
+                "--force",
+                "-list", list_path,
+                "--dry-run",
+            ],
+            cwd=REPO_ROOT,
+            env=run_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        assert hist_proc.returncode == 0, f"Histograms --dry-run failed: {hist_proc.stderr}\n{hist_proc.stdout}"
+        assert os.path.isfile(hist_sentinel), "Histograms --dry-run deleted existing TARGET dir!"
+        assert os.path.isdir(hist_target + "_dryrun"), "Histograms --dry-run did not redirect to _dryrun dir"
+
+
 if __name__ == "__main__":
     test_shell_wrappers_and_lists()
     test_help_cli()
     test_hadd_dryrun()
     test_hadd_glob_deduplication()
     test_hist_checkfiles()
-    print("test_preprocessing_submitters: PASS (all 5 test groups)")
+    test_dryrun_preserves_existing_target()
+    print("test_preprocessing_submitters: PASS (all 6 test groups)")

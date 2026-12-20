@@ -310,8 +310,14 @@ if __name__ == "__main__":
         
     # create and organize output folders
     TARGET  = RUN_DIR+"/"+NAME+"/"
-    os.system("rm -rf "+TARGET)
-    os.system("mkdir -p "+TARGET)
+    if DRY_RUN and os.path.exists(TARGET):
+        TARGET = RUN_DIR+"/"+NAME+"_dryrun/"
+        print(f"[DRY_RUN] Existing target preserved; writing dry-run files to {TARGET}")
+    if not DRY_RUN:
+        os.system("rm -rf "+TARGET)
+        os.system("mkdir -p "+TARGET)
+    else:
+        os.system("mkdir -p "+TARGET)
     listdir = TARGET+"list/"
     srcdir  = TARGET+"src/"
     logdir  = TARGET+"log/"
