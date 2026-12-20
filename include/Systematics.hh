@@ -30,6 +30,7 @@ public:
   bool IsDefault() const;
   bool IsNoJVM() const;
   bool IsNoPUID() const;
+  bool IsFullSimJEC() const;
   bool operator !() const { return IsDefault(); }
 
   bool IsSame(const string& label) const;
@@ -51,6 +52,7 @@ public:
   static Systematic& Default();
   static Systematic& NoJVM();
   static Systematic& NoPUID();
+  static Systematic& FullSimJEC();
     
 private:
   std::string m_Label;
@@ -59,6 +61,7 @@ private:
   static Systematic m_Default;
   static Systematic m_NoJVM;
   static Systematic m_NoPUID;
+  static Systematic m_FullSimJEC;
 };
 
 ///////////////////////////////////////////

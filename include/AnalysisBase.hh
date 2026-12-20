@@ -196,6 +196,8 @@ public:
   bool IsPrivateMC(){ return m_IsPrivateMC; }
   bool IsCascades(){ return m_IsCascades; }
   bool IsFastSim(){ return m_IsFastSim; }
+  bool IsUL() const { return m_IsUL; }
+  bool IsRun2ULFastSim() const { return (m_year < 2019 && m_IsUL && m_IsFastSim); }
   
   string GetDataSet(){ return m_DataSet; }
   string GetFileTag(){ return m_FileTag; }
@@ -317,6 +319,7 @@ private:
     bool passPuId;
   };
   std::vector<PuidJetCandidate> m_PuidCandidates;
+  std::string         m_JecConfigDir;
   SystematicsTool     m_SysTool;
   METTriggerTool      m_METTriggerTool;
   PrefireTool         m_PrefireTool;

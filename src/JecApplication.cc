@@ -252,7 +252,9 @@ TLorentzVector Applier::correctedMet(const MetInputs& met,
         double ptCorr = ptRawMinusMuon;
         double c1 = 1.0;
         
-        if (ctx_.isData && requiresRunBasedL1FastJet(ctx_.year)) {
+        if (v.l1FactorOverride > 0.0) {
+            c1 = v.l1FactorOverride;
+        } else if (ctx_.isData && requiresRunBasedL1FastJet(ctx_.year)) {
             const double run = ctx_.runNumber.value_or(0.0);
             c1 = ctx_.jes.l1FastJet->evaluate(
                 { run, v.area, v.eta, ptCorr, rhoForJets }
@@ -269,7 +271,9 @@ TLorentzVector Applier::correctedMet(const MetInputs& met,
 
         // --- L2 ---
         double c2 = 1.0;
-        if (hasPhiDependentL2(ctx_.year)) {
+        if (v.l2FactorOverride > 0.0) {
+            c2 = v.l2FactorOverride;
+        } else if (hasPhiDependentL2(ctx_.year)) {
             c2 = ctx_.jes.l2Relative->evaluate({ v.eta, v.phi, ptCorr });
         } else {
             c2 = ctx_.jes.l2Relative->evaluate({ v.eta, ptCorr });

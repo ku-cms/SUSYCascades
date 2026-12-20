@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <TH1D.h>
 #include <iostream>
 #include <stdexcept>
@@ -662,6 +663,8 @@ void AnalysisBase<Base>::BuildJmeSystematicMappings() {
 
 template <class Base>
 void AnalysisBase<Base>::AddJECFile(const std::string& jecfile) {
+  const auto parent = std::filesystem::path(jecfile).parent_path().string();
+  m_JecConfigDir = parent.empty() ? "." : parent;
   JecConfigReader::ConfigPaths cfg{
     .ak4 = jecfile,
     .ak8 = ""
@@ -694,6 +697,18 @@ void AnalysisBase<Base>::AddJMEFolder(const std::string& jmefold) {
     m_cset_METPhi = correction::CorrectionSet::from_file(METPhi_file);
     m_jmeYearKey = getJMEYearKey();
     m_JMEera = getJMEDataEra();
+    if (IsRun2ULFastSim()) {
+      bool loaded = false;
+      for (const std::string& baseDir : {m_JecConfigDir, jmefold, std::string("data/JME")}) {
+        if (!baseDir.empty() && m_JMETool.LoadFastSimJEC(baseDir, m_year)) {
+          loaded = true;
+          break;
+        }
+      }
+      if (!loaded) {
+        throw std::runtime_error("Failed to load Run 2 UL FastSim JECs for year " + std::to_string(m_year));
+      }
+    }
     if (m_year < 2019 && m_IsUL) {
       const std::string jmarPath = PuidHelper::JmarJsonPathForYear(use_jmefold, m_year, m_IsAPV);
       if (!jmarPath.empty()) {
@@ -4473,6 +4488,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
 
   const bool DO_JES = IS_JES_LABEL;
   const bool DO_JER = IS_JER_LABEL;
+  const bool useFastSimJec = (IsRun2ULFastSim() && !CurrentSystematic().IsFullSimJEC());
 
   // Prepare vectors for MET propagation (RAW AK4)
   const int nAk4Jets = std::max(int(nJet), 0);
@@ -4492,6 +4508,11 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     v.muonSubtrFactor = Jet_muonSubtrFactor[j];
     v.chEmEf = Jet_chEmEF[j];
     v.neEmEf = Jet_neEmEF[j];
+    if (useFastSimJec) {
+      const double ptRawMinusMuon = v.rawPt * (1.0 - v.muonSubtrFactor);
+      v.l1FactorOverride = m_JMETool.GetFastSimL1Factor(m_year, ptRawMinusMuon, v.eta, v.area, fixedGridRhoFastjetAll);
+      v.l2FactorOverride = m_JMETool.GetFastSimL2Factor(m_year, ptRawMinusMuon * v.l1FactorOverride, v.eta);
+    }
     jetsForMet.push_back(v);
 
     // JER inputs for MET propagation
@@ -4555,10 +4576,13 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     if (std::isnan(mass) || std::isinf(mass) || mass < 0.) mass = 0.;
 
     // Nominal JES
-    const double jesNominal = m_JMETool.GetJESFactorCLIB(
-      m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
-      Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, Jet_rawFactor[i]
-    );
+    const double jesNominal = useFastSimJec
+      ? m_JMETool.GetFastSimJESFactor(
+          m_year, Jet_pt[i], Jet_eta[i], Jet_area[i], fixedGridRhoFastjetAll, Jet_rawFactor[i])
+      : m_JMETool.GetJESFactorCLIB(
+          m_jmeYearKey, m_IsData, m_JMEera, RunNum, Jet_pt[i],
+          Jet_eta[i], Jet_phi[i], Jet_area[i], fixedGridRhoFastjetAll, Jet_rawFactor[i]
+        );
     jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass * jesNominal);
 
     // JES syst (per-jet multiplicative)

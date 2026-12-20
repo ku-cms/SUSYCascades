@@ -553,6 +553,8 @@ if __name__ == "__main__":
             print("making JEC file", flush=True)
         os.system("cp data/JME/JecConfigAK4.json "+config+".")
         os.system("cp data/JME/jer_smear.json.gz "+config+".")
+        for fs_dir in ("Summer20FastSimUL16_V1_MC", "Summer20FastSimUL17_V1_MC", "Summer20FastSimUL18_V1_MC"):
+            os.system("cp -r data/JME/"+fs_dir+" "+config+".")
         JECFILE = './config/JecConfigAK4.json'
 
         # copy JVM file

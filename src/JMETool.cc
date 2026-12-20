@@ -53,6 +53,40 @@ double JMETool::GetPUJetIDSF(double eta, double pt, const std::string& syst, con
     return std::isfinite(val) ? val : 1.0;
 }
 
+bool JMETool::LoadFastSimJEC(const std::string& baseDir, int year) {
+  if (year < 2016 || year > 2018) return false;
+  const std::string tag = FastSimJec::eraTagForYear(year);
+  if (tag.empty()) return false;
+  const std::string dir = baseDir + "/" + tag;
+  const std::string l1 = dir + "/" + tag + "_L1FastJet_AK4PFchs.txt";
+  const std::string l2 = dir + "/" + tag + "_L2Relative_AK4PFchs.txt";
+  return m_FastSimJec[year - 2016].load(l1, l2);
+}
+
+bool JMETool::HasFastSimJEC(int year) const {
+  if (year < 2016 || year > 2018) return false;
+  return m_FastSimJec[year - 2016].isLoaded();
+}
+
+double JMETool::GetFastSimL1Factor(int year, double rawPt, double eta, double area, double rho) const {
+  if (year < 2016 || year > 2018) return 1.0;
+  return m_FastSimJec[year - 2016].evalL1(eta, rawPt, area, rho);
+}
+
+double JMETool::GetFastSimL2Factor(int year, double ptL1, double eta) const {
+  if (year < 2016 || year > 2018) return 1.0;
+  return m_FastSimJec[year - 2016].evalL2(eta, ptL1);
+}
+
+double JMETool::GetFastSimJESFactor(int year, double pt, double eta, double area, double rho, double rawFactor) const {
+  if (pt <= 0.0 || year < 2016 || year > 2018) return 1.0;
+  const double rawPt = pt * (1.0 - rawFactor);
+  const double c1 = m_FastSimJec[year - 2016].evalL1(eta, rawPt, area, rho);
+  const double ptL1 = rawPt * c1;
+  const double c2 = m_FastSimJec[year - 2016].evalL2(eta, ptL1);
+  return (ptL1 * c2) / pt;
+}
+
 double JMETool::GetJESFactor(int year, const string& name, double pT, double Eta, double A, double rho) const {
   if(year < 2016 || year > 2018)
     return 0;
