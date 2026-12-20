@@ -28,6 +28,7 @@ public:
   bool IsDown() const;
 
   bool IsDefault() const;
+  bool IsNoJVM() const;
   bool operator !() const { return IsDefault(); }
 
   bool IsSame(const string& label) const;
@@ -47,12 +48,14 @@ public:
   std::string TreeName(const string& name) const;
 
   static Systematic& Default();
+  static Systematic& NoJVM();
     
 private:
   std::string m_Label;
   mutable bool m_IsUp;
 
   static Systematic m_Default;
+  static Systematic m_NoJVM;
 };
 
 ///////////////////////////////////////////

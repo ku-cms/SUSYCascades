@@ -1495,3 +1495,18 @@ nominal and up variations are unchanged.
   - `JerUncertaintySet`: 6 `Full` bins (`CMS_res_j_*_2026`) and 1 `Total` (`CMS_res_j_2026`)
   - Added standalone ASan+UBSan regression test `tests/audit/test_a1_2026_jerc.cc` verifying 2026 Data IOV parity (`Run2026A == Run2026B != Run2026D`), 2025 Data IOV parity (`Run2025B == Run2025C`), and 2026 MC JES/JER nominal + uncertainties + EE-horn rule.
 - **Checks:** Red->Green ASan+UBSan `tests/audit/test_a1_2026_jerc.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (18/18 PASS); `tests/audit/check_header_vs_file.py` (0 mismatches); 13-slice `era_test.sh` + `uproot_diff.py` vs `baseline_master_b7a2160a` (0 diffs across all 13 slices).
+
+---
+## Phase 5 — JME Contact Feedback
+
+### A3 — Apply Run 2 UL Jet-Level Veto Maps and Add `KUAnalysis_NoJVM` Tree
+
+- **Problem:** Run 2 UL (`year < 2019 && m_IsUL`) did not load or apply CMS jet veto maps (`AddJMEFolder` only configured JVM for `m_year >= 2022`), and `data/JME/JvmConfig.json` referenced `"jetvetomap_hot"` instead of the recommended `"jetvetomap"` key for `2016Pre`, `2016Post`, `2017`, and `2018`. Per JME contact feedback, Run 2 should apply jet veto maps at the **jet level** (vetoing individual jets rather than the whole event).
+- **Fix:**
+  - Updated `data/JME/JvmConfig.json` Run 2 UL (`2016Pre`, `2016Post`, `2017`, `2018`) `"jvmKeyName"` from `"jetvetomap_hot"` to `"jetvetomap"`.
+  - Updated `AnalysisBase::AddJMEFolder` (`src/AnalysisBase.cc`) to load and configure JVM for `m_year >= 2022 || (m_year < 2019 && m_IsUL)` (and guarded `AddJVMFile` against empty paths); kept `PassesJVM()` returning `true` for `m_year < 2022` so Run 2 never vetoes events.
+  - Applied Run 2 UL jet-level veto inside `AnalysisBase<NANOULBase>::GetJetsMET` (`src/AnalysisBase.cc`) after post-JEC/JER pT/ID selection (leaving `jetsForMet`/MET completely untouched), matching the CMS JME JVM jet definition (`dR(jet, PF muon) >= 0.2` using `Muon_isPFcand`, `JMETool::JetInJVM(pt, eta, phi, jetId, chEmEF, neEmEF)`), skipped when `CurrentSystematic().IsNoJVM()`.
+  - Added single-sided `Systematic::NoJVM()` (`include/Systematics.hh`, `src/Systematics.cc`: `!IsUp() && !IsDown()`, `TreeName("KUAnalysis") == "KUAnalysis_NoJVM"`, excluded from generic `GetTreeSystematics()`).
+  - Updated `NtupleBase::WriteNtuple` (`src/NtupleBase.cc`) to automatically register `Systematic::NoJVM()` for all 106X UL jobs (`m_year < 2019 && m_IsUL`, with or without `--sys`, Data or MC) and initialize `KUAnalysis_NoJVM` with `tree_is_sys = false` so its branch schema matches `KUAnalysis` (including `PT_jet`, `Eta_jet`, `Phi_jet` under `--slim`).
+  - Added Red->Green ASan+UBSan regression test `tests/audit/test_a3_run2_jvm.cc`.
+- **Affected eras & expected physics delta:** All 10 Run 3 slices (`2022`–`2026`) are 100% bit-identical with no `KUAnalysis_NoJVM` tree. All Run 2 UL slices (`UL16`, `UL17`, `UL18`) now write both `KUAnalysis` (Run 2 jet-level JVM applied) and `KUAnalysis_NoJVM` (100% bit-identical to pre-A3 `master@b7a2160a` `KUAnalysis`), with MET unaffected on common events.

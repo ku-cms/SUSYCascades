@@ -2,22 +2,22 @@
   "2016Pre": {
     "jvmFilePath": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run2-2016preVFP-UL-NanoAODv15/latest/jetvetomaps.json.gz",
     "jvmTagName": "Summer19UL16_V1",
-    "jvmKeyName": "jetvetomap_hot"
+    "jvmKeyName": "jetvetomap"
   },
   "2016Post": {
     "jvmFilePath": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run2-2016postVFP-UL-NanoAODv15/latest/jetvetomaps.json.gz",
     "jvmTagName": "Summer19UL16_V1",
-    "jvmKeyName": "jetvetomap_hot"
+    "jvmKeyName": "jetvetomap"
   },
   "2017": {
     "jvmFilePath": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run2-2017-UL-NanoAODv15/latest/jetvetomaps.json.gz",
     "jvmTagName": "Summer19UL17_V1",
-    "jvmKeyName": "jetvetomap_hot"
+    "jvmKeyName": "jetvetomap"
   },
   "2018": {
     "jvmFilePath": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run2-2018-UL-NanoAODv15/latest/jetvetomaps.json.gz",
     "jvmTagName": "Summer19UL18_V1",
-    "jvmKeyName": "jetvetomap_hot"
+    "jvmKeyName": "jetvetomap"
   },
   "2022Pre": {
     "jvmFilePath": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jetvetomaps.json.gz",
