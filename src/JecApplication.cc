@@ -246,6 +246,7 @@ TLorentzVector Applier::correctedMet(const MetInputs& met,
 
         // Muon-subtracted raw pt
         const double ptRawMinusMuon = v.rawPt * (1.0 - v.muonSubtrFactor);
+        if (ptRawMinusMuon <= 0.0) continue;
         dbg(ctx_.isDebug, "\nJet[" + std::to_string(i) + "] rawMinusMuon=" + std::to_string(ptRawMinusMuon));
 
         // --- L1 ---
