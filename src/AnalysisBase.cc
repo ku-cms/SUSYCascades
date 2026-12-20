@@ -3904,6 +3904,7 @@ ParticleList AnalysisBase<SUSYNANOBase>::GetJetsMET(TVector3& MET, int id){
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET"))
     MET.SetPtEtaPhi(GenMET_pt,0.,GenMET_phi);
   
+  m_MET_NoJER = MET;
   return list;
 }
 
@@ -4118,10 +4119,14 @@ bool AnalysisBase<NANOULBase>::PassEventFilter(){
       Flag_EcalDeadCellTriggerPrimitiveFilter &&
       Flag_BadPFMuonFilter &&
       Flag_BadPFMuonDzFilter &&
-      Flag_eeBadScFilter && 
-      Flag_ecalBadCalibFilter;
+      Flag_eeBadScFilter;
   }
   return true;
+}
+
+template <>
+bool AnalysisBase<NANOULBase>::PassEcalBadCalibFilter(){
+  return Flag_ecalBadCalibFilter;
 }
 
 template <>
@@ -4659,7 +4664,7 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
 
     // Run 2 UL jet-level veto map (A3): veto individual jets (not the event),
     // leaving jetsForMet/MET untouched; skipped for KUAnalysis_NoJVM tree.
-    if (m_year < 2019 && m_IsUL && !CurrentSystematic().IsNoJVM() && m_JMETool.IsJVMEnabled()) {
+    if (id > 0 && m_year < 2019 && m_IsUL && !CurrentSystematic().IsNoJVM() && m_JMETool.IsJVMEnabled()) {
       bool hasPFMuon = false;
       const int nMu = static_cast<int>(this->nMuon);
       for (int m = 0; m < nMu; ++m) {
@@ -4707,24 +4712,29 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     list.push_back(jet);
   } // end jet loop
 
-  // Corrected MET
+  // Corrected MET (single-pass with NoJER MET)
+  TLorentzVector p4CorrectedMET_NoJER;
   TLorentzVector p4CorrectedMET = m_JMETool.GetCorrectedMET(
-    m_jmeYearKey, m_IsData, m_JMEera, RunNum, RawMET_pt, RawMET_phi, jetsForMet, jersForMet, fixedGridRhoFastjetAll, systOpts, false);
+    m_jmeYearKey, m_IsData, m_JMEera, RunNum, RawMET_pt, RawMET_phi, jetsForMet, jersForMet, fixedGridRhoFastjetAll, systOpts, false, &p4CorrectedMET_NoJER);
 
   //int NPV = static_cast<int>(GetNPV());
   //ApplyMETPhiCorrections(p4CorrectedMET, static_cast<double>(EventNum), static_cast<double>(NPV), "nom");
 
   MET.SetPtEtaPhi(p4CorrectedMET.Pt(), 0.0, p4CorrectedMET.Phi());
+  m_MET_NoJER.SetPtEtaPhi(p4CorrectedMET_NoJER.Pt(), 0.0, p4CorrectedMET_NoJER.Phi());
 
   // Unclustered MET systematic
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_UnClust")) {
     const double delta = (CurrentSystematic().IsUp() ? 1. : -1.);
     TVector3 dUncl(delta * MET_MetUnclustEnUpDeltaX, delta * MET_MetUnclustEnUpDeltaY, 0.);
     MET += dUncl;
+    m_MET_NoJER += dUncl;
   }
 
-  if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET"))
+  if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET")) {
     MET.SetPtEtaPhi(GenMET_pt, 0.0, GenMET_phi);
+    m_MET_NoJER.SetPtEtaPhi(GenMET_pt, 0.0, GenMET_phi);
+  }
 
   return list;
 }
@@ -5028,8 +5038,12 @@ bool AnalysisBase<NANORun3>::PassEventFilter(){
    Flag_BadPFMuonFilter && 
    Flag_BadPFMuonDzFilter && 
    Flag_hfNoisyHitsFilter && 
-   Flag_eeBadScFilter && 
-   Flag_ecalBadCalibFilter;
+   Flag_eeBadScFilter;
+}
+
+template <>
+bool AnalysisBase<NANORun3>::PassEcalBadCalibFilter(){
+  return Flag_ecalBadCalibFilter;
 }
 
 template <>
@@ -5558,14 +5572,19 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
   } // end jet loop
 
   // Call helper to get corrected MET 4-vector (JES+JER applied, MET propagation)
+  TLorentzVector p4CorrectedMET_NoJER;
   TLorentzVector p4CorrectedMET = m_JMETool.GetCorrectedMET(
     m_jmeYearKey, m_IsData, m_JMEera, RunNum, RawPuppiMET_pt, RawPuppiMET_phi,
-    jetsForMet, jersForMet, Rho_fixedGridRhoFastjetAll, systOpts, false);
+    jetsForMet, jersForMet, Rho_fixedGridRhoFastjetAll, systOpts, false,
+    forJVM ? nullptr : &p4CorrectedMET_NoJER);
 
   //int NPV = static_cast<int>(GetNPV());
   //ApplyMETPhiCorrections(p4CorrectedMET, static_cast<double>(RunNum), static_cast<double>(NPV), "nom");
 
   MET.SetPtEtaPhi(p4CorrectedMET.Pt(), 0.0, p4CorrectedMET.Phi());
+  if (!forJVM) {
+    m_MET_NoJER.SetPtEtaPhi(p4CorrectedMET_NoJER.Pt(), 0.0, p4CorrectedMET_NoJER.Phi());
+  }
 
   // Unclustered MET systematic
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_UnClust")) {
@@ -5578,10 +5597,17 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     TVector3 nanoNom;
     nanoNom.SetPtEtaPhi(PuppiMET_pt, 0., PuppiMET_phi);
     MET += dUncl - nanoNom;
+    if (!forJVM) {
+      m_MET_NoJER += dUncl - nanoNom;
+    }
   }
 
-  if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET"))
+  if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET")) {
     MET.SetPtEtaPhi(GenMET_pt, 0., GenMET_phi);
+    if (!forJVM) {
+      m_MET_NoJER.SetPtEtaPhi(GenMET_pt, 0., GenMET_phi);
+    }
+  }
 
   return list;
 }

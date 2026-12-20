@@ -202,6 +202,8 @@ private:
   
   double m_MET;
   double m_MET_phi;
+  double m_MET_NoJER;
+  double m_MET_NoJER_phi;
 
   double m_altMET;
   double m_altMET_phi;
@@ -222,6 +224,7 @@ private:
   bool m_leadSjet_Pt45;
   
   bool m_EventFilter;
+  bool m_Flag_ecalBadCalibFilter;
   bool m_FastSimEventVeto;
   bool m_PassesJVM;
 

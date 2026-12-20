@@ -181,14 +181,15 @@ TLorentzVector JMETool::GetCorrectedMET(const std::string& jmeYearKey,
                                          const std::vector<JecApplication::JerInputs>& jersForMet,
                                          double rho,
                                          const JecApplication::SystematicOptions& systOpts,
-                                         bool isDebug) const {
+                                         bool isDebug,
+                                         TLorentzVector* metNoJerOut) const {
     auto& jcfg   = JecConfigReader::JecConfig::defaultInstance();
     auto applier = isData
         ? JecApplication::Applier::DataAK4(jcfg, jmeYearKey, DataEra, isDebug, runNumber)
         : JecApplication::Applier::McAK4(jcfg, jmeYearKey, isDebug);
 
     JecApplication::MetInputs metIn{ metRawPt, metRawPhi };
-    return applier.correctedMet(metIn, jetsForMet, jersForMet, rho, systOpts);
+    return applier.correctedMet(metIn, jetsForMet, jersForMet, rho, systOpts, metNoJerOut);
 }
 
 bool JMETool::JetInJVM(const double& pt, const double& eta, const double& phi, const int& jetID, const double& ChEmEF, const double& NeEmEF) const{
