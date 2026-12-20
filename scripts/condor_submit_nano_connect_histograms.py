@@ -353,6 +353,8 @@ if __name__ == "__main__":
             shutil.copy2(os.path.join("data/JME", filename), config)
         JECFILE = "./config/JecConfigAK4.json"
         shutil.copy2(os.path.join("data/JME", "jer_smear.json.gz"), config)
+        for fs_dir in ("Summer20FastSimUL16_V1_MC", "Summer20FastSimUL17_V1_MC", "Summer20FastSimUL18_V1_MC"):
+            shutil.copytree(os.path.join("data/JME", fs_dir), os.path.join(config, fs_dir), dirs_exist_ok=True)
         JVMFILE = "./config/JvmConfig.json"
 
     # output root files
@@ -526,6 +528,12 @@ if __name__ == "__main__":
             "config/JecConfigAK4.json",
             "config/JvmConfig.json",
             "config/jer_smear.json.gz",
+            "config/Summer20FastSimUL16_V1_MC/Summer20FastSimUL16_V1_MC_L1FastJet_AK4PFchs.txt",
+            "config/Summer20FastSimUL16_V1_MC/Summer20FastSimUL16_V1_MC_L2Relative_AK4PFchs.txt",
+            "config/Summer20FastSimUL17_V1_MC/Summer20FastSimUL17_V1_MC_L1FastJet_AK4PFchs.txt",
+            "config/Summer20FastSimUL17_V1_MC/Summer20FastSimUL17_V1_MC_L2Relative_AK4PFchs.txt",
+            "config/Summer20FastSimUL18_V1_MC/Summer20FastSimUL18_V1_MC_L1FastJet_AK4PFchs.txt",
+            "config/Summer20FastSimUL18_V1_MC/Summer20FastSimUL18_V1_MC_L2Relative_AK4PFchs.txt",
         }
         with tarfile.open(os.path.join(TARGET, "config.tgz"), "r:gz") as archive:
             missing_config_files = required_config_files - set(archive.getnames())

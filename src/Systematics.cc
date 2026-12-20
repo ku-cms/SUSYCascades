@@ -28,15 +28,21 @@ const Systematic& Systematic::Down() const {
 }
 
 bool Systematic::IsUp() const {
+  if(IsFullSimJEC()) return false;
   return m_IsUp;
 }
 
 bool Systematic::IsDown() const {
+  if(IsFullSimJEC()) return false;
   return !m_IsUp;
 }
 
 bool Systematic::IsDefault() const {
   return IsSame("Default");
+}
+
+bool Systematic::IsFullSimJEC() const {
+  return IsSame("FullSimJEC");
 }
  
 bool Systematic::IsSame(const string& label) const {
@@ -80,6 +86,8 @@ bool Systematic::operator > (const Systematic& sys) const {
 }
 
 std::string Systematic::TreeName(const string& name) const {
+  if(IsFullSimJEC())
+    return name+"_FullSimJEC";
   if(m_Label.compare("METUncer_GenMET") == 0)
     return name+"_"+m_Label;
   if(this->IsDefault())
@@ -92,7 +100,12 @@ Systematic& Systematic::Default(){
   return Systematic::m_Default;
 }
 
+Systematic& Systematic::FullSimJEC(){
+  return Systematic::m_FullSimJEC;
+}
+
 Systematic Systematic::m_Default;
+Systematic Systematic::m_FullSimJEC("FullSimJEC");
 
 ///////////////////////////////////////////
 ////////// Systematics class

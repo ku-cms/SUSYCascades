@@ -106,6 +106,7 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
 
   if(fill_trees) {
     int Nsys = AnalysisBase<Base>::m_Systematics.GetN();
+    const bool do_fullsim_jec = AnalysisBase<Base>::IsRun2ULFastSim();
 
     cout << "looping between " << N0 << " " << N1 << endl;
     for(Long64_t i = N0; i < N1 && i < NTOT; i++){
@@ -140,6 +141,11 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
             }
           }
         }
+        if(do_fullsim_jec){
+          TTree* tree = InitOutputTree(Systematic::FullSimJEC().TreeName(sample), do_slim, false);
+          m_Label2Tree[sample].push_back(tree);
+          m_Trees.push_back(tree);
+        }
       }
       
       outfile->cd();
@@ -154,6 +160,10 @@ bool NtupleBase<Base>::WriteNtuple(const string& filename, int ichunk, int nchun
           FillOutputTree(m_Label2Tree[sample][isys], AnalysisBase<Base>::m_Systematics[s].Down(), do_slim);
           isys++;
         }
+      }
+      if(do_fullsim_jec){
+        FillOutputTree(m_Label2Tree[sample][isys], Systematic::FullSimJEC(), do_slim);
+        isys++;
       }
 
       // event count bookkeeping

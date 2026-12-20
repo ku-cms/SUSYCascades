@@ -74,6 +74,8 @@ struct JetForMet {
     double chEmEf{0.0};
     double neEmEf{0.0};
     double jerFactor{-1.0}; // precomputed per-jet JER factor (>0 => reuse in correctedMet)
+    double l1FactorOverride{-1.0}; // optional L1FastJet override (>0 => use instead of CLIB L1)
+    double l2FactorOverride{-1.0}; // optional L2Relative override (>0 => use instead of CLIB L2)
 };
 
 struct MetInputs {

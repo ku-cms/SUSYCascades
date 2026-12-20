@@ -1,8 +1,10 @@
 #ifndef JMETool_h
 #define JMETool_h
 
+#include <array>
 #include <memory>
 #include "correction.h"
+#include "FastSimJecHelper.hh"
 #include "FormulaBin.hh"
 #include "JecApplication.hh"
 #include "JecConfigReader.hh"
@@ -25,6 +27,12 @@ public:
   void ParseJEC(const string& input, int year, const string& prefix = "");
   
   double GetJESFactor(int year, const string& name, double pT, double Eta, double A = 0., double rho = 0.) const;
+
+  bool LoadFastSimJEC(const std::string& baseDir, int year);
+  bool HasFastSimJEC(int year) const;
+  double GetFastSimL1Factor(int year, double rawPt, double eta, double area, double rho) const;
+  double GetFastSimL2Factor(int year, double ptL1, double eta) const;
+  double GetFastSimJESFactor(int year, double pt, double eta, double area, double rho, double rawFactor) const;
 
   double GetJESFactorCLIB(const std::string& year, const bool& isData, const std::string& DataEra, const int& runNumber, const double& pt, const double& eta, const double& phi, const double& area, const double& rho, const double& rawFactor);
   double GetJESFactorSystCLIB(const std::string& jmeYearKey, const double& ptAfterJes, const double& eta, const double& phi, const double& area, const double& rho, const std::string& clibSystKey, const bool& isData, const std::string& DataEra, const std::string& var /* "Up" or "Down" */) const;
@@ -58,6 +66,7 @@ private:
 
   bool m_JvmEnabled{false};
   std::unique_ptr<JvmApplication::VetoChecker> m_JvmChecker{nullptr};
+  std::array<FastSimJec::EraCorrector, 3> m_FastSimJec;
 };
 
 #endif
