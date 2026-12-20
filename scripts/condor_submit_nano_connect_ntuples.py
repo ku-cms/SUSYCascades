@@ -4,6 +4,7 @@ from colorama import Fore, Back, Style
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'python')))
 from CondorJobCountMonitor import CondorJobCountMonitor
 from GitHelpers import *
+from HaddHelpers import resolve_hadd_root_files, run_hadd
 from new_countEvents import EventCount as EventCount
 event_count = EventCount()
 
@@ -448,13 +449,14 @@ if __name__ == "__main__":
         # make EventCount file
         if VERBOSE:
             print("making EventCount file", flush=True)
-        extra_EC_str = ""
-        if DO_SMS:
-            extra_EC_str = "*SMS*"
-        elif DO_CASCADES:
-            extra_EC_str = "*Cascade*"
-        os.system("hadd "+config+"EventCount.root root/EventCount/*"+filetag+extra_EC_str+"/*.root > /dev/null")
-        unique_hashes = collect_unique_hashes(glob.glob("root/EventCount/*"+filetag+extra_EC_str+"/*.root"))
+        ec_files = resolve_hadd_root_files(
+            "root/EventCount",
+            filetag,
+            do_sms=bool(DO_SMS),
+            do_cascades=bool(DO_CASCADES),
+        )
+        run_hadd(config + "EventCount.root", ec_files)
+        unique_hashes = collect_unique_hashes(ec_files)
         write_git_hashes_to_output(config+"EventCount.root", unique_hashes)
         EVTCNT = "./config/EventCount.root"
 
@@ -521,13 +523,15 @@ if __name__ == "__main__":
             os.system("cp -r root/BtagSF "+config+".")
             os.system("cp -r csv/BtagSF/* "+config+"BtagSF/.")
         else:
-            extra_BTAG_str = ""
-            if DO_SMS:
-                extra_BTAG_str = "*SMS*"
-            elif DO_CASCADES:
-                extra_BTAG_str = "*Cascade*"
-            os.system("mkdir -p "+config+"/BtagSF/")
-            os.system("hadd "+config+"/BtagSF/BtagEff.root root/BtagSF/*"+filetag+extra_BTAG_str+"_HISTS/*.root > /dev/null")
+            os.makedirs(os.path.join(config, "BtagSF"), exist_ok=True)
+            btag_files = resolve_hadd_root_files(
+                "root/BtagSF",
+                filetag,
+                do_sms=bool(DO_SMS),
+                do_cascades=bool(DO_CASCADES),
+                suffix="_HISTS",
+            )
+            run_hadd(os.path.join(config, "BtagSF", "BtagEff.root"), btag_files)
         BTAGFOLD = "./config/BtagSF/"
 
         # copy LEP SF files

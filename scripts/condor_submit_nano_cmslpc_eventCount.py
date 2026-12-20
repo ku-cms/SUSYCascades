@@ -55,8 +55,7 @@ def get_auto_THRESHOLD():
         if line.startswith("MAX_JOBS_PER_OWNER"):
             _, value = line.split("=")
             return int(value.strip())
-            break
-    return MAX_JOBS_SUB
+    return THRESHOLD
 
 def new_listfile(rootlist, listfile):
     mylist = open(listfile,'w')
@@ -115,7 +114,6 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH
     fsrc.write('error = '+errlog+" \n")
     fsrc.write('log = '+loglog+" \n")
     fsrc.write('priority = 10 \n')
-    fsrc.write('Requirements = (Machine != "red-node000.unl.edu" && Machine != "ncm*.hpc.itc.rwth-aachen.de" && Machine != "mh-epyc7662-8.t2.ucsd.edu")\n')
     fsrc.write('request_memory = 1 GB \n')
 
     if CONNECT is True:
@@ -135,7 +133,7 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,GITHASH
     
     fsrc.write('+ProjectName="cms.org.ku"\n')
     fsrc.write('+RequiresCVMFS = True \n')
-    fsrc.write('Requirements = HAS_SINGULARITY == True\n')
+    fsrc.write('Requirements = (Machine != "red-node000.unl.edu" && Machine != "ncm*.hpc.itc.rwth-aachen.de" && Machine != "mh-epyc7662-8.t2.ucsd.edu") && (HAS_SINGULARITY == True)\n')
     fsrc.write('RequestCpus = 1\n')
     fsrc.write('periodic_hold_subcode = 42\n')
     fsrc.write('periodic_hold = (CpusUsage > RequestCpus) && (JobStatus == 2) && (CurrentTime - EnteredCurrentStatus > 60)\n')
@@ -210,7 +208,7 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     
     fsrc.write('+ProjectName="cms.org.ku"\n')
     fsrc.write('+RequiresCVMFS = True \n')
-    fsrc.write('Requirements = HAS_SINGULARITY == True\n')
+    fsrc.write('Requirements = (Machine != "red-node000.unl.edu" && Machine != "ncm*.hpc.itc.rwth-aachen.de" && Machine != "mh-epyc7662-8.t2.ucsd.edu") && (HAS_SINGULARITY == True)\n')
     fsrc.write('RequestCpus = 1\n')
     fsrc.write('periodic_hold_subcode = 42\n')
     fsrc.write('periodic_hold = (CpusUsage > RequestCpus) && (JobStatus == 2) && (CurrentTime - EnteredCurrentStatus > 60)\n')
@@ -226,8 +224,8 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
 
 if __name__ == "__main__":
     if not len(sys.argv) > 1 or '-h' in sys.argv or '--help' in sys.argv:
-        print (f"Usage: {sys.argv(0)} [-q queue] [-tree treename] [-list listfile.list] [--sms] [--connect]")
-        sys.exit(1)
+        print (f"Usage: {sys.argv[0]} [-q queue] [-tree treename] [-list listfile.list] [--sms] [--llp] [--cascades] [--private|--privateMC] [--connect] [--dry-run] [-smsflagdir dir]")
+        sys.exit(0 if ('-h' in sys.argv or '--help' in sys.argv) else 1)
 
     argv_pos     = 1
     DO_SMS       = 0
@@ -312,8 +310,14 @@ if __name__ == "__main__":
         
     # create and organize output folders
     TARGET  = RUN_DIR+"/"+NAME+"/"
-    os.system("rm -rf "+TARGET)
-    os.system("mkdir -p "+TARGET)
+    if DRY_RUN and os.path.exists(TARGET):
+        TARGET = RUN_DIR+"/"+NAME+"_dryrun/"
+        print(f"[DRY_RUN] Existing target preserved; writing dry-run files to {TARGET}")
+    if not DRY_RUN:
+        os.system("rm -rf "+TARGET)
+        os.system("mkdir -p "+TARGET)
+    else:
+        os.system("mkdir -p "+TARGET)
     listdir = TARGET+"list/"
     srcdir  = TARGET+"src/"
     logdir  = TARGET+"log/"
@@ -381,14 +385,17 @@ if __name__ == "__main__":
 
             if len(datasetlist) == 0:
                 datasetlist.append((dataset,filetag,rootlist))
-                os.system("rm -rf "+ROOT+dataset+"_"+filetag+"/")
-                os.system("mkdir -p "+ROOT+dataset+"_"+filetag+"/")
+                if not DRY_RUN:
+                    os.system("rm -rf "+ROOT+dataset+"_"+filetag+"/")
+                    os.system("mkdir -p "+ROOT+dataset+"_"+filetag+"/")
                 continue
             
             tagtuple = [item for item in datasetlist if item[0] == dataset]
             if len(tagtuple) == 0:
                 datasetlist.append((dataset,filetag,rootlist))
-                os.system("mkdir -p "+ROOT+dataset+"_"+filetag+"/")
+                if not DRY_RUN:
+                    os.system("rm -rf "+ROOT+dataset+"_"+filetag+"/")
+                    os.system("mkdir -p "+ROOT+dataset+"_"+filetag+"/")
                 continue
 
             p = datasetlist.index(tagtuple[0])

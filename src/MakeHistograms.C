@@ -50,6 +50,8 @@ int main(int argc, char* argv[]) {
   bool DO_FOLDER = false;
   bool DO_TREE = false;
   bool DO_SMS = false;
+  bool DO_LLP = false;
+  bool IS_FASTSIM = false;
   bool DO_CASCADES = false;
   bool DO_PRIVATEMC = false;
   bool DO_JME = false;
@@ -62,7 +64,7 @@ int main(int argc, char* argv[]) {
   if ( argc < 2 ){
     cout << "Error at Input: please specify an input file name, a list of input ROOT files and/or a folder path"; 
     cout << " and an output filename:" << endl; 
-    cout << "  Example:      ./MakeHistograms.x -ifile=input.root -ofile=output.root -dataset=dataset_name -filetag=sample_tag"  << endl;
+    cout << "  Example:      ./MakeHistograms.x -ifile=input.root -ofile=output.root -dataset=dataset_name -filetag=sample_tag [--sms] [--llp] [--fastsim] [--cascades] [--privateMC]"  << endl;
     
     return 1;
   }
@@ -80,6 +82,8 @@ int main(int argc, char* argv[]) {
     if (GetArg(argv[i], "-jvm", JVMFILE)) DO_JVM = true;
     
     if (strncmp(argv[i],"--sms",5)==0)  DO_SMS = true;
+    if (strncmp(argv[i],"--llp",5)==0)  DO_LLP = true;
+    if (strncmp(argv[i],"--fastsim",9)==0)  IS_FASTSIM = true;
     if (strncmp(argv[i],"--cascades",10)==0)  DO_CASCADES = true;
     if (strncmp(argv[i],"--privatemc",11)==0)  DO_PRIVATEMC = true;
     if (strncmp(argv[i],"--private",9)==0)  DO_PRIVATEMC = true;
@@ -215,6 +219,8 @@ int main(int argc, char* argv[]) {
   NDAS = N0 - N1;
 
   if(DO_SMS) std::visit([](auto& nt) { nt->DoSMS(); }, ntuple);
+  if(DO_LLP) std::visit([](auto& nt) { nt->DoLLP(); }, ntuple);
+  if(IS_FASTSIM) std::visit([](auto& nt) { nt->DoFastSim(); }, ntuple);
   if(DO_CASCADES) std::visit([](auto& nt) { nt->DoCascades(); }, ntuple);
   if(DO_PRIVATEMC) std::visit([](auto& nt) { nt->DoPrivateMC(); }, ntuple);
 

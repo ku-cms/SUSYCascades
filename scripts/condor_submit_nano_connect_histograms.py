@@ -97,6 +97,10 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
     fsrc.write('-tree='+TREE+" ")
     if DO_SMS == 1:
         fsrc.write('--sms ')
+    if DO_LLP == 1:
+        fsrc.write('--llp ')
+    if FASTSIM == 1:
+        fsrc.write('--fastsim ')
     if DO_CASCADES == 1:
         fsrc.write('--cascades ')
     if DO_PRIVATEMC == 1:
@@ -153,6 +157,10 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME):
     fsrc.write('-tree='+TREE+" ")
     if DO_SMS == 1:
         fsrc.write('--sms ')
+    if DO_LLP == 1:
+        fsrc.write('--llp ')
+    if FASTSIM == 1:
+        fsrc.write('--fastsim ')
     if DO_CASCADES == 1:
         fsrc.write('--cascades ')
     if DO_PRIVATEMC == 1:
@@ -204,11 +212,13 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME):
 
 if __name__ == "__main__":
     if not len(sys.argv) > 1 or '-h' in sys.argv or '--help' in sys.argv:
-        print (f"Usage: {sys.argv(0)} [-q queue] [-tree treename] [-list listfile.list] [-split S] [--sms] [--data] [--sys] [--fastsim] [--slim] [--dry-run] [--verbose] [--count] [--csv]")
-        sys.exit(1)
+        print (f"Usage: {sys.argv[0]} [-q queue] [-tree treename] [-list listfile.list] [-split S] [--sms] [--llp] [--fastsim] [--cascades] [--private|--privateMC] [--dry-run] [--verbose] [--count] [--csv] [--force] [--single]")
+        sys.exit(0 if ('-h' in sys.argv or '--help' in sys.argv) else 1)
 
     argv_pos     = 1
     DO_SMS       = 0
+    DO_LLP       = 0
+    FASTSIM      = 0
     DO_CASCADES  = 0
     DO_PRIVATEMC = 0
     DRY_RUN      = 0
@@ -236,6 +246,12 @@ if __name__ == "__main__":
         argv_pos += 2
     if '--sms' in sys.argv:
         DO_SMS = 1
+        argv_pos += 1
+    if '--llp' in sys.argv:
+        DO_LLP = 1
+        argv_pos += 1
+    if '--fastsim' in sys.argv:
+        FASTSIM = 1
         argv_pos += 1
     if '--cascades' in sys.argv:
         DO_CASCADES = 1
@@ -281,6 +297,12 @@ if __name__ == "__main__":
     if DO_SMS:
         print (" --- Processing SMS", flush=True)
 
+    if DO_LLP:
+        print (" --- Processing LLP", flush=True)
+
+    if FASTSIM:
+        print (" --- Processing FastSim", flush=True)
+
     if DO_CASCADES:
         print (" --- Processing Cascades", flush=True)
 
@@ -309,8 +331,13 @@ if __name__ == "__main__":
     
     # create and organize output folders
     TARGET = RUN_DIR+"/"+NAME+"_HISTS/"
-    if not COUNT:
+    if DRY_RUN and os.path.exists(TARGET):
+        TARGET = RUN_DIR+"/"+NAME+"_HISTS_dryrun/"
+        print(f"[DRY_RUN] Existing target preserved; writing dry-run files to {TARGET}")
+    if not COUNT and not DRY_RUN:
         os.system("rm -rf "+TARGET)
+        os.system("mkdir -p "+TARGET)
+    elif not COUNT and DRY_RUN:
         os.system("mkdir -p "+TARGET)
     listdir = TARGET+"list/"
     srcdir  = TARGET+"src/"
@@ -440,7 +467,7 @@ if __name__ == "__main__":
                 # skip EOS files for DAS query
                 if "cmseos.fnal.gov" not in root_file:
                     events = file_events_map.get(norm_file, 0)
-                max_split_by_events = max(1, events // 10)
+                max_split_by_events = max(1, events // 10) if events != 0 else 200
                 if file_SPLIT > max_split_by_events and events != 0:
                     file_SPLIT = max_split_by_events
                 dataset_split[f"{dataset}_{filetag}_{root_index}"] = file_SPLIT
@@ -457,11 +484,10 @@ if __name__ == "__main__":
                     dataset_jobs += new_split
             
             # scale up if dataset_jobs is below MIN_JOBS_SUB
-            if dataset_jobs < MIN_JOBS_SUB:
+            if 0 < dataset_jobs < MIN_JOBS_SUB:
+                factor = math.ceil(MIN_JOBS_SUB / dataset_jobs)
                 dataset_jobs = 0
                 for root_index, split, max_split in file_splits:
-                    current_jobs = max(1, split)
-                    factor = math.ceil(MIN_JOBS_SUB / max(1, dataset_jobs or current_jobs))
                     new_split = min(max_split, max(1, split * factor), 200)
                     dataset_split[f"{dataset}_{filetag}_{root_index}"] = new_split
                     dataset_jobs += new_split
@@ -471,7 +497,7 @@ if __name__ == "__main__":
 
             if len(datasetlist) == 0:
                 datasetlist.append((dataset,filetag,rootlist))
-                if not COUNT:
+                if not COUNT and not DRY_RUN:
                     os.system("rm -rf "+OUT_DIR+dataset+"_"+filetag+"/")
                     os.system("mkdir -p "+OUT_DIR+dataset+"_"+filetag+"/")
                 continue
@@ -479,7 +505,7 @@ if __name__ == "__main__":
             tagtuple = [item for item in datasetlist if item[0] == dataset]
             if len(tagtuple) == 0:
                 datasetlist.append((dataset,filetag,rootlist))
-                if not COUNT:
+                if not COUNT and not DRY_RUN:
                     os.system("rm -rf "+OUT_DIR+dataset+"_"+filetag+"/")
                     os.system("mkdir -p "+OUT_DIR+dataset+"_"+filetag+"/")
                 continue
@@ -614,7 +640,8 @@ if __name__ == "__main__":
             print(f" - number of jobs        = {n_jobs}", flush=True)
             # make sure that "clusterid" has been filled to avoid key error
             if not DRY_RUN and not COUNT and CSV:
-                f_csv.write(f"{0}".format(f+","+input_info[f]["clusterid"].replace('.\n','')+",{0}".format(n_jobs)+'\n'))
+                cluster_id = input_info[f]["clusterid"].strip().rstrip('.')
+                f_csv.write(f"{f},{cluster_id},{n_jobs}\n")
 
     # Close csv file
     if CSV:
