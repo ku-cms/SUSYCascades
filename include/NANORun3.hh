@@ -90,6 +90,7 @@ public :
    Float_t         CorrT1METJet_muonSubtrFactor[kNanoArrayCapacity];   //[nCorrT1METJet]
    Float_t         CorrT1METJet_phi[kNanoArrayCapacity];   //[nCorrT1METJet]
    Float_t         CorrT1METJet_rawPt[kNanoArrayCapacity];   //[nCorrT1METJet]
+   Float_t         CorrT1METJet_EmEF[kNanoArrayCapacity];   //[nCorrT1METJet]
    Float_t         DeepMETResolutionTune_phi;
    Float_t         DeepMETResolutionTune_pt;
    Float_t         DeepMETResponseTune_phi;
@@ -1804,6 +1805,7 @@ Float_t            fixedGridRhoFastjetAll;
    TBranch        *b_CorrT1METJet_muonSubtrFactor;   //!
    TBranch        *b_CorrT1METJet_phi;   //!
    TBranch        *b_CorrT1METJet_rawPt;   //!
+   TBranch        *b_CorrT1METJet_EmEF;   //!
    TBranch        *b_DeepMETResolutionTune_phi;   //!
    TBranch        *b_DeepMETResolutionTune_pt;   //!
    TBranch        *b_DeepMETResponseTune_phi;   //!
@@ -3591,6 +3593,9 @@ inline void NANORun3::Init(TTree *tree)
    fChain->SetBranchAddress("CorrT1METJet_muonSubtrFactor", &CorrT1METJet_muonSubtrFactor, &b_CorrT1METJet_muonSubtrFactor);
    fChain->SetBranchAddress("CorrT1METJet_phi", &CorrT1METJet_phi, &b_CorrT1METJet_phi);
    fChain->SetBranchAddress("CorrT1METJet_rawPt", &CorrT1METJet_rawPt, &b_CorrT1METJet_rawPt);
+   b_CorrT1METJet_EmEF = nullptr;
+   if (fChain->GetBranch("CorrT1METJet_EmEF"))
+     fChain->SetBranchAddress("CorrT1METJet_EmEF", CorrT1METJet_EmEF, &b_CorrT1METJet_EmEF);
    fChain->SetBranchAddress("DeepMETResolutionTune_phi", &DeepMETResolutionTune_phi, &b_DeepMETResolutionTune_phi);
    fChain->SetBranchAddress("DeepMETResolutionTune_pt", &DeepMETResolutionTune_pt, &b_DeepMETResolutionTune_pt);
    fChain->SetBranchAddress("DeepMETResponseTune_phi", &DeepMETResponseTune_phi, &b_DeepMETResponseTune_phi);

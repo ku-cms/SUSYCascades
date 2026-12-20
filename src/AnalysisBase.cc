@@ -4490,12 +4490,13 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
   const bool DO_JER = IS_JER_LABEL;
   const bool useFastSimJec = (IsRun2ULFastSim() && !CurrentSystematic().IsFullSimJEC());
 
-  // Prepare vectors for MET propagation (RAW AK4)
+  // Prepare vectors for MET propagation (RAW AK4 + low-pT CorrT1METJet)
   const int nAk4Jets = std::max(int(nJet), 0);
+  const int nCorrJets = std::min(std::max(static_cast<int>(nCorrT1METJet), 0), kNanoArrayCapacity);
   std::vector<JecApplication::JetForMet> jetsForMet;
   std::vector<JecApplication::JerInputs> jersForMet;
-  jetsForMet.reserve(static_cast<size_t>(nAk4Jets));
-  jersForMet.reserve(static_cast<size_t>(nAk4Jets));
+  jetsForMet.reserve(static_cast<size_t>(nAk4Jets + nCorrJets));
+  jersForMet.reserve(static_cast<size_t>(nAk4Jets + nCorrJets));
   long long RunNum = GetRunNum();
   long long EventNum = GetEventNum();
 
@@ -4510,8 +4511,10 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     v.neEmEf = Jet_neEmEF[j];
     if (useFastSimJec) {
       const double ptRawMinusMuon = v.rawPt * (1.0 - v.muonSubtrFactor);
-      v.l1FactorOverride = m_JMETool.GetFastSimL1Factor(m_year, ptRawMinusMuon, v.eta, v.area, fixedGridRhoFastjetAll);
-      v.l2FactorOverride = m_JMETool.GetFastSimL2Factor(m_year, ptRawMinusMuon * v.l1FactorOverride, v.eta);
+      if (ptRawMinusMuon > 0.0) {
+        v.l1FactorOverride = m_JMETool.GetFastSimL1Factor(m_year, ptRawMinusMuon, v.eta, v.area, fixedGridRhoFastjetAll);
+        v.l2FactorOverride = m_JMETool.GetFastSimL2Factor(m_year, ptRawMinusMuon * v.l1FactorOverride, v.eta);
+      }
     }
     jetsForMet.push_back(v);
 
@@ -4527,6 +4530,52 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
       jerIn.maxDr  = 0.2;
     } else {
       jerIn.hasGen = false;
+    }
+    jersForMet.push_back(jerIn);
+  }
+
+  // Append low-pT CorrT1METJet candidates for Type-1 MET (B2), keeping indices 0..nAk4Jets-1 aligned with Jet_*
+  const int nGenJetsCapped = m_IsData ? 0 : std::min(std::max(static_cast<int>(nGenJet), 0), kNanoArrayCapacity);
+  for (int k = 0; k < nCorrJets; ++k) {
+    JecApplication::JetForMet v;
+    v.phi  = CorrT1METJet_phi[k];
+    v.eta  = CorrT1METJet_eta[k];
+    v.area = CorrT1METJet_area[k];
+    v.rawPt = CorrT1METJet_rawPt[k];
+    v.muonSubtrFactor = CorrT1METJet_muonSubtrFactor[k];
+    v.chEmEf = 0.0;
+    v.neEmEf = 0.0;
+    if (useFastSimJec) {
+      const double ptRawMinusMuon = v.rawPt * (1.0 - v.muonSubtrFactor);
+      if (ptRawMinusMuon > 0.0) {
+        v.l1FactorOverride = m_JMETool.GetFastSimL1Factor(m_year, ptRawMinusMuon, v.eta, v.area, fixedGridRhoFastjetAll);
+        v.l2FactorOverride = m_JMETool.GetFastSimL2Factor(m_year, ptRawMinusMuon * v.l1FactorOverride, v.eta);
+      }
+    }
+    jetsForMet.push_back(v);
+
+    JecApplication::JerInputs jerIn;
+    jerIn.event = static_cast<unsigned long long>(EventNum);
+    jerIn.hasGen = false;
+    if (!m_IsData) {
+      double bestDr = 0.2;
+      int bestGen = -1;
+      for (int g = 0; g < nGenJetsCapped; ++g) {
+        const double dEta = v.eta - GenJet_eta[g];
+        const double dPhi = TVector2::Phi_mpi_pi(v.phi - GenJet_phi[g]);
+        const double dR = std::hypot(dEta, dPhi);
+        if (dR < bestDr) {
+          bestDr = dR;
+          bestGen = g;
+        }
+      }
+      if (bestGen >= 0) {
+        jerIn.hasGen = true;
+        jerIn.genPt  = GenJet_pt[bestGen];
+        jerIn.genEta = GenJet_eta[bestGen];
+        jerIn.genPhi = GenJet_phi[bestGen];
+        jerIn.maxDr  = 0.2;
+      }
     }
     jersForMet.push_back(jerIn);
   }
@@ -5302,12 +5351,13 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
   const bool DO_JES = !forJVM && IS_JES_LABEL;
   const bool DO_JER = !forJVM && IS_JER_LABEL;
 
-  // Prepare vectors for MET propagation (RAW AK4)
+  // Prepare vectors for MET propagation (RAW AK4 + low-pT CorrT1METJet)
   const int nAk4Jets = std::max(int(nJet), 0);
+  const int nCorrJets = std::min(std::max(static_cast<int>(nCorrT1METJet), 0), kNanoArrayCapacity);
   std::vector<JecApplication::JetForMet> jetsForMet;
   std::vector<JecApplication::JerInputs> jersForMet;
-  jetsForMet.reserve(static_cast<size_t>(nAk4Jets));
-  jersForMet.reserve(static_cast<size_t>(nAk4Jets));
+  jetsForMet.reserve(static_cast<size_t>(nAk4Jets + nCorrJets));
+  jersForMet.reserve(static_cast<size_t>(nAk4Jets + nCorrJets));
   long long RunNum = GetRunNum();
   long long EventNum = GetEventNum();
 
@@ -5334,6 +5384,45 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
       jerIn.maxDr  = 0.2; // AK4 match radius
     } else {
       jerIn.hasGen = false;
+    }
+    jersForMet.push_back(jerIn);
+  }
+
+  // Append low-pT CorrT1METJet candidates for Type-1 MET (B2), keeping indices 0..nAk4Jets-1 aligned with Jet_*
+  const int nGenJetsCapped = m_IsData ? 0 : std::min(std::max(static_cast<int>(nGenJet), 0), kNanoArrayCapacity);
+  for (int k = 0; k < nCorrJets; ++k) {
+    JecApplication::JetForMet v;
+    v.phi  = CorrT1METJet_phi[k];
+    v.eta  = CorrT1METJet_eta[k];
+    v.area = CorrT1METJet_area[k];
+    v.rawPt = CorrT1METJet_rawPt[k];
+    v.muonSubtrFactor = CorrT1METJet_muonSubtrFactor[k];
+    v.chEmEf = (b_CorrT1METJet_EmEF != nullptr) ? CorrT1METJet_EmEF[k] : 0.0;
+    v.neEmEf = 0.0;
+    jetsForMet.push_back(v);
+
+    JecApplication::JerInputs jerIn;
+    jerIn.event = static_cast<unsigned long long>(EventNum);
+    jerIn.hasGen = false;
+    if (!m_IsData) {
+      double bestDr = 0.2;
+      int bestGen = -1;
+      for (int g = 0; g < nGenJetsCapped; ++g) {
+        const double dEta = v.eta - GenJet_eta[g];
+        const double dPhi = TVector2::Phi_mpi_pi(v.phi - GenJet_phi[g]);
+        const double dR = std::hypot(dEta, dPhi);
+        if (dR < bestDr) {
+          bestDr = dR;
+          bestGen = g;
+        }
+      }
+      if (bestGen >= 0) {
+        jerIn.hasGen = true;
+        jerIn.genPt  = GenJet_pt[bestGen];
+        jerIn.genEta = GenJet_eta[bestGen];
+        jerIn.genPhi = GenJet_phi[bestGen];
+        jerIn.maxDr  = 0.2;
+      }
     }
     jersForMet.push_back(jerIn);
   }

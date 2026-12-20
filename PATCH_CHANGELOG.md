@@ -1542,3 +1542,15 @@ nominal and up variations are unchanged.
   - Added single-sided `Systematic::FullSimJEC()` (`IsFullSimJEC()`, `!IsUp() && !IsDown()`, `TreeName("KUAnalysis") == "KUAnalysis_FullSimJEC"`, excluded from `SystematicsTool::GetTreeSystematics()`), auto-registered in `NtupleBase::WriteNtuple` strictly for `m_year < 2019 && m_IsUL && m_IsFastSim` (with or without `--sys`, `tree_is_sys = false`, no `EventCount` double-counting), where `AnalysisBase<NANOULBase>::GetJetsMET` reverts both jets and Type-1 MET to FullSim `Summer19UL*_MC` JECs.
   - Updated `AnalysisBase::AddJECFile` / `AddJMEFolder` to resolve `Summer20FastSimUL{16,17,18}_V1_MC` relative to `-jec` config dir (with fallbacks to `-jme` and `data/JME`), and updated `scripts/condor_submit_nano_connect_{ntuples,histograms}.py` to bundle the 3 FastSim JEC directories into `config.tgz`.
 - **Checks:** Red->Green ASan+UBSan `tests/audit/test_a5_fastsim_jec.cc`; CMSSW `FactorizedJetCorrector` numerical parity check across UL16/UL17/UL18 grid (`max_rel_diff < 1e-5`); `make clean && make cmssw -j 8` (0 errors, 0 warnings); `syntax_check.sh` + `py_compile`; full `tests/audit/run.sh`; `check_header_vs_file.py`; 13-slice `era_test.sh` + `uproot_diff.py` null control (13/13 EXACT MATCH vs `baseline_master_b7a2160a`); dedicated 106X UL18/UL16APV FastSim SMS & 130X Run 3 FastSim SMS verification.
+
+---
+
+### B2 — Include `CorrT1METJet` in Type-1 MET Propagation (106X & 130X) (`fix/jme-b2-corrt1metjet`)
+
+- **Problem:** Both `AnalysisBase<NANOULBase>::GetJetsMET` (106X CHS) and `AnalysisBase<NANORun3>::GetJetsMET` (130X PUPPI) populated `jetsForMet` exclusively from `Jet_*`, omitting the low-pT `CorrT1METJet_*` collection that crosses the 15 GeV Type-1 MET threshold after JEC/JER propagation.
+- **Fix:**
+  - Bound optional NanoAODv15 `CorrT1METJet_EmEF` conditionally via `fChain->GetBranch("CorrT1METJet_EmEF")` in `include/NANORun3.hh` (zero warnings on NanoAODv12 `2022`/`2023`; enforces `EmEF < 0.9` on NanoAODv15 `2024`/`2025`/`2026`).
+  - Added `if (ptRawMinusMuon <= 0.0) continue;` guard in `JecApplication::Applier::correctedMet` (`src/JecApplication.cc`) to protect `correctionlib` against muon-dominated low-pT jets.
+  - Appended `CorrT1METJet_*` (after `0..nAk4Jets-1` to preserve reco-jet `jerFactor` index alignment) to `jetsForMet`/`jersForMet` in both `AnalysisBase<NANOULBase>::GetJetsMET` (with FastSim L1/L2 overrides when `useFastSimJec` is active) and `AnalysisBase<NANORun3>::GetJetsMET`, matching MC `CorrT1METJet` to the closest `GenJet` within `dR < 0.2` for hybrid JER propagation.
+  - Added Red->Green ASan+UBSan regression test `tests/audit/test_b2_corrt1metjet.cc`.
+- **Checks:** Red->Green ASan+UBSan `tests/audit/test_b2_corrt1metjet.cc`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; `check_header_vs_file.py` (0 TYPE / 0 COUNT mismatches on UL18, UL16APV, Summer22, Summer24); full `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (22/22 PASS); 13-slice `era_test.sh` + UL18/Summer24 FastSim + MET physics diagnostics vs `baseline_master_94e5ff05`.
