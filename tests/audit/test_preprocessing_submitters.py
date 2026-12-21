@@ -11,7 +11,7 @@ import tempfile
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, "python"))
 
-from HaddHelpers import resolve_hadd_root_files  # noqa: E402
+from HaddHelpers import resolve_hadd_root_files, run_hadd  # noqa: E402
 
 EXPECTED_LISTS = {
     # 106X UL MC background (4)
@@ -367,6 +367,56 @@ def test_dryrun_preserves_existing_target():
         assert os.path.isdir(hist_target + "_dryrun"), "Histograms --dry-run did not redirect to _dryrun dir"
 
 
+def test_hadd_return_code_checks():
+    import importlib.util
+
+    for script_name in ("HADD_EventCount.py", "HADD_Hists.py"):
+        script_path = os.path.join(REPO_ROOT, "scripts", script_name)
+        spec = importlib.util.spec_from_file_location(script_name[:-3], script_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # Dry-run must not execute the failing pipeline
+        mod.run_command("false | tee /dev/null", dryrun=True)
+
+        # Non-dryrun must detect failure in left side of `| tee` via pipefail
+        raised = False
+        try:
+            mod.run_command("false | tee /dev/null", dryrun=False)
+        except subprocess.CalledProcessError as exc:
+            raised = exc.returncode != 0
+        assert raised, f"{script_name}: run_command swallowed non-zero pipeline exit code"
+
+    # condor_submit_nano_connect_ntuples.py must use run_hadd for FilterEff.root
+    submitter_path = os.path.join(REPO_ROOT, "scripts", "condor_submit_nano_connect_ntuples.py")
+    with open(submitter_path, "r") as fh:
+        submitter_src = fh.read()
+    assert 'run_hadd(config + "FilterEff.root"' in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must use run_hadd for FilterEff.root"
+    )
+    assert 'os.system("hadd "+config+"FilterEff.root' not in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must not use unchecked os.system for FilterEff hadd"
+    )
+    assert "if ec_files or not DO_DATA:" in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must allow empty EventCount glob for Data while keeping MC strict"
+    )
+    assert "if fe_files or DO_SMS:" in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must allow empty FilterEff glob for non-SMS/Data while keeping SMS strict"
+    )
+    assert "if btag_files or not DO_DATA:" in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must allow empty BtagSF glob for Data while keeping MC strict"
+    )
+
+    # run_hadd must raise RuntimeError on empty input list
+    with tempfile.TemporaryDirectory() as tmp:
+        empty_raised = False
+        try:
+            run_hadd(os.path.join(tmp, "FilterEff.root"), [])
+        except RuntimeError:
+            empty_raised = True
+        assert empty_raised, "run_hadd did not raise RuntimeError on empty input list"
+
+
 if __name__ == "__main__":
     test_shell_wrappers_and_lists()
     test_help_cli()
@@ -374,4 +424,5 @@ if __name__ == "__main__":
     test_hadd_glob_deduplication()
     test_hist_checkfiles()
     test_dryrun_preserves_existing_target()
-    print("test_preprocessing_submitters: PASS (all 6 test groups)")
+    test_hadd_return_code_checks()
+    print("test_preprocessing_submitters: PASS (all 7 test groups)")

@@ -4662,8 +4662,9 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
     if (id > 0 && (!(Jet_jetId[i] & (1 << 1)) || Jet_muEF[i] >= 0.8 || Jet_chEmEF[i] >= 0.8))
       continue;
 
-    // Run 2 UL jet-level veto map (A3): veto individual jets (not the event),
-    // leaving jetsForMet/MET untouched; skipped for KUAnalysis_NoJVM tree.
+    // Run 2 UL jet-level veto map (A3): veto individual jets (not the event)
+    // and exclude vetoed jets from both the jet list and Type-1 MET / JER
+    // propagation (while KUAnalysis_NoJVM retains both).
     if (id > 0 && m_year < 2019 && m_IsUL && !CurrentSystematic().IsNoJVM() && m_JMETool.IsJVMEnabled()) {
       bool hasPFMuon = false;
       const int nMu = static_cast<int>(this->nMuon);
@@ -4677,8 +4678,11 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
         }
       }
       if (!hasPFMuon &&
-          m_JMETool.JetInJVM(jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_jetId[i], Jet_chEmEF[i], Jet_neEmEF[i]))
+          m_JMETool.JetInJVM(jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_jetId[i], Jet_chEmEF[i], Jet_neEmEF[i])) {
+        jetsForMet[i].rawPt = 0.0;
+        jetsForMet[i].jerFactor = 1.0;
         continue;
+      }
     }
 
     // A4: Run 2 UL CHS Pileup Jet ID (Loose WP for pT < 50 GeV, Data & FullSim MC only)
@@ -4721,19 +4725,25 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
   //ApplyMETPhiCorrections(p4CorrectedMET, static_cast<double>(EventNum), static_cast<double>(NPV), "nom");
 
   MET.SetPtEtaPhi(p4CorrectedMET.Pt(), 0.0, p4CorrectedMET.Phi());
-  m_MET_NoJER.SetPtEtaPhi(p4CorrectedMET_NoJER.Pt(), 0.0, p4CorrectedMET_NoJER.Phi());
+  if (id > 0) {
+    m_MET_NoJER.SetPtEtaPhi(p4CorrectedMET_NoJER.Pt(), 0.0, p4CorrectedMET_NoJER.Phi());
+  }
 
   // Unclustered MET systematic
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_UnClust")) {
     const double delta = (CurrentSystematic().IsUp() ? 1. : -1.);
     TVector3 dUncl(delta * MET_MetUnclustEnUpDeltaX, delta * MET_MetUnclustEnUpDeltaY, 0.);
     MET += dUncl;
-    m_MET_NoJER += dUncl;
+    if (id > 0) {
+      m_MET_NoJER += dUncl;
+    }
   }
 
   if (!m_IsData && CurrentSystematic() == Systematic("METUncer_GenMET")) {
     MET.SetPtEtaPhi(GenMET_pt, 0.0, GenMET_phi);
-    m_MET_NoJER.SetPtEtaPhi(GenMET_pt, 0.0, GenMET_phi);
+    if (id > 0) {
+      m_MET_NoJER.SetPtEtaPhi(GenMET_pt, 0.0, GenMET_phi);
+    }
   }
 
   return list;

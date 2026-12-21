@@ -1576,3 +1576,14 @@ nominal and up variations are unchanged.
   - Added `id > 0 &&` to A3's Run 2 UL JVM jet veto in `AnalysisBase<NANOULBase>::GetJetsMET` so `Jets_noID` / `HEM_Veto` stays identical between `KUAnalysis` and `KUAnalysis_NoJVM`.
   - Added Red->Green ASan+UBSan regression test `tests/audit/test_b4_ecalbadcalib.cc`.
 - **Checks:** Red->Green ASan+UBSan `test_b3_met_nojer` & `test_b4_ecalbadcalib`; `make clean && make cmssw -j 8` (0 errors, 0 warnings); `syntax_check.sh`; `check_header_vs_file.py` (0/0 mismatches); full `tests/audit/run.sh` (24/24 PASS); 13-slice `era_test.sh` + UL18/Summer24 FastSim + full parity & MET_NoJER diagnostics vs `baseline_master_08485a1f`.
+
+---
+
+### A3 Follow-up & Submitter Return-Code Checks (`fix/a3-run2-jvm-met-exclusion`)
+
+- **Problem:** In `AnalysisBase<NANOULBase>::GetJetsMET`, Run 2 UL jet-level veto map (A3) dropped vetoed jets from the output jet list but left their entries active in `jetsForMet`, so vetoed jets still contributed Type-1 JEC and JER shifts to `MET` and `MET_NoJER`. Separately, `scripts/condor_submit_nano_connect_ntuples.py` used unchecked `os.system("hadd ...")` for `FilterEff.root`, and `scripts/HADD_EventCount.py` / `scripts/HADD_Hists.py` used unchecked `os.system("... | tee ...")`, silently swallowing failed `hadd` invocations.
+- **Fix:**
+  - In `AnalysisBase<NANOULBase>::GetJetsMET` (`src/AnalysisBase.cc`), zeroed `jetsForMet[i].rawPt = 0.0` and reset `jetsForMet[i].jerFactor = 1.0` before `continue` for Run 2 UL JVM-vetoed jets (matching `if (ptRawMinusMuon <= 0.0) continue;` in `src/JecApplication.cc`), excluding them completely from Type-1 MET and JER propagation while `KUAnalysis_NoJVM` retains both; `CorrT1METJet` and Run 2 event-level JVM remain untouched. Guarded `m_MET_NoJER` updates (nominal, `METUncer_UnClust`, `METUncer_GenMET`) with `if (id > 0)` so `Jets_noID` (`id == 0`) can never overwrite `m_MET_NoJER`.
+  - Replaced unchecked `FilterEff.root` `os.system("hadd ...")` in `scripts/condor_submit_nano_connect_ntuples.py` with `run_hadd(config + "FilterEff.root", fe_files)` from `python/HaddHelpers.py`, and guarded empty-glob Data/non-SMS cases (`if ec_files or not DO_DATA:` for `EventCount.root`, `if fe_files or DO_SMS:` for `FilterEff.root`, `if btag_files or not DO_DATA:` for `BtagEff.root`, e.g. `Summer26_130X_Data`) with warnings while keeping MC EventCount/BtagEff and SMS FilterEff strict.
+  - Replaced `os.system(command)` in `scripts/HADD_EventCount.py` and `scripts/HADD_Hists.py` with `subprocess.run(["bash", "-o", "pipefail", "-c", command], check=True)`.
+  - Extended `tests/audit/test_a3_run2_jvm.cc` (verifying zero Type-1 JEC shift and zero JER smearing from JVM-vetoed jets vs `NoJVM` baseline) and `tests/audit/test_preprocessing_submitters.py` (verifying `pipefail` and `FilterEff` `run_hadd` return-code checks).
