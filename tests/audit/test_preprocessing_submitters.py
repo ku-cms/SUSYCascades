@@ -397,6 +397,15 @@ def test_hadd_return_code_checks():
     assert 'os.system("hadd "+config+"FilterEff.root' not in submitter_src, (
         "condor_submit_nano_connect_ntuples.py must not use unchecked os.system for FilterEff hadd"
     )
+    assert "if ec_files or not DO_DATA:" in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must allow empty EventCount glob for Data while keeping MC strict"
+    )
+    assert "if fe_files or DO_SMS:" in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must allow empty FilterEff glob for non-SMS/Data while keeping SMS strict"
+    )
+    assert "if btag_files or not DO_DATA:" in submitter_src, (
+        "condor_submit_nano_connect_ntuples.py must allow empty BtagSF glob for Data while keeping MC strict"
+    )
 
     # run_hadd must raise RuntimeError on empty input list
     with tempfile.TemporaryDirectory() as tmp:

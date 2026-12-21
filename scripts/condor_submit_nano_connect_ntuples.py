@@ -455,16 +455,22 @@ if __name__ == "__main__":
             do_sms=bool(DO_SMS),
             do_cascades=bool(DO_CASCADES),
         )
-        run_hadd(config + "EventCount.root", ec_files)
-        unique_hashes = collect_unique_hashes(ec_files)
-        write_git_hashes_to_output(config+"EventCount.root", unique_hashes)
+        if ec_files or not DO_DATA:
+            run_hadd(config + "EventCount.root", ec_files)
+            unique_hashes = collect_unique_hashes(ec_files)
+            write_git_hashes_to_output(config+"EventCount.root", unique_hashes)
+        else:
+            print(f"WARNING: no EventCount ROOT files found for data filetag '{filetag}'; skipping EventCount.root hadd", flush=True)
         EVTCNT = "./config/EventCount.root"
 
         # make FilterEff file 
         if VERBOSE:
             print("making FilterEff file", flush=True)
         fe_files = sorted(glob.glob("root/FilterEff/*" + filetag + "*.root"))
-        run_hadd(config + "FilterEff.root", fe_files)
+        if fe_files or DO_SMS:
+            run_hadd(config + "FilterEff.root", fe_files)
+        else:
+            print(f"WARNING: no FilterEff ROOT files found for filetag '{filetag}'; skipping FilterEff.root hadd", flush=True)
         FILTEREFF = "./config/FilterEff.root"
 
         # make lumi json file
@@ -532,7 +538,10 @@ if __name__ == "__main__":
                 do_cascades=bool(DO_CASCADES),
                 suffix="_HISTS",
             )
-            run_hadd(os.path.join(config, "BtagSF", "BtagEff.root"), btag_files)
+            if btag_files or not DO_DATA:
+                run_hadd(os.path.join(config, "BtagSF", "BtagEff.root"), btag_files)
+            else:
+                print(f"WARNING: no BtagSF ROOT files found for data filetag '{filetag}'; skipping BtagEff.root hadd", flush=True)
         BTAGFOLD = "./config/BtagSF/"
 
         # copy LEP SF files
