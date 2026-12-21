@@ -66,6 +66,20 @@ void AnalysisBase<Base>::AddJESSystematics(){
 }
 
 template <class Base>
+void AnalysisBase<Base>::AddJESReducedSystematics(){
+  m_Systematics.Add("JesUncertaintySetReduced");
+  ExpandJESMacroSystematics();
+  BuildJmeSystematicMappings();
+}
+
+template <class Base>
+void AnalysisBase<Base>::AddJESFullSystematics(){
+  m_Systematics.Add("JesUncertaintySetFull");
+  ExpandJESMacroSystematics();
+  BuildJmeSystematicMappings();
+}
+
+template <class Base>
 void AnalysisBase<Base>::AddJERSystematics(){
   m_Systematics.Add(m_SysTool.JERSystematics());
   BuildJmeSystematicMappings();
@@ -390,6 +404,7 @@ void AnalysisBase<Base>::ExpandJESMacroSystematics() {
       if (!expanded.Contains(concreteLabel)) {
         ++nExpanded;
         expanded.Add(concreteLabel);
+        m_jesBoundRefs.emplace(m_jmeYearKey + "|" + concreteLabel, ref);
       }
     }
 
@@ -4590,31 +4605,37 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
   JecApplication::SystematicOptions systOpts{};
   if (!m_IsData) {
     if (DO_JES) {
-      auto cit = m_jesClibCache.find(cacheKey);
-      if (cit == m_jesClibCache.end()) {
-        auto opt = findJESKeyForLabel(curLabel);
-        m_jesClibCache.emplace(cacheKey, opt);
-        cit = m_jesClibCache.find(cacheKey);
+      const std::string var = CurrentSystematic().IsUp() ? "Up" : "Down";
+      correction::Correction::Ref foundRef = nullptr;
+
+      auto bit = m_jesBoundRefs.find(cacheKey);
+      if (bit != m_jesBoundRefs.end() && bit->second) {
+        foundRef = bit->second;
       }
-  
-      if (cit != m_jesClibCache.end() && cit->second.has_value()) {
-        clibKey = cit->second.value();
-        const std::string  var     = CurrentSystematic().IsUp() ? "Up" : "Down";
-        // Resolve the key to a Correction::Ref via JecConfig
-        auto& jcfg    = JecConfigReader::JecConfig::defaultInstance();
-        correction::Correction::Ref foundRef = nullptr;
-        for (auto* setMap : { &m_uncRefs.full, &m_uncRefs.reduced, &m_uncRefs.total }) {
-          auto it = setMap->find(clibKey);
-          if (it != setMap->end()) { foundRef = it->second; break; }
+
+      if (!foundRef) {
+        auto cit = m_jesClibCache.find(cacheKey);
+        if (cit == m_jesClibCache.end()) {
+          auto opt = findJESKeyForLabel(curLabel);
+          m_jesClibCache.emplace(cacheKey, opt);
+          cit = m_jesClibCache.find(cacheKey);
         }
-  
-        if (foundRef) {
-          systOpts.jesSystRef = foundRef;
-          systOpts.jesSystVar = var;
-        } else {
-          std::cerr << "[JME] Warning: JES key '" << clibKey << "' ("
-                    << m_jmeYearKey << ") not found in uncertainty sets. Using nominal JES.\n";
+
+        if (cit != m_jesClibCache.end() && cit->second.has_value()) {
+          clibKey = cit->second.value();
+          for (auto* setMap : { &m_uncRefs.full, &m_uncRefs.reduced, &m_uncRefs.total }) {
+            auto it = setMap->find(clibKey);
+            if (it != setMap->end()) { foundRef = it->second; break; }
+          }
         }
+      }
+
+      if (foundRef) {
+        systOpts.jesSystRef = foundRef;
+        systOpts.jesSystVar = var;
+      } else if (!clibKey.empty()) {
+        std::cerr << "[JME] Warning: JES key '" << clibKey << "' ("
+                  << m_jmeYearKey << ") not found in uncertainty sets. Using nominal JES.\n";
       } else {
         std::cerr << "[JME] Warning: JES label '" << curLabel << "' ("
                   << m_jmeYearKey << ") configured but no CLIB key found. Using nominal JES.\n";
@@ -4639,12 +4660,10 @@ ParticleList AnalysisBase<NANOULBase>::GetJetsMET(TVector3& MET, int id) {
         );
     jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass * jesNominal);
 
-    // JES syst (per-jet multiplicative)
-    if (DO_JES && !m_IsData && !systOpts.jesSystVar.empty()) {
-      const std::string var = CurrentSystematic().IsUp() ? "Up" : "Down";
+    // JES syst (per-jet multiplicative; uses the exact same bound ref as Type-1 MET)
+    if (DO_JES && !m_IsData && systOpts.jesSystRef.has_value() && !systOpts.jesSystVar.empty()) {
       double jesSystFactor = m_JMETool.GetJESFactorSystCLIB(
-        m_jmeYearKey, jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i],
-        fixedGridRhoFastjetAll, clibKey, m_IsData, m_JMEera, var);
+        *systOpts.jesSystRef, jet.Pt(), Jet_eta[i], systOpts.jesSystVar);
       jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), jet.M() * jesSystFactor);
     }
 
@@ -5456,31 +5475,37 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
   JecApplication::SystematicOptions systOpts{};
   if (!m_IsData) {
     if (DO_JES) {
-      auto cit = m_jesClibCache.find(cacheKey);
-      if (cit == m_jesClibCache.end()) {
-        auto opt = findJESKeyForLabel(curLabel);
-        m_jesClibCache.emplace(cacheKey, opt);
-        cit = m_jesClibCache.find(cacheKey);
+      const std::string var = CurrentSystematic().IsUp() ? "Up" : "Down";
+      correction::Correction::Ref foundRef = nullptr;
+
+      auto bit = m_jesBoundRefs.find(cacheKey);
+      if (bit != m_jesBoundRefs.end() && bit->second) {
+        foundRef = bit->second;
       }
-  
-      if (cit != m_jesClibCache.end() && cit->second.has_value()) {
-        clibKey = cit->second.value();
-        const std::string  var     = CurrentSystematic().IsUp() ? "Up" : "Down";
-        // Resolve the key to a Correction::Ref via JecConfig
-        auto& jcfg    = JecConfigReader::JecConfig::defaultInstance();
-        correction::Correction::Ref foundRef = nullptr;
-        for (auto* setMap : { &m_uncRefs.full, &m_uncRefs.reduced, &m_uncRefs.total }) {
-          auto it = setMap->find(clibKey);
-          if (it != setMap->end()) { foundRef = it->second; break; }
+
+      if (!foundRef) {
+        auto cit = m_jesClibCache.find(cacheKey);
+        if (cit == m_jesClibCache.end()) {
+          auto opt = findJESKeyForLabel(curLabel);
+          m_jesClibCache.emplace(cacheKey, opt);
+          cit = m_jesClibCache.find(cacheKey);
         }
-  
-        if (foundRef) {
-          systOpts.jesSystRef = foundRef;
-          systOpts.jesSystVar = var;
-        } else {
-          std::cerr << "[JME] Warning: JES key '" << clibKey << "' ("
-                    << m_jmeYearKey << ") not found in uncertainty sets. Using nominal JES.\n";
+
+        if (cit != m_jesClibCache.end() && cit->second.has_value()) {
+          clibKey = cit->second.value();
+          for (auto* setMap : { &m_uncRefs.full, &m_uncRefs.reduced, &m_uncRefs.total }) {
+            auto it = setMap->find(clibKey);
+            if (it != setMap->end()) { foundRef = it->second; break; }
+          }
         }
+      }
+
+      if (foundRef) {
+        systOpts.jesSystRef = foundRef;
+        systOpts.jesSystVar = var;
+      } else if (!clibKey.empty()) {
+        std::cerr << "[JME] Warning: JES key '" << clibKey << "' ("
+                  << m_jmeYearKey << ") not found in uncertainty sets. Using nominal JES.\n";
       } else {
         std::cerr << "[JME] Warning: JES label '" << curLabel << "' ("
                   << m_jmeYearKey << ") configured but no CLIB key found. Using nominal JES.\n";
@@ -5502,12 +5527,10 @@ ParticleList AnalysisBase<NANORun3>::GetJetsMET(TVector3& MET, int id, bool forJ
     );
     jet.SetPtEtaPhiM(Jet_pt[i] * jesNominal, Jet_eta[i], Jet_phi[i], mass * jesNominal);
 
-    // --- JES syst (per-jet multiplicative) ---
-    if (DO_JES && !m_IsData && !systOpts.jesSystVar.empty()) {
-      const std::string var = CurrentSystematic().IsUp() ? "Up" : "Down";
+    // --- JES syst (per-jet multiplicative; uses the exact same bound ref as Type-1 MET) ---
+    if (DO_JES && !m_IsData && systOpts.jesSystRef.has_value() && !systOpts.jesSystVar.empty()) {
       double jesSystFactor = m_JMETool.GetJESFactorSystCLIB(
-        m_jmeYearKey, jet.Pt(), Jet_eta[i], Jet_phi[i], Jet_area[i],
-        Rho_fixedGridRhoFastjetAll, clibKey, m_IsData, m_JMEera, var);
+        *systOpts.jesSystRef, jet.Pt(), Jet_eta[i], systOpts.jesSystVar);
       jet.SetPtEtaPhiM(jet.Pt() * jesSystFactor, jet.Eta(), jet.Phi(), jet.M() * jesSystFactor);
     }
 

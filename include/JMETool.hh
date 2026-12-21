@@ -36,6 +36,7 @@ public:
 
   double GetJESFactorCLIB(const std::string& year, const bool& isData, const std::string& DataEra, const int& runNumber, const double& pt, const double& eta, const double& phi, const double& area, const double& rho, const double& rawFactor);
   double GetJESFactorSystCLIB(const std::string& jmeYearKey, const double& ptAfterJes, const double& eta, const double& phi, const double& area, const double& rho, const std::string& clibSystKey, const bool& isData, const std::string& DataEra, const std::string& var /* "Up" or "Down" */) const;
+  double GetJESFactorSystCLIB(const correction::Correction::Ref& systRef, const double& ptAfterJes, const double& eta, const std::string& var /* "Up" or "Down" */) const;
   double GetJERScaleFactor(const std::string& jmeYearKey, const JecApplication::JesInputs& jAfter, const JecApplication::JerInputs& jerIn, const std::string& var, const bool& isData, const std::string& DataEra) const;
   double GetJERResolution(const std::string& jmeYearKey, double eta, double pt, double rho, const bool& isData, const std::string& DataEra) const;
 

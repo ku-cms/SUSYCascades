@@ -121,6 +121,10 @@ def write_sh_single(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,
         fsrc.write('--data ')
     if SYS == 1 and DO_DATA != 1:
         fsrc.write('--sys ')
+    if JES_REDUCED == 1 and DO_DATA != 1:
+        fsrc.write('--JESreduced ')
+    if JES_FULL == 1 and DO_DATA != 1:
+        fsrc.write('--JESfull ')
     if FASTSIM == 1 and DO_DATA != 1: # note that technically FS should only be needed for SMS but not requiring it here
         fsrc.write('--fastsim ')
     if SLIM == 1:
@@ -199,6 +203,10 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME,sm
         fsrc.write('--data ')
     if SYS == 1 and DO_DATA != 1:
         fsrc.write('--sys ')
+    if JES_REDUCED == 1 and DO_DATA != 1:
+        fsrc.write('--JESreduced ')
+    if JES_FULL == 1 and DO_DATA != 1:
+        fsrc.write('--JESfull ')
     if FASTSIM == 1 and DO_DATA != 1: # note that technically FS should only be needed for SMS but not requiring it here
         fsrc.write('--fastsim ')
     if SLIM == 1:
@@ -266,7 +274,7 @@ def write_sh(srcfile,ifile,ofile,logfile,outfile,errfile,dataset,filetag,NAME,sm
 
 if __name__ == "__main__":
     if not len(sys.argv) > 1 or '-h' in sys.argv or '--help' in sys.argv:
-        print (f"Usage: {sys.argv[0]} [-q queue] [-tree treename] [-list listfile.list] [-split S] [--sms] [--data] [--sys] [--fastsim] [--slim] [--dry-run] [--verbose] [--count] [--csv]")
+        print (f"Usage: {sys.argv[0]} [-q queue] [-tree treename] [-list listfile.list] [-split S] [--sms] [--data] [--sys [--JESreduced|--JESfull]] [--fastsim] [--slim] [--dry-run] [--verbose] [--count] [--csv]")
         sys.exit(1)
 
     argv_pos     = 1
@@ -280,6 +288,8 @@ if __name__ == "__main__":
     VERBOSE      = 0
     CSV          = 0
     SYS          = 0
+    JES_REDUCED  = 0
+    JES_FULL     = 0
     FASTSIM      = 0
     SLIM         = 0
     FORCE_SUB    = 0
@@ -335,6 +345,12 @@ if __name__ == "__main__":
     if '--sys' in sys.argv:
         SYS = 1
         argv_pos += 1
+    if '--JESreduced' in sys.argv:
+        JES_REDUCED = 1
+        argv_pos += 1
+    if '--JESfull' in sys.argv:
+        JES_FULL = 1
+        argv_pos += 1
     if '--fastsim' in sys.argv:
         FASTSIM = 1
         argv_pos += 1
@@ -354,6 +370,13 @@ if __name__ == "__main__":
     elif os.path.isdir('data/SMSFlags'):
         SMSFLAG_DIR = 'data/SMSFlags'
         
+    if JES_REDUCED == 1 and JES_FULL == 1:
+        print("ERROR: --JESreduced and --JESfull are mutually exclusive; specify at most one.", file=sys.stderr)
+        sys.exit(1)
+    if (JES_REDUCED == 1 or JES_FULL == 1) and SYS != 1:
+        print("ERROR: --JESreduced and --JESfull require --sys to be specified.", file=sys.stderr)
+        sys.exit(1)
+
     if SPLIT <= 1:
         SPLIT = 1
 

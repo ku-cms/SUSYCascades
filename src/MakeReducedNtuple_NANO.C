@@ -39,13 +39,19 @@ int main(int argc, char* argv[]) {
     cout << " and an output filename:" << endl; 
     cout << "  Example:      ./MakeReducedNtuple_NANO.x -ifile=input.root -ofile=output.root -dataset=dataset_name -filetag=sample_tag"  << endl;
     cout << "  Example:      ./MakeReducedNtuple_NANO.x -ilist=input.list -ofile=output.root -dataset=dataset_name -filetag=sample_tag"  << endl;
-    cout << "  Example:      ./MakeReducedNtuple_NANO.x -ifold=folder_path -ofile=output.root -dataset=dataset_name -filetag=sample_tag -tree=treename -eventcount=event_count --sms" << endl;
+    cout << "  Example:      ./MakeReducedNtuple_NANO.x -ifold=folder_path -ofile=output.root -dataset=dataset_name -filetag=sample_tag -tree=treename -eventcount=event_count --sms [--sys [--JESreduced|--JESfull]]" << endl;
     
     return 1;
   }
 
   MakeReducedNtupleArgs opts;
   ParseMakeReducedNtupleArgs(argc, argv, opts);
+
+  std::string cliErr;
+  if (!ValidateMakeReducedNtupleArgs(opts, cliErr)) {
+    std::cerr << cliErr << std::endl;
+    return 1;
+  }
 
   const std::string& inputFileName   = opts.inputFileName;
   const std::string& inputListName   = opts.inputListName;
@@ -82,9 +88,11 @@ int main(int argc, char* argv[]) {
   bool IS_DATA      = opts.IS_DATA;
   bool IS_FASTSIM   = opts.IS_FASTSIM;
 
-  bool DO_SYS     = opts.DO_SYS;
-  bool DO_SYS_JES = opts.DO_SYS_JES;
-  bool DO_SYS_JER = opts.DO_SYS_JER;
+  bool DO_SYS             = opts.DO_SYS;
+  bool DO_SYS_JES         = opts.DO_SYS_JES;
+  bool DO_SYS_JES_REDUCED = opts.DO_SYS_JES_REDUCED;
+  bool DO_SYS_JES_FULL    = opts.DO_SYS_JES_FULL;
+  bool DO_SYS_JER         = opts.DO_SYS_JER;
   bool DO_SYS_MET = opts.DO_SYS_MET;
   bool DO_SYS_MMS = opts.DO_SYS_MMS;
   bool DO_SYS_EES = opts.DO_SYS_EES;
@@ -245,6 +253,12 @@ int main(int argc, char* argv[]) {
 
   if(DO_SYS)
     std::visit([](auto& nt) { nt->AddSystematics(); }, ntuple);
+  if(!IS_DATA){
+    if(DO_SYS_JES_REDUCED)
+      std::visit([](auto& nt) { nt->AddJESReducedSystematics(); }, ntuple);
+    if(DO_SYS_JES_FULL)
+      std::visit([](auto& nt) { nt->AddJESFullSystematics(); }, ntuple);
+  }
   if(DO_SYS_JES)
     std::visit([](auto& nt) { nt->AddJESSystematics(); }, ntuple);
   if(DO_SYS_JER)
