@@ -148,6 +148,16 @@ double JMETool::GetJESFactorSystCLIB(const std::string& jmeYearKey,
     return JecApplication::Applier::jesComponentSyst(foundRef, var, eta, ptAfterJes);
 }
 
+double JMETool::GetJESFactorSystCLIB(const correction::Correction::Ref& systRef,
+                                      const double& ptAfterJes, const double& eta,
+                                      const std::string& var) const {
+    if (!systRef) {
+        std::cerr << "[JME] Warning: null JES systRef provided. Returning 1.0\n";
+        return 1.0;
+    }
+    return JecApplication::Applier::jesComponentSyst(systRef, var, eta, ptAfterJes);
+}
+
 double JMETool::GetJERScaleFactor(const std::string& jmeYearKey,
                                    const JecApplication::JesInputs& jAfter,
                                    const JecApplication::JerInputs& jerIn,

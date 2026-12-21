@@ -93,6 +93,8 @@ public:
   void DoCascades();
   void AddSystematics();
   void AddJESSystematics();
+  void AddJESReducedSystematics();
+  void AddJESFullSystematics();
   void AddJERSystematics();
   void AddMETSystematics();
   void AddEESSystematics();
@@ -288,6 +290,7 @@ protected:
   std::string m_JMEEraOverride{};
 
   std::unordered_map<std::string, std::optional<std::string>> m_jesClibCache;
+  std::unordered_map<std::string, correction::Correction::Ref> m_jesBoundRefs;
   std::unordered_set<std::string> m_jesLabelsCache;
   std::unordered_set<std::string> m_jerLabelsCache;
   virtual void BuildJmeSystematicMappings();

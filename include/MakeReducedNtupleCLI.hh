@@ -46,6 +46,8 @@ struct MakeReducedNtupleArgs {
 
   bool DO_SYS = false;
   bool DO_SYS_JES = false;
+  bool DO_SYS_JES_REDUCED = false;
+  bool DO_SYS_JES_FULL = false;
   bool DO_SYS_JER = false;
   bool DO_SYS_MET = false;
   bool DO_SYS_MMS = false;
@@ -106,6 +108,8 @@ inline void ParseMakeReducedNtupleArgs(int argc, char* argv[], MakeReducedNtuple
 
     if (std::strcmp(argv[i], "--sys") == 0) opts.DO_SYS = true;
     if (std::strcmp(argv[i], "--sysJES") == 0) opts.DO_SYS_JES = true;
+    if (std::strcmp(argv[i], "--JESreduced") == 0) opts.DO_SYS_JES_REDUCED = true;
+    if (std::strcmp(argv[i], "--JESfull") == 0) opts.DO_SYS_JES_FULL = true;
     if (std::strcmp(argv[i], "--sysJER") == 0) opts.DO_SYS_JER = true;
     if (std::strcmp(argv[i], "--sysMET") == 0) opts.DO_SYS_MET = true;
     if (std::strcmp(argv[i], "--sysMMS") == 0) opts.DO_SYS_MMS = true;
@@ -115,6 +119,19 @@ inline void ParseMakeReducedNtupleArgs(int argc, char* argv[], MakeReducedNtuple
       std::sscanf(argv[i], "-split=%d,%d", &opts.ICHUNK, &opts.NCHUNK);
     }
   }
+}
+
+inline bool ValidateMakeReducedNtupleArgs(const MakeReducedNtupleArgs& opts, std::string& errorMsg) {
+  if (opts.DO_SYS_JES_REDUCED && opts.DO_SYS_JES_FULL) {
+    errorMsg = "ERROR: --JESreduced and --JESfull are mutually exclusive; specify at most one.";
+    return false;
+  }
+  if ((opts.DO_SYS_JES_REDUCED || opts.DO_SYS_JES_FULL) && !opts.DO_SYS) {
+    errorMsg = "ERROR: --JESreduced and --JESfull require --sys to be specified.";
+    return false;
+  }
+  errorMsg.clear();
+  return true;
 }
 
 inline void ReadFileList(const std::string& inputListName, std::vector<std::string>& filenames) {

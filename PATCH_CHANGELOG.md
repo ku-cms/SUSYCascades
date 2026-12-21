@@ -1587,3 +1587,16 @@ nominal and up variations are unchanged.
   - Replaced unchecked `FilterEff.root` `os.system("hadd ...")` in `scripts/condor_submit_nano_connect_ntuples.py` with `run_hadd(config + "FilterEff.root", fe_files)` from `python/HaddHelpers.py`, and guarded empty-glob Data/non-SMS cases (`if ec_files or not DO_DATA:` for `EventCount.root`, `if fe_files or DO_SMS:` for `FilterEff.root`, `if btag_files or not DO_DATA:` for `BtagEff.root`, e.g. `Summer26_130X_Data`) with warnings while keeping MC EventCount/BtagEff and SMS FilterEff strict.
   - Replaced `os.system(command)` in `scripts/HADD_EventCount.py` and `scripts/HADD_Hists.py` with `subprocess.run(["bash", "-o", "pipefail", "-c", command], check=True)`.
   - Extended `tests/audit/test_a3_run2_jvm.cc` (verifying zero Type-1 JEC shift and zero JER smearing from JVM-vetoed jets vs `NoJVM` baseline) and `tests/audit/test_preprocessing_submitters.py` (verifying `pipefail` and `FilterEff` `run_hadd` return-code checks).
+
+---
+
+### A2 — Opt-In Reduced (11-Source) & Full (27-Source) JES Uncertainty Schemes (`fix/jme-a2-jes-regrouped`)
+
+- **Problem:** Default `--sys` only expanded `JesUncertaintySetTotal` (1 source, 2 trees). Enabling `JesUncertaintySetReduced` (11 sources, 22 trees) or `JesUncertaintySetFull` (27 sources, 54 trees) had no CLI/submitter flags, and the JES `Correction::Ref` lookup in `AnalysisBase::GetJetsMET` (`NANOULBase` & `NANORun3`) and `JMETool::GetJESFactorSystCLIB` unconditionally searched `{full, reduced, total}`, causing keys shared between `Reduced` and `Full` (`FlavorQCD`, `RelativeBal`, `RelativeSample_<era>`) to resolve to `Full` instead of `MC_Regrouped_*`.
+- **Fix:**
+  - Added opt-in additive flags `--JESreduced` and `--JESfull` to `include/MakeReducedNtupleCLI.hh`, `src/MakeReducedNtuple_NANO.C`, and `scripts/condor_submit_nano_connect_ntuples.py` (with strict validation: mutually exclusive and requiring `--sys`; clean no-op on `--data`; default `--sys` unchanged).
+  - Added `AnalysisBase::AddJESReducedSystematics()` and `AnalysisBase::AddJESFullSystematics()` (`include/AnalysisBase.hh`, `src/AnalysisBase.cc`), expanding `JesUncertaintySetReduced` / `JesUncertaintySetFull` alongside `Total`.
+  - Added set-aware ref binding (`m_jesBoundRefs`) populated during `ExpandJESMacroSystematics()` and consulted first in both `NANOULBase::GetJetsMET` and `NANORun3::GetJetsMET` (falling back to `{full, reduced, total}` only for legacy unbound `--sysJES`).
+  - Added `JMETool::GetJESFactorSystCLIB(const correction::Correction::Ref&, ...)` overload (`include/JMETool.hh`, `src/JMETool.cc`) so per-jet JES syst evaluation reuses the exact same bound `*systOpts.jesSystRef` as Type-1 MET (`Applier::correctedMet`).
+  - Added ASan+UBSan regression test `tests/audit/test_a2_jes_regrouped.cc` and extended `tests/audit/test_preprocessing_submitters.py`.
+- **Checks:** `make clean && make cmssw -j 8` (0 errors, 0 warnings); `bash tests/audit/syntax_check.sh`; `py_compile`; `ASAN_OPTIONS=detect_leaks=0 bash tests/audit/run.sh` (including `test_a2_jes_regrouped`); `tests/audit/test_preprocessing_submitters.py`; `tests/audit/check_header_vs_file.py` (0 TYPE / 0 COUNT).

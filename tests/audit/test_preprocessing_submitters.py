@@ -417,6 +417,93 @@ def test_hadd_return_code_checks():
         assert empty_raised, "run_hadd did not raise RuntimeError on empty input list"
 
 
+def test_a2_jes_submitter_flags():
+    """Item A2: condor_submit_nano_connect_ntuples.py validates --JESreduced/--JESfull and forwards on MC only."""
+    submitter = os.path.join(REPO_ROOT, "scripts", "condor_submit_nano_connect_ntuples.py")
+
+    # 1. --JESreduced without --sys must fail non-zero
+    r1 = subprocess.run(
+        [sys.executable, submitter, "--JESreduced"],
+        capture_output=True, text=True, cwd=REPO_ROOT
+    )
+    assert r1.returncode != 0, "Expected non-zero exit for --JESreduced without --sys"
+    assert "require --sys" in r1.stderr, f"Unexpected stderr: {r1.stderr}"
+
+    # 2. --JESfull without --sys must fail non-zero
+    r2 = subprocess.run(
+        [sys.executable, submitter, "--JESfull"],
+        capture_output=True, text=True, cwd=REPO_ROOT
+    )
+    assert r2.returncode != 0, "Expected non-zero exit for --JESfull without --sys"
+    assert "require --sys" in r2.stderr, f"Unexpected stderr: {r2.stderr}"
+
+    # 3. --sys --JESreduced --JESfull must fail non-zero (mutually exclusive)
+    r3 = subprocess.run(
+        [sys.executable, submitter, "--sys", "--JESreduced", "--JESfull"],
+        capture_output=True, text=True, cwd=REPO_ROOT
+    )
+    assert r3.returncode != 0, "Expected non-zero exit for --sys --JESreduced --JESfull"
+    assert "mutually exclusive" in r3.stderr, f"Unexpected stderr: {r3.stderr}"
+
+    # 4. Verify write_sh and write_sh_single forwarding for MC vs Data
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("condor_sub_a2", submitter)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    # Set required module globals used by write_sh / write_sh_single
+    mod.jobEXE = "run.sh"
+    mod.TREE = "Events"
+    mod.DO_SMS = 0
+    mod.DO_LLP = 0
+    mod.DO_CASCADES = 0
+    mod.DO_PRIVATEMC = 0
+    mod.FASTSIM = 0
+    mod.SLIM = 1
+    mod.EVTCNT = "ec.root"
+    mod.FILTEREFF = "fe.root"
+    mod.JSON = "cert.json"
+    mod.PUFOLD = "pu"
+    mod.BTAGFOLD = "btag"
+    mod.LEPFOLD = "lep"
+    mod.JMEFOLD = "jme"
+    mod.JECFILE = "jec.json"
+    mod.JVMFILE = "jvm.json"
+    mod.METFILE = "met.json"
+    mod.PREFIREFILE = "prefire.root"
+    mod.XSJSONFILE = "xs.json"
+    mod.XSCSVFILE = "xs.csv"
+    mod.TARGET = "/tmp/target/"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        cases = [
+            # (DO_DATA, SYS, JES_REDUCED, JES_FULL, expect_present, expect_absent)
+            (0, 1, 1, 0, ["--sys ", "--JESreduced "], ["--JESfull "]),
+            (0, 1, 0, 1, ["--sys ", "--JESfull "],    ["--JESreduced "]),
+            (1, 1, 1, 0, ["--data "],                 ["--sys ", "--JESreduced ", "--JESfull "]),
+            (1, 1, 0, 1, ["--data "],                 ["--sys ", "--JESreduced ", "--JESfull "]),
+        ]
+        for idx, (do_data, sys_f, jes_red, jes_full, present, absent) in enumerate(cases):
+            mod.DO_DATA = do_data
+            mod.SYS = sys_f
+            mod.JES_REDUCED = jes_red
+            mod.JES_FULL = jes_full
+
+            f_multi = os.path.join(tmp, f"multi_{idx}.sub")
+            f_single = os.path.join(tmp, f"single_{idx}.sub")
+            mod.write_sh(f_multi, "in.list", "/tmp/out.root", "l", "o", "e", "DS", "FT", "N")
+            mod.write_sh_single(f_single, "in.list", "/tmp/out.root", "l", "o", "e", "DS", "FT", 1, "N")
+
+            for fn in (f_multi, f_single):
+                with open(fn) as _fh:
+                    content = _fh.read()
+                arg_line = [ln for ln in content.splitlines() if ln.startswith("Arguments = ")][0]
+                for tok in present:
+                    assert tok in arg_line, f"Case {idx} ({fn}): expected {tok!r} in {arg_line!r}"
+                for tok in absent:
+                    assert tok not in arg_line, f"Case {idx} ({fn}): unexpected {tok!r} in {arg_line!r}"
+
+
 if __name__ == "__main__":
     test_shell_wrappers_and_lists()
     test_help_cli()
@@ -425,4 +512,5 @@ if __name__ == "__main__":
     test_hist_checkfiles()
     test_dryrun_preserves_existing_target()
     test_hadd_return_code_checks()
-    print("test_preprocessing_submitters: PASS (all 7 test groups)")
+    test_a2_jes_submitter_flags()
+    print("test_preprocessing_submitters: PASS (all 8 test groups)")
