@@ -463,7 +463,8 @@ if __name__ == "__main__":
         # make FilterEff file 
         if VERBOSE:
             print("making FilterEff file", flush=True)
-        os.system("hadd "+config+"FilterEff.root root/FilterEff/*"+filetag+"*.root > /dev/null")
+        fe_files = sorted(glob.glob("root/FilterEff/*" + filetag + "*.root"))
+        run_hadd(config + "FilterEff.root", fe_files)
         FILTEREFF = "./config/FilterEff.root"
 
         # make lumi json file

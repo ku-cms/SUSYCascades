@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-import os, argparse, time
+import os, argparse, subprocess, time
 
 
 def run_command(command, dryrun):
     if not dryrun:
         print(f"Executing: {command}")
-        os.system(command)
+        subprocess.run(["bash", "-o", "pipefail", "-c", command], check=True)
     else:
         print(f"Command to be executed: {command}")
 
