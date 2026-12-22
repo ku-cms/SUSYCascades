@@ -22,12 +22,12 @@ python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/N
 python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer24_130X_SMS_FastSim.list --fastsim --sms
 python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer25_130X_SMS_FastSim.list --fastsim --sms
 
-python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer22_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer22EE_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer23_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer23BPix_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer24_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer25_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer22_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer22EE_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer23_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer23BPix_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer24_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer25_130X_SMS_FullSim.list --sms
 
 python3 scripts/condor_submit_nano_connect_histograms.py --force -list samples/NANO/Lists/Summer22_130X_SMS_private.list --sms --privateMC
 

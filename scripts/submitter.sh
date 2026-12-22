@@ -30,17 +30,17 @@ python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/S
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer20UL18_106X_SMS_FastSim.list --verbose --sys --sms --fastsim --slim
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer20UL18_106X_SMS_LLP.list --verbose --sys --sms --llp --slim
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer22_130X_SMS_FastSim.list --verbose --sys --sms --fastsim --slim
-python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer22_130X_SMS_FullSim.list --verbose --sys --sms --slim
+#python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer22_130X_SMS_FullSim.list --verbose --sys --sms --slim
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer22EE_130X_SMS_FastSim.list --verbose --sys --sms --fastsim --slim
-python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer22EE_130X_SMS_FullSim.list --verbose --sys --sms --slim
+#python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer22EE_130X_SMS_FullSim.list --verbose --sys --sms --slim
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer23_130X_SMS_FastSim.list --verbose --sys --sms --fastsim --slim
-python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer23_130X_SMS_FullSim.list --verbose --sys --sms --slim
+#python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer23_130X_SMS_FullSim.list --verbose --sys --sms --slim
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer23BPix_130X_SMS_FastSim.list --verbose --sys --sms --fastsim --slim
-python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer23BPix_130X_SMS_FullSim.list --verbose --sys --sms --slim
+#python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer23BPix_130X_SMS_FullSim.list --verbose --sys --sms --slim
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer24_130X_SMS_FastSim.list --verbose --sys --sms --fastsim --slim
-python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer24_130X_SMS_FullSim.list --verbose --sys --sms --slim
+#python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer24_130X_SMS_FullSim.list --verbose --sys --sms --slim
 python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer25_130X_SMS_FastSim.list --verbose --sys --sms --fastsim --slim
-python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer25_130X_SMS_FullSim.list --verbose --sys --sms --slim
+#python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Summer25_130X_SMS_FullSim.list --verbose --sys --sms --slim
 #python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Additional_Lists/Autumn18_102X_Data_DoubleMuon.list --verbose --data --slim
 #python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Additional_Lists/Autumn18_102X_Data_DoubleMuonLowMass.list --verbose --data --slim
 #python3 scripts/condor_submit_nano_connect_ntuples.py -list samples/NANO/Lists/Additional_Lists/Autumn18_102X_Data_EGamma.list --verbose --data --slim

@@ -37,12 +37,12 @@ python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/
 python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer24_130X_SMS_FastSim.list --sms
 python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer25_130X_SMS_FastSim.list --sms
 
-python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer22_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer22EE_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer23_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer23BPix_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer24_130X_SMS_FullSim.list --sms
-python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer25_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer22_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer22EE_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer23_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer23BPix_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer24_130X_SMS_FullSim.list --sms
+#python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer25_130X_SMS_FullSim.list --sms
 
 python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer22_130X_Cascades.list --cascades --privateMC
 python3 scripts/condor_submit_nano_cmslpc_eventCount.py --connect -list samples/NANO/Lists/Summer23BPix_130X_Cascades.list --cascades
