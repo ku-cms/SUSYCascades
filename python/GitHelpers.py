@@ -15,6 +15,8 @@ def collect_unique_hashes(input_files):
 
 def write_git_hashes_to_output(output_path, hashes):
     tf = ROOT.TFile.Open(output_path, "UPDATE")
+    if not tf or tf.IsZombie():
+        raise RuntimeError(f"write_git_hashes_to_output: cannot open {output_path} for UPDATE")
     if not tf.GetDirectory("meta"):
         tf.mkdir("meta")
     tf.cd("meta")

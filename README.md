@@ -130,55 +130,61 @@ Use python3 python/CheckFiles.py to see breakdown of args.
 -e is recommended because it is a) slow and b) can return false negatives.
 
 ### After NTUPLE jobs pass checks
-After ntuple jobs are finished, should use hadd to reduce number of files.
-Python script in scripts/DO_hadd.py can be used to efficiently combine output files.
-Has guardrails in place to handle large number of output files (another reason to keep total jobs/batch under 15k) and larger sets of data (>100 GB)
-Example submission:
+After ntuple jobs are finished, use `scripts/DO_hadd.py` (backed by the server-safe engine in `python/SafeHadd.py`) to combine per-job output files into one ROOT file per dataset.
+Run from the repository root (`$CMSSW_BASE/src/SUSYCascades`) after `cmsenv`:
+```bash
+mkdir -p HADD_logs
+nohup nice -n 19 ionice -c2 -n7 python3 -u scripts/DO_hadd.py -idir /ospool/cms-user/$USER/NTUPLES/Processing/{filetag}/ -odir /local-scratch/$USER/NTUPLES/HADD/{filetag}/ -j 2 > HADD_logs/HADD_{filetag}.debug 2>&1 &
 ```
-nohup python3 scripts/DO_hadd.py -idir /ospool/cms-user/$USER/NTUPLES/Processing/{filetag}/ -odir /local-scratch/$USER/NTUPLES/HADD/{filetag}/ > HADD_logs/HADD_{filetag}.debug 2>&1 &
-```
-Again, note the use of nohup, &, and >.
+Key behavior and login-node guardrails:
+- Uses `nice -n 19 ionice -c2 -n7` and a global cap of `-j 2` concurrent `hadd` processes (default `2`) so shared login nodes stay responsive; avoid running multiple heavy ntuple merges concurrently on the login node (for very large eras, consider offloading to HTCondor).
+- Takes an exclusive lock (`.hadd.lock`) on `-odir`, confines child `TMPDIR` to `-odir/.tmp_hadd` (never `/tmp`), stages via zero-copy hard links on the same filesystem, writes atomically via `_merged_tmp.root`, and kills stalled `hadd` processes with no I/O progress (`--stall-timeout-min`, default `120`).
+- Use `--only-target <dataset>` to re-merge individual datasets, or `--dry-run` to preview commands without modifying anything.
+- Stop cleanly with `kill -TERM <pid>` (stops and reaps all child `hadd` processes). Monitor politely using numeric UID: `ps -u $(id -u) -o pid,ppid,stat,etime,pcpu,args | grep -E 'hadd|DO_hadd' | grep -v grep`.
+- Always check the log for `End... all done!` and confirm there are no `FAILED datasets` before copying outputs with `xrdcp` (a failed dataset leaves any previous output file untouched).
 
 ### Making EventCount files
 EventCount files (ECs) store the total number of events and sum of weights for each event in every sample.
 They are needed in order to properly calculate weights in reduced ntuples.
 There are a few python scripts intended for batch updating all samples from the main lists (needed for both bkg and signal).
 Run this to batch submit EC jobs
-```
+```bash
 nohup ./scripts/submit_event_count.sh > submit_EC.debug 2>&1 &
 ```
 After EC jobs finish. Need to check for failed jobs.
-```
+```bash
 nohup python3 python/DASCheck_EventCount.py -d > /dev/null 2>&1 &
 ```
 Final check for EC jobs:
-```
+```bash
 nohup python3 python/DASCheck_EventCount.py -d -a > /dev/null 2>&1 &
 ```
-Run HADD script to update final EC files used by ntuple jobs.
+Run the EventCount HADD wrapper (from the repository root after `cmsenv`) to merge into `root/EventCount/<era>/<dataset>.root` via `scripts/DO_hadd_Meta.py` (which strips `meta` before merging and writes `meta/GitHash_*` onto every merged dataset file):
+```bash
+nohup nice -n 19 ionice -c2 -n7 python3 -u scripts/HADD_EventCount.py -j 2 > HADD_EventCount.debug 2>&1 &
 ```
-nohup python3 scripts/HADD_EventCount.py > HADD_EventCount.debug 2>&1 &
-```
+Useful options: `--only <era ...>` (e.g. `--only Summer22EE_130X`), `--skip <substr ...>` (e.g. `--skip Summer20UL16 Summer20UL17 Summer20UL18`), `--keep-going` (continue across eras if one has a failed dataset; still exits `1`), `--min-free-gb N`, and `--dryrun`. Stop cleanly with `kill -TERM <pid>` (stops the entire running era process group).
+
 Check that all ECs pass DAS check.
-```
+```bash
 nohup python3 python/CheckFiles.py -o root/EventCount/ > final_NTUPLE_check_EC.debug 2>&1 &
 ```
 ### Making btag histograms
 Launch all jobs:
-```
+```bash
 nohup ./scripts/hist_submitter.sh > submit_hists.debug 2>&1 &
 ```
 Helper to check jobs:
-```
+```bash
 nohup python3 python/DASCheck_Hists.py -d > /dev/null 2>&1 &
 ```
 Final check for hist jobs:
-```
+```bash
 nohup python3 python/DASCheck_Hists.py -d -a > /dev/null 2>&1 &
 ```
-Helper to HADD Hist outputs:
-```
-nohup python3 scripts/HADD_Hists.py > HADD_Hists.debug 2>&1 &
+Helper to HADD Hist outputs (from the repository root after `cmsenv`; supports `--only`, `--skip`, `--keep-going`, `-j`, `--min-free-gb`, `--dryrun`, and clean `kill -TERM <pid>` shutdown):
+```bash
+nohup nice -n 19 ionice -c2 -n7 python3 -u scripts/HADD_Hists.py -j 2 > HADD_Hists.debug 2>&1 &
 ```
 #### User quotas
 Connect:
